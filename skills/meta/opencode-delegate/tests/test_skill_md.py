@@ -78,3 +78,7 @@ def test_the_skill_says_a_failed_turn_with_a_cause_may_be_finished(skill_md):
 def test_the_skill_stops_only_the_server_listening_on_a_port(skill_md):
     assert "lsof -ti tcp:<port> -sTCP:LISTEN" in skill_md
     assert not re.search(r"lsof -ti tcp:<port>`", skill_md)  # never the bare form, which matches connected processes too
+
+
+def test_the_skill_names_the_default_model(skill_md):
+    assert "opencode-go/deepseek-v4.1-flash#max" in skill_md

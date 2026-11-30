@@ -6,7 +6,7 @@ OpenCode does not exit by itself when it has started a background job (a preview
 to a log, and when the log has ended on that line for `--grace` seconds it stops opencode and its process group.
 A process the worker detached from that group (`nohup`, `setsid`) is not stopped.
 
-    opencode_turn.py --session ses_ID --out LOG [--dir PROJECT] [--model M] [--title T] [--archived]
+    opencode_turn.py --session ses_ID --out LOG [--dir PROJECT] [--model M (default opencode-go/deepseek-v4.1-flash#max)] [--title T] [--archived]
                      [--grace 20] [--timeout 3600] [--status-file FILE] [--detach] [--opencode PATH] MESSAGE
 
 It prints one line, `status=<done|stopped|failed|timeout|cancelled> exit=<code> [cause=<cause>] log=<path>`, and exits 0 when opencode
@@ -50,13 +50,13 @@ CAUSES = (
 )
 POLL_SECONDS = 0.2
 TERM_SECONDS = 5
+DEFAULT_MODEL = "opencode-go/deepseek-v4.1-flash#max"  # DeepSeek V4.1 Flash on OpenCode Go, variant max
 SESSION_PREFIX = "ses"  # opencode rejects any other id: 'Expected a string starting with "ses"'
 
 
 def command(args: argparse.Namespace) -> list[str]:
     cmd = [args.opencode, "run", "--auto", "-s", args.session]
-    if args.model:
-        cmd += ["--model", args.model]
+    cmd += ["--model", args.model]
     if args.title:
         cmd += ["--title", args.title]
     if args.archived:
@@ -133,8 +133,7 @@ def child_command(args: argparse.Namespace) -> list[str]:
         "--grace", str(args.grace), "--timeout", str(args.timeout),
         "--status-file", str(Path(args.status_file).resolve()), "--opencode", args.opencode,
     ]
-    if args.model:
-        cmd += ["--model", args.model]
+    cmd += ["--model", args.model]
     if args.title:
         cmd += ["--title", args.title]
     if args.archived:
@@ -148,7 +147,7 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--session", required=True, help='session id starting with "ses", such as ses_fixlogin01: continued if it exists, created if not')
     parser.add_argument("--out", required=True, help="log file for everything opencode prints")
     parser.add_argument("--dir", default=".", help="project folder to run in (default: the current one)")
-    parser.add_argument("--model", help="provider/model#variant; see `opencode models`")
+    parser.add_argument("--model", default=DEFAULT_MODEL, help="provider/model#variant; see `opencode models` (default: %(default)s)")
     parser.add_argument("--title")
     parser.add_argument("--archived", action="store_true", help="keep the session out of session lists")
     parser.add_argument("--grace", type=float, default=20, help="seconds the log must end on the waiting line before opencode is stopped")

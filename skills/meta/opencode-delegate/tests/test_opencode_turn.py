@@ -29,6 +29,14 @@ def test_it_runs_opencode_in_the_project_with_the_session_model_title_and_messag
     assert "status=done" in capsys.readouterr().out
 
 
+def test_without_model_it_runs_the_default_deepseek_flash_at_max(fake_opencode, project, tmp_path):
+    fake = fake_opencode("print('ARGV', sys.argv[1:], flush=True)")
+    code, text = turn(fake, project, tmp_path)
+    assert code == 0
+    assert "'--model', 'opencode-go/deepseek-v4.1-flash#max'" in text
+    assert opencode_turn.DEFAULT_MODEL == "opencode-go/deepseek-v4.1-flash#max"
+
+
 def test_a_run_that_fails_exits_1_and_keeps_its_output(fake_opencode, project, tmp_path, capsys):
     fake = fake_opencode("print('partial work', flush=True); sys.exit(3)")
     code, text = turn(fake, project, tmp_path)
