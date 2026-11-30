@@ -26,6 +26,8 @@ Run the tests of every skill you change, from the repo root:
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/report-skill-issue/tests -q
 # opencode-delegate
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/opencode-delegate/tests -q
+# vibe-delegate
+uv run --no-project --python 3.12 --with pytest pytest skills/meta/vibe-delegate/tests -q
 # foreman
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/foreman/tests -q
 # course-builder
