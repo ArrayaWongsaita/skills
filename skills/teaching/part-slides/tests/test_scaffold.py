@@ -324,3 +324,13 @@ def test_rerunning_a_part_in_a_course_of_two_languages_takes_that_parts_language
     run(course, mini_template, part=2, slug="two", part_title="Two", language="en")
     report = run(course, mini_template, part=1, slug="one", part_title="One")
     assert "web/src/parts/part-01.data.ts" in report["skipped"]
+
+
+def test_a_relative_course_dir_still_names_the_course(tmp_path, mini_template, monkeypatch):
+    # `scaffold.py .` run from inside the course: Path(".").name is "", which left the slug and the title empty.
+    course = tmp_path / "courses" / "ml-basics"
+    course.mkdir(parents=True)
+    monkeypatch.chdir(course)
+    run(Path("."), mini_template)
+    text = (course / "web/src/course.ts").read_text(encoding="utf-8")
+    assert 'slug: "ml-basics"' in text and 'title: "ml-basics"' in text

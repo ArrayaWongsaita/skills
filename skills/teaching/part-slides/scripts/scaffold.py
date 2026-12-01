@@ -175,7 +175,7 @@ def run(course_dir: Path, *, title: str | None, language: str | None, part: int 
 
     report: dict = {"created": [], "updated": [], "removed": [], "kept": [], "skipped": [], "install": "skipped"}
     web = course_dir / WEB_DIR
-    course = course_dir.name
+    course = course_dir.resolve().name  # not course_dir.name: Path('.').name is empty
     course_title = title or course
     files = template_files(template_dir)
     versions = load_versions(template_dir)
