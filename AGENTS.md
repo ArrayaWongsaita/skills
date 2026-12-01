@@ -15,7 +15,7 @@ Each skill lives in `skills/<category>/<name>/`:
 
 Designs and implementation plans are in `docs/superpowers/specs/` and `docs/superpowers/plans/`.
 
-Skills are installed as symlinks from `~/.claude/skills/<name>` into a checkout of this repo. Point them at a checkout that stays on `main`. A checkout that switches branches changes which code the installed skill runs.
+Skills are installed from GitHub with `npx skills`, which copies each one into `~/.agents/skills/<name>` and links `~/.claude/skills/<name>` to that copy (`~/.agents/.skill-lock.json` records the source and the install date). A change in a checkout of this repo reaches an agent only after it is merged into `main` on GitHub and the installed copy is updated (`npx skills update`, or install the skill again). Test a change against a checkout, not against the installed copy, which can be older than `main`.
 
 ## Tests
 
