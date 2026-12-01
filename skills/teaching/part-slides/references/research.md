@@ -25,7 +25,7 @@ For each topic find:
 
 ## The research file
 
-`<work>/research.md`, at most one page per topic:
+`<work>/research.md`, about a page per topic:
 
 ```
 # Research: <Part title>
@@ -38,9 +38,12 @@ For each topic find:
 - Beginner mistakes: …
 - Sources: <url>, <url>
 - Unverified: <facts you could not check, or "none">
+
+## Must understand
+- <what the learner needs to understand to use this topic: what it is, each part, each option they will meet, the usual mistakes, one line each>
 ```
 
-Every number, name and claim that appears on a slide must be in this file.
+Every number, name and claim that appears on a slide must be in this file. The **Must understand** list is the Part's coverage: `plan.md` gives every item a slide (`plan-list.md`, Coverage), so write it in full and leave out nothing the learner needs, whatever the length: the plan decides how many slides it takes, and the research does not shorten it. When the list holds two things that work alone, say so: `plan-list.md`, Split first, makes them two Parts.
 
 ## What I understood
 

@@ -6,27 +6,47 @@ The plan list is the one thing the user approves. It shows each slide in words, 
 
 ## What a Part looks like
 
-- **Opening, at most 3 slides:** a cover; what the learner will be able to do at the end, in their words; optionally one concrete situation. No glossary slide. No setup list unless the Part needs real setup.
-- **Each topic, a segment that always runs the same way, at most 9 slides including its divider:**
-  1. a **divider** (`Topic`): the topic's name, an optional tagline and **the topic's picture**: the same drawing its `know` slide draws in full, shown here so the learner sees what the topic is about before it starts. Nothing else.
+- **Opening:** a cover; what the learner will be able to do at the end, in their words; optionally one concrete situation. No glossary slide. No setup list unless the Part needs real setup. A small Part (below) has just the cover.
+- **Each topic, a segment that always runs the same way.** It has as many slides as the topic needs to be explained in full, and no slide repeats another (the coverage table, below, is what keeps a topic complete):
+  1. a **divider** (`Topic`): the topic's name, an optional tagline and **the topic's picture**: the same drawing its `know` slide draws in full, shown here so the learner sees what the topic is about before it starts. Nothing else. A Part of one topic has no divider.
   2. **know** (รู้จัก), 1 or 2 slides, **the picture comes first**: the first slide draws the idea with the course's own example (what goes in, what comes out, what changes) and gives it its name, with no code on it. When the topic has code, a second `know` slide then shows the smallest program that does the same thing, with its real output. The picture explains; the code proves it. A code slide is never the learner's first meeting with an idea. The divider already shows this picture, so the `know` slide must add to it: trace one thing through it (one item highlighted on its way, and what happens to it), not the same picture again.
-  3. **parts** (ส่วนประกอบ): one slide per part, each with its own picture or its own line of code. An `Anatomy` slide cuts a call or a formula into numbered pieces. When a topic has more parts than its 9 slides allow, merge parts the learner uses together into one slide and name each merged pair in the plan row, or split the topic in two: say which you propose when you present the plan, and let the user choose.
+  3. **parts** (ส่วนประกอบ): one slide per part, each with its own picture or its own line of code. An `Anatomy` slide cuts a call or a formula into numbered pieces. A part is never squeezed into another to save a slide; when a topic has so many parts that it is two topics, split it (next section).
   4. **example** (ตัวอย่าง): one working example. For code, the code and its real output on one slide.
   5. **watchout** (ระวัง): only for a mistake a beginner really makes at that point, and never about something not yet taught. Draw the mistake: the topic's picture with the wrong thing highlighted, or the wrong way next to the right way. The code and its output may come on the same slide.
   6. **check** (ทบทวน): off unless the user asks for it.
 - **Closing:** what the learner can now do, the bridge to the next Part, and one sources slide (the only place source names and URLs appear). A Part that goes with a practice repo (`course-builder`) first shows, in the Closing, how to do the chapter there: which file, which command, and the real run before and after (`course-builder`'s `pilot-and-pattern.md`).
 
-A topic that carries two ideas that each need their own picture (such as what a cache is, and when to clear it) is two topics, each with its own divider and its own know, parts and example: the know rhythm has room for one picture. A phase with nothing to say is left out. Fewer slides is better: a topic of five slides that is clear beats nine that repeat.
+A topic that carries two ideas that each need their own picture (such as what a cache is, and when to clear it) is two topics: the know rhythm has room for one picture. A phase with nothing to say is left out, but an explanation the learner needs is never left out to make a topic shorter.
+
+## A small Part
+
+The smallest Part is the default: **one topic, one command or one idea**. It has one slide for the Opening (the cover, with "after this you can do X"), the topic's slides with no divider (the cover names the topic), and a short Closing: the summary (what you can do now and the bridge to the next Part) and the sources, one slide each, after the how-to slides of a Part that goes with a practice repo (the steps, and the real run on `main` and on `solutions`, as the Closing bullet above says). Without a practice repo the Closing is one slide. A Part of several topics is for a subject whose topics cannot be told apart, and the plan row says why.
+
+## Split first
+
+Two pieces of content that can each be used alone are never taught in the same Part: split them, so that each gets its own Part, and a later Part teaches them used together (`git add`, then `git commit`, then "add and commit together"). The learner then learns each piece alone, and the last Part also shows that the pieces do not always come as a pair.
+
+Ask of every pair: *if the learner knew only one of them, could they do something meaningful with it?*
+
+| Answer | Decision |
+|---|---|
+| Yes, it works alone | Separate Parts, then a "used together" Part that names what is new when the pieces meet |
+| No, the other cannot be tried without it (a socket's server and client) | One Part, taught one step at a time: the server alone, then the client, then both. The plan row says why |
+| It is an option or flag of the same command | A slide inside the Part |
+
+## Coverage
+
+`research.md` ends with a **Must understand** list: what the learner needs to understand to use this topic (what it is, each part, each option the learner will meet, the usual mistakes). `plan.md` has a `## Coverage` table with one row per item and the slide id that explains it. A plan with an item that has no slide is not complete, and an item is never dropped to make the Part shorter: say so to the user and add the slide. A slide that explains no listed item is either added to the list (it matters) or removed (it repeats).
 
 ## The budgets
 
-The check page reports a `budget` finding when a Part breaks one of these, so plan inside them.
+The check page reports a `budget` finding for these. There is no limit on how many slides a topic, the Opening or a Part has.
 
-<!-- budgets: topic 9 · opening 3 · part 40 · note 35 · prose th 160 · prose other 220 -->
+<!-- budgets: topic note 12 · prose th 160 · prose other 220 -->
 
-- A topic has at most 9 slides including its divider; the Opening at most 3; the Part at most 40 (a note from 35).
-- A slide's text is at most 160 characters in Thai and 220 in other languages. More than that is two slides. The text is the title and everything written beside the picture: the body, the items, a notice, a `Compare`'s left, right and takeaway, an `Error`'s symptom, cause and fix, a `Question`'s question and an `Answer`'s answer and why. It is not a code block, its output, an `Anatomy` strip, or the labels the template prints (such as "symptom"). Inline code in a sentence (`<C>`) counts: it is read with the sentence.
-- Phases run in order: know, parts, example, watchout, check. A topic starts with its divider.
+- A topic of more than 12 slides gets a note, not a problem: does it hold two topics? If it does, make it two Parts; if the topic really is that large, leave it.
+- A slide's text is at most 160 characters in Thai and 220 in other languages. More than that is two slides, which is more coverage, not less. The text is the title and everything written beside the picture: the body, the items, a notice, a `Compare`'s left, right and takeaway, an `Error`'s symptom, cause and fix, a `Question`'s question and an `Answer`'s answer and why. It is not a code block, its output, an `Anatomy` strip, or the labels the template prints (such as "symptom"). Inline code in a sentence (`<C>`) counts: it is read with the sentence.
+- Phases run in order: know, parts, example, watchout, check. In a Part of more than one topic, each topic starts with its divider.
 - Slide ids ascend in the order the slides run (an `id-order` finding when they do not).
 
 ## Rules for the content
@@ -66,6 +86,11 @@ Five to eight sentences: how the learner's understanding grows, topic by topic.
 
 ## Closing
 …
+
+## Coverage
+| must understand | slide |
+|---|---|
+| what a cache is | 1-003 |
 ```
 
 `#` is the slide's id (`<part>-<nnn>`). Number the rows in the order the slides run, phase order inside each topic, with no gaps. When an edit adds, removes or moves a row, renumber the rows after it; once slides exist, renumber them the same way and update every `revisit` that names a renumbered id. `layout` is a component of `slides.md`. `picture` says in words what the picture is, so the user can see it: a figure and its labels, "a drawing of …", "the code line, cut in 3 pieces", "the code and its output", or `none: <why>` (a divider, the Opening and the Sources need no reason).
@@ -78,9 +103,9 @@ Choosing a layout:
 
 ## Presenting it
 
-1. Tell the user, in their language, the story in a few sentences, then show each topic's table (id, phase, title, what it says, picture) and the counts: slides per topic and in total.
+1. Tell the user, in their language, the story in a few sentences, then show each topic's table (id, phase, title, what it says, picture), the coverage table, and the counts: slides per topic and in total.
 2. Name each phase once in plain words, so the user can read the tables.
-3. Ask what to change. Accept any edit: add, remove, merge, split, move, reword, a different picture, a different example. Apply each edit to `plan.md`, show only the rows that changed, and keep inside the budgets (say so when an edit would break one, and offer the nearest fit).
+3. Ask what to change. Accept any edit: add, remove, merge, split, move, reword, a different picture, a different example. Apply each edit to `plan.md`, show only the rows that changed, and keep the coverage table true (an edit that drops an item from the plan is said out loud, and the user decides).
 4. When the user approves, change the line to `Status: approved` and go on to build. Do not build before that.
 
 The one exception: a worker building one chapter of a course for `course-builder`'s waves has no user to ask. The course's `pattern.md` and its approved pilot Part stand in for the approval: the worker checks the plan against them, writes `Status: approved (pattern.md)` and goes on, and reports any departure from `pattern.md` to the foreman.

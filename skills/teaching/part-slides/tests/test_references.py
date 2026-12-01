@@ -1,4 +1,5 @@
 import re
+from pathlib import Path
 
 
 def _read(skill_dir, rel):
@@ -16,11 +17,16 @@ def test_slides_md_names_every_layout_and_figure_of_the_template(skill_dir):
 
 def test_plan_list_md_states_the_budgets_the_check_page_enforces(skill_dir):
     constants = dict(re.findall(r"^export const (\w+) = (\d+);", _read(skill_dir, "template/src/check/budgets.ts"), re.M))
-    line = (
-        f"<!-- budgets: topic {constants['TOPIC_MAX']} · opening {constants['OPENING_MAX']} · part {constants['PART_MAX']} "
-        f"· note {constants['PART_NOTE_FROM']} · prose th {constants['PROSE_MAX_THAI']} · prose other {constants['PROSE_MAX_OTHER']} -->"
-    )
+    assert set(constants) == {"TOPIC_NOTE_FROM", "PROSE_MAX_THAI", "PROSE_MAX_OTHER"}  # no slide-count limit comes back unnoticed
+    line = f"<!-- budgets: topic note {constants['TOPIC_NOTE_FROM']} · prose th {constants['PROSE_MAX_THAI']} · prose other {constants['PROSE_MAX_OTHER']} -->"
     assert line in _read(skill_dir, "references/plan-list.md")
+
+
+def test_no_brief_puts_a_limit_on_the_number_of_slides(skill_dir):
+    for rel in ("SKILL.md", "references/plan-list.md", "references/slides.md", "references/research.md", "references/check-and-revise.md"):
+        text = _read(skill_dir, rel)
+        for phrase in ("at most 3 slides", "at most 9 slides", "at most 40", "Fewer slides is better", "9 slides allow", "merge slides"):
+            assert phrase not in text, f"{rel}: {phrase}"
 
 
 def test_every_reference_starts_with_a_heading_and_says_who_reads_it(skill_dir):
@@ -86,10 +92,26 @@ def test_the_plan_says_a_two_idea_topic_is_two_topics(skill_dir):
     assert "two ideas" in shape and "two topics" in shape
 
 
-def test_the_plan_says_what_to_do_when_parts_exceed_the_cap(skill_dir):
+def test_the_plan_splits_first_and_merges_only_what_cannot_be_tried_alone(skill_dir):
     plan = _read(skill_dir, "references/plan-list.md")
+    rule = plan[plan.index("## Split first"):plan.index("## The budgets")]
+    for phrase in ("split", "used together", "cannot be tried without", "option or flag"):
+        assert phrase in rule, phrase
     parts = next(line for line in plan.splitlines() if "**parts**" in line)
-    assert "merge" in parts and "split the topic" in parts
+    assert "merge" not in parts  # a topic with many parts is split, not squeezed
+
+
+def test_a_small_part_has_one_topic_and_one_slide_opening_and_closing(skill_dir):
+    plan = _read(skill_dir, "references/plan-list.md")
+    small = plan[plan.index("## A small Part"):plan.index("## Split first")]
+    assert "one topic" in small and "one slide" in small and "no divider" in small
+
+
+def test_the_plan_covers_everything_the_learner_must_understand(skill_dir):
+    plan = _read(skill_dir, "references/plan-list.md")
+    research = _read(skill_dir, "references/research.md")
+    assert "## Coverage" in plan and "no slide" in plan  # a plan with an uncovered item is not complete
+    assert "Must understand" in research and "Coverage" in research
 
 
 def test_the_budget_lists_what_the_check_page_counts(skill_dir):
@@ -117,3 +139,14 @@ def test_slides_warn_that_a_line_number_excerpt_moves(skill_dir):
 
 def test_the_check_reference_explains_split_piece(skill_dir):
     assert "`split-piece`" in _read(skill_dir, "references/check-and-revise.md")
+
+
+def test_course_notes_belong_to_the_foreman_in_a_course_builder_course():
+    text = (Path(__file__).resolve().parents[1] / "references" / "check-and-revise.md").read_text(encoding="utf-8")
+    assert "`course-notes.md` is the foreman's" in text
+
+
+def test_the_check_reference_names_the_slides_table_and_the_done_marker_and_the_wave_build():
+    text = (Path(__file__).resolve().parents[1] / "references" / "check-and-revise.md").read_text(encoding="utf-8")
+    assert "`table[data-slides]`" in text and 'data-done="true"' in text
+    assert "build into your own folder instead" in text

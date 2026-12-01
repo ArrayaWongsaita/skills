@@ -246,7 +246,8 @@ a {
   margin: 0;
   font-size: 1.7em;
   font-weight: 600;
-  line-height: 1.3;
+  /* Thai vowels and tone marks stack above and below the line: a title that wraps (always on a phone) needs about 1.5, or its lines touch. */
+  line-height: 1.5;
 }
 
 .rs-slide-body {

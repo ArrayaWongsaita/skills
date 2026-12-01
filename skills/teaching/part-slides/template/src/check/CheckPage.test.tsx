@@ -22,7 +22,7 @@ test('the check page lays out every slide twice and publishes its findings', asy
   expect(window.__reactSlidesCheck!.part).toBe(1);
   expect(window.__reactSlidesCheck!.course).toBe(miniMeta.course);
   expect(Array.isArray(window.__reactSlidesCheck!.findings)).toBe(true);
-  expect(screen.getByRole('table')).toBeInTheDocument();
+  expect(screen.getByRole('table', { name: 'findings' })).toBeInTheDocument();
   expect(container.querySelector('.rs-nav')).toBeNull();
 });
 
@@ -56,29 +56,41 @@ test('a slide whose body spills over the sources footer inside the frame is a pr
 });
 
 // part-slides: the page reads each slide's section, phase and text, reports the readability budgets and lists the slides.
-const longMeta: PartMeta = { course: 'c', part: 1, slug: 'long', title: 'Long', language: 'th', slideCount: 10 };
+const longMeta: PartMeta = { course: 'c', part: 1, slug: 'long', title: 'Long', language: 'th', slideCount: 13 };
 function LongTopic() {
   return (
     <Deck meta={longMeta} diagrams={{}} listings={{}} outputs={{}}>
       <Topic id="1-001" section="หัวข้อยาว" title={<>หัวข้อยาว</>} />
-      {Array.from({ length: 9 }, (_, i) => (
+      {Array.from({ length: 12 }, (_, i) => (
         <Explain key={i} id={`1-${String(i + 2).padStart(3, '0')}`} section="หัวข้อยาว" phase="know" title={<>สไลด์ {i + 2}</>} body={<>เนื้อหา</>} visual={<svg />} />
       ))}
     </Deck>
   );
 }
 
-test('the page reports a budget finding for a topic of ten slides and lists the slides', async () => {
+test('the page reports a note, not a problem, for a topic of thirteen slides and lists the slides', async () => {
   const entry = { meta: longMeta, load: () => Promise.resolve({ default: LongTopic }) };
   render(<CheckPage entry={entry} />);
   await vi.waitFor(() => expect(window.__reactSlidesCheck?.done).toBe(true), { timeout: 6000 });
   const result = window.__reactSlidesCheck!;
   const budget = result.findings.filter((f) => f.kind === 'budget');
   expect(budget).toHaveLength(1);
-  expect(budget[0]).toMatchObject({ slide: '1-010', level: 'problem' });
-  expect(result.slides).toHaveLength(10);
+  expect(budget[0]).toMatchObject({ slide: '1-013', level: 'note' });
+  expect(result.slides).toHaveLength(13);
   expect(result.slides[0]).toMatchObject({ id: '1-001', section: 'หัวข้อยาว', divider: true, title: 'หัวข้อยาว' });
   expect(result.slides[1]).toMatchObject({ id: '1-002', phase: 'know', divider: false, title: 'สไลด์ 2' });
+});
+
+test('the page also writes the slide list and a done marker into the page, for a run that has no browser tool', async () => {
+  const entry = { meta: longMeta, load: () => Promise.resolve({ default: LongTopic }) };
+  const { container } = render(<CheckPage entry={entry} />);
+  await vi.waitFor(() => expect(container.querySelector('.rs-check')?.getAttribute('data-done')).toBe('true'), { timeout: 6000 });
+  const rows = [...container.querySelectorAll('table[data-slides] tbody tr')].map((row) => [...row.querySelectorAll('td')].map((cell) => cell.textContent));
+  expect(rows).toHaveLength(13);
+  expect(rows[0].slice(0, 3)).toEqual(['1-001', 'หัวข้อยาว', 'divider']);
+  expect(rows[1].slice(0, 3)).toEqual(['1-002', 'หัวข้อยาว', 'know']);
+  expect(rows[1][3]).toBe('สไลด์ 2');
+  expect(Number(rows[1][4])).toBeGreaterThan(0);
 });
 
 // A highlight that marks most of the code points at nothing: the page measures the shown and the highlighted lines.

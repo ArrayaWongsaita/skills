@@ -137,6 +137,7 @@ export function CheckPage({ entry }: { entry: PartEntry }) {
   const Part = useMemo(() => lazy(entry.load), [entry]);
   const root = useRef<HTMLDivElement>(null);
   const [result, setResult] = useState<Finding[] | null>(null);
+  const [slideList, setSlideList] = useState<SlideInfo[] | null>(null);
   const part = entry.meta.part;
   const course = entry.meta.course;
 
@@ -159,6 +160,7 @@ export function CheckPage({ entry }: { entry: PartEntry }) {
       const all = findings(measurements, fonts, consoleErrors());
       const found = [...all.filter((f) => f.level === 'problem'), ...budget.filter((f) => f.level === 'problem'), ...all.filter((f) => f.level === 'note'), ...budget.filter((f) => f.level === 'note')];
       setResult(found);
+      setSlideList(slides);
       window.__reactSlidesCheck = { course, part, done: true, findings: found, measurements, slides };
     })();
     return () => {
@@ -167,11 +169,12 @@ export function CheckPage({ entry }: { entry: PartEntry }) {
   }, [entry, course, part]);
 
   return (
-    <div className="rs-check" ref={root}>
+    <div className="rs-check" ref={root} data-done={result === null ? "false" : "true"}>
       <h1>
         Check · Part {part} · {entry.meta.title}
       </h1>
       <table className="rs-check-table">
+        <caption>findings</caption>
         <thead>
           <tr>
             <th>slide</th>
@@ -201,6 +204,29 @@ export function CheckPage({ entry }: { entry: PartEntry }) {
               </tr>
             ))
           )}
+        </tbody>
+      </table>
+      <table className="rs-check-table" data-slides>
+        <caption>slides</caption>
+        <thead>
+          <tr>
+            <th>slide</th>
+            <th>section</th>
+            <th>phase</th>
+            <th>title</th>
+            <th>chars</th>
+          </tr>
+        </thead>
+        <tbody>
+          {(slideList ?? []).map((slide) => (
+            <tr key={slide.id}>
+              <td>{slide.id}</td>
+              <td>{slide.section}</td>
+              <td>{slide.divider ? 'divider' : (slide.phase ?? '')}</td>
+              <td>{slide.title}</td>
+              <td>{slide.chars}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
       <DeckModeContext.Provider value="check">
