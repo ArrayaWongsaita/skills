@@ -39,7 +39,6 @@ def make_tree(root: Path, chapters: dict[str, str], readme: str) -> Path:
     for folder, text in chapters.items():
         (root / "lessons" / folder).mkdir(parents=True)
         (root / "lessons" / folder / "thing.test.ts").write_text(text, encoding="utf-8", newline="")
-        (root / "lessons" / folder / "thing.ts").write_text("export const x = 1;\n", encoding="utf-8")
     (root / "README.md").write_text(readme, encoding="utf-8")
     return root
 
@@ -115,7 +114,9 @@ def test_a_given_test_that_names_its_exercises_is_not_the_exercise_file(tmp_path
     (folder / "thing.test.ts").rename(folder / "thing.ts")
     (folder / "app.test.ts").write_text('test("ข้อ 1: one", () => {});\ntest("ข้อ 2: two", () => {});\n', encoding="utf-8")
     assert cp.exercise_file(folder).name == "thing.ts"
-    assert cp.check_tree(root, course(("01", "first", "pilot")), "main") == []
+    two = course(("01", "first", "pilot"))
+    two.chapters[0] = course_md.Chapter("01", "first", "t", "p", "–", "x", "pilot", files=2, files_reason="the exercise file and its given checks")
+    assert cp.check_tree(root, two, "main") == []
 
 
 def test_a_building_chapter_not_applied_yet_is_not_a_missing_folder(tmp_path):
@@ -166,3 +167,106 @@ def test_the_readme_forms_that_work_in_a_learners_clone_pass(tmp_path):
               "`git diff main origin/solutions -- lessons/01-first`\n"
               "`git stash` then `git switch solutions`, and `git switch main` then `git stash pop`")
     assert _readme_details(tmp_path, readme) == []
+
+
+def test_files_the_learner_does_not_edit_are_not_counted(tmp_path):
+    # A server the chapter gives, a page that shows the result and the checks sit beside the one file the learner edits.
+    root = make_tree(tmp_path, {"01-first": EXERCISE}, "01-first")
+    folder = root / "lessons" / "01-first"
+    for given in ("server.ts", "page.tsx", "check.test.ts"):
+        (folder / given).write_text("export const given = 1;\n", encoding="utf-8")
+    assert cp.check_tree(root, course(("01", "first", "pilot")), "main") == []
+
+
+def test_a_second_file_the_learner_edits_is_a_finding_that_names_it(tmp_path):
+    root = make_tree(tmp_path, {"01-first": EXERCISE}, "01-first")
+    (root / "lessons" / "01-first" / "client.ts").write_text("// 👉 เขียนตรงนี้\n", encoding="utf-8")
+    [finding] = cp.check_tree(root, course(("01", "first", "pilot")), "main")
+    assert finding.kind == "too-many-files" and finding.chapter == "01"
+    assert "client.ts" in finding.detail and "thing.test.ts" in finding.detail and "edit" in finding.detail
+    assert "another chapter" in finding.detail or "split" in finding.detail
+
+
+def test_a_row_that_declares_two_edited_files_allows_two(tmp_path):
+    root = make_tree(tmp_path, {"01-first": EXERCISE}, "01-first")
+    (root / "lessons" / "01-first" / "client.ts").write_text("// 👉 เขียนตรงนี้\n", encoding="utf-8")
+    two = course(("01", "first", "pilot"))
+    two.chapters[0] = course_md.Chapter("01", "first", "t", "p", "–", "x", "pilot", files=2, files_reason="the server and the client cannot be tried apart")
+    assert cp.check_tree(root, two, "main") == []
+    (root / "lessons" / "01-first" / "third.ts").write_text("// 👉 เขียนตรงนี้\n", encoding="utf-8")
+    assert [f.kind for f in cp.check_tree(root, two, "main")] == ["too-many-files"]
+
+
+def test_hidden_files_and_dot_folders_do_not_count_as_files(tmp_path):
+    root = make_tree(tmp_path, {"01-first": EXERCISE}, "01-first")
+    folder = root / "lessons" / "01-first"
+    (folder / ".solutions").mkdir()
+    (folder / ".solutions" / "thing.test.ts").write_text(SOLVED, encoding="utf-8")
+    (folder / ".gitkeep").write_text("", encoding="utf-8")
+    assert cp.check_tree(root, course(("01", "first", "pilot")), "main") == []
+
+
+# ---- the exercise that only copies the worked example --------------------------------------------------------
+
+EXAMPLE_MAIN = """// บทที่ 01
+// ตัวอย่าง: res.end(JSON.stringify({ pong: true }));
+export const pong = make((req, res) => {
+  res.setHeader('Content-Type', 'application/json');
+  res.end(JSON.stringify({ pong: true }));
+});
+
+// ข้อ 1: ให้ตอบ { ok: true, n: 2 } เป็น JSON
+// แนวทาง: ลองดู
+// 👉 เขียนตรงนี้
+"""
+
+
+def solved(answer: str) -> str:
+    return EXAMPLE_MAIN.replace("// 👉 เขียนตรงนี้\n", answer)
+
+
+def test_an_answer_with_the_same_shape_as_the_worked_example_is_reported():
+    text = cp.copies_example(EXAMPLE_MAIN, solved("export const server = make((req, res) => {\n  res.setHeader('Content-Type', 'application/json');\n  res.end(JSON.stringify({ ok: true, n: 2 }));\n});\n"))
+    assert text is not None and "worked example" in text and "ข้อ 1" in text
+
+
+def test_an_answer_that_uses_something_the_example_does_not_is_not_reported():
+    answer = "export const server = make((req, res) => {\n  const body = JSON.parse(readBody(req));\n  res.end(JSON.stringify(body));\n});\n"
+    assert cp.copies_example(EXAMPLE_MAIN, solved(answer)) is None
+
+
+def test_an_exercise_with_no_code_in_its_answer_is_not_reported():
+    assert cp.copies_example(EXAMPLE_MAIN, solved("// nothing to add\n")) is None
+
+
+def test_a_comment_in_the_header_that_holds_the_answers_call_counts_as_the_example():
+    main = "// make(a);\n// res.end(JSON.stringify(x));\n// log(1);\n\n// ข้อ 1: ทำ\n// แนวทาง: ลอง\n// 👉 เขียนตรงนี้\n"
+    answer = main.replace("// 👉 เขียนตรงนี้\n", "make(b);\nres.end(JSON.stringify(y));\nlog(2);\n")
+    assert cp.copies_example(main, answer) is not None
+
+
+def test_a_one_line_answer_is_never_reported_as_a_copy():
+    main = "// const a = 1;\n\n// ข้อ 1: ทำ\n// แนวทาง: ลอง\n// 👉 เขียนตรงนี้\n"
+    assert cp.copies_example(main, main.replace("// 👉 เขียนตรงนี้\n", "const b = 2;\n")) is None
+
+
+# ---- the README says how to tell which file to edit ----------------------------------------------------------
+
+def test_a_chapter_with_given_files_needs_a_readme_that_explains_the_marker(tmp_path):
+    root = make_tree(tmp_path, {"01-first": EXERCISE}, "`true` first. 01-first answers on `solutions`\n")
+    (root / "lessons" / "01-first" / "server.ts").write_text("export const given = 1;\n", encoding="utf-8")
+    details = [f.detail for f in cp.check_tree(root, course(("01", "first", "pilot")), "main", readme_sections=True)]
+    assert any("👉" in d and "which file" in d for d in details)
+
+
+def test_the_readme_that_explains_the_marker_passes(tmp_path):
+    root = make_tree(tmp_path, {"01-first": EXERCISE}, "`true` first. 01-first answers on `solutions`\nThe file to edit is the one with a 👉 line; the others are given.\n")
+    (root / "lessons" / "01-first" / "server.ts").write_text("export const given = 1;\n", encoding="utf-8")
+    details = [f.detail for f in cp.check_tree(root, course(("01", "first", "pilot")), "main", readme_sections=True)]
+    assert not any("which file" in d for d in details)
+
+
+def test_a_course_of_single_file_chapters_needs_no_such_sentence(tmp_path):
+    root = make_tree(tmp_path, {"01-first": EXERCISE}, "`true` first. 01-first answers on `solutions`\n")
+    details = [f.detail for f in cp.check_tree(root, course(("01", "first", "pilot")), "main", readme_sections=True)]
+    assert not any("which file" in d for d in details)

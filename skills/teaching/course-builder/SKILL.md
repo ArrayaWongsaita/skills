@@ -9,7 +9,7 @@ You design a course once and build two things from that one design: a **playgrou
 
 You own the course layer: the interview, the outline, the playground and the order of work. `part-slides` builds each chapter's slides; `foreman` runs the waves. Talk with the user in their language. The playground's README and comments follow the playground's own language (Thai in the user's repos); code, file names and commit messages stay as they are.
 
-The point of this skill is that a mistake shows up early and cheaply: the outline is a table the user edits before anything is built, and chapter 1 is built in full and reviewed before any other chapter starts.
+The point of this skill is that a mistake shows up early and cheaply: the outline is a table the user edits before anything is built, and the first chapters (the pilot, three by default) are built in full, one at a time, each reviewed before the next starts, so what the rest of the course follows has been seen on a chapter with real content, not only on the introduction.
 
 Paths below are relative to this skill's base directory, written `<skill>/…`; `part-slides`' own folder is `<part-slides>/…`. `<course_dir>` is `<cwd>/courses/<slug>/`, `<playground>` is `<course_dir>/playground`, and `NN` is a chapter's number with two digits.
 
@@ -18,14 +18,14 @@ Paths below are relative to this skill's base directory, written `<skill>/…`; 
 | File | What it holds | Written by |
 |---|---|---|
 | `<course_dir>/course.md` | learner, goal, stack, the playground's commands, the outline table with each chapter's status | you; scripts update a status |
-| `<course_dir>/pattern.md` | what the pilot settled, as short rules every later chapter follows | you, after the pilot |
+| `<course_dir>/pattern.md` | what the pilot settled, as short rules every later chapter follows; `Status: final` when the pilot ends | you, after each pilot review |
 | `<playground>/` | the playground git repository: `main` (exercises pending) and `solutions` (written) | `init_playground.py`, then `apply_unit.py` only |
 | `<course_dir>/units/NN/main/`, `units/NN/solutions/` | one chapter's files as they should be on each branch, before they enter the repo | you (pilot) or a worker |
 | `<course_dir>/runs/` | each chapter run's real output, for the slides | `check_playground.py --save-output` or `apply_unit.py --check --save-output` |
 | `<course_dir>/parts/NN-<slug>/`, `<course_dir>/web/` | the chapter's slides: brief, research, plan, and the app | `part-slides` |
 | `<course_dir>/skill-problems.md` | problems with this skill, for reporting | you |
 
-A chapter's status in `course.md` is `outline` (not built), `pilot` (chapter 1 being built), `building` (with a worker), `review` (in the playground, both branches pass) or `done` (slides built and checked too).
+A chapter's status in `course.md` is `outline` (not built), `pilot` (a pilot chapter being built or reviewed), `building` (with a worker), `review` (in the playground, both branches pass) or `done` (slides built and checked too).
 
 ## Start or resume
 
@@ -36,8 +36,8 @@ Read `<course_dir>/skill-problems.md` first if it exists. Then go by the files:
 | no `course.md` | Step 1, interview |
 | `course.md` with no outline rows | Step 2, outline |
 | an outline, but no `<playground>/.git` | Step 3, playground |
-| chapter 01 not `done` | Step 4, pilot |
-| chapters at `outline`, `building` or `review` | Step 5, waves |
+| `python3 <skill>/scripts/course_md.py <course_dir> --pilot` says `next` is a chapter, or `final` is false | Step 4, pilot |
+| the pilot is final and chapters are at `outline`, `building` or `review` | Step 5, waves |
 | every chapter `done` | Step 6, finish |
 
 ## Step 1: interview
@@ -58,9 +58,9 @@ python3 <skill>/scripts/init_playground.py <course_dir>
 
 It runs the install and the setup check, and only when both pass makes the repository with `main` and `solutions` at the same first commit.
 
-## Step 4: the pilot chapter
+## Step 4: the pilot chapters
 
-Follow `references/pilot-and-pattern.md`: build chapter 1 in full (the thing under test, the exercises, the solutions, the slides), let the user review the real thing, apply what they say, and write `pattern.md`.
+Follow `references/pilot-and-pattern.md`: build the first chapter in full (the thing under test, the exercises, the solutions, the slides), let the user review the real thing with the difficulty ramp, apply what they say, and only then build the next pilot chapter, up to the last one. `pattern.md` grows with each review and ends with `Status: final`.
 
 ## Step 5: waves
 
@@ -97,7 +97,10 @@ When the interview finds the user already has a playground, Step 2 reads its cha
 | `python3 <skill>/scripts/course_md.py <course_dir>` | prints the outline as JSON; `--set NN STATUS` changes one chapter's status |
 | `python3 <skill>/scripts/init_playground.py <course_dir>` | the first commit on `main` and `solutions`, after the setup check passes |
 | `python3 <skill>/scripts/check_playground.py <course_dir> --chapter NN --save-output <course_dir>/runs` | checks the shape of both branches and runs their commands; `--no-run` checks the shape only |
-| `python3 <skill>/scripts/apply_unit.py <course_dir> NN` | brings `units/NN/` into both branches when both pass, and sets the chapter to `review`; `--check` checks and commits nothing; `--save-output <course_dir>/runs` saves the chapter's runs; a unit that changes files outside its folder runs every built chapter too |
+| `python3 <skill>/scripts/apply_unit.py <course_dir> NN` | brings `units/NN/` into both branches when both pass, and sets the chapter to `review`; `--check` checks and commits nothing; `--save-output <course_dir>/runs` saves the chapter's runs; a unit that changes files outside its folder runs every built chapter too; `finish` and `skeleton` apply a unit that is no chapter (the README and cheatsheet; a file every chapter uses, such as code that several checks share), run every built chapter and change no status |
+| `python3 <skill>/scripts/apply_unit.py <course_dir> skeleton` | after the pilot, brings `units/skeleton/` (code several chapters' checks share) into both branches; every built chapter is run and a change that breaks one is refused |
+| `python3 <skill>/scripts/wrong_answers.py <course_dir> NN` | tries each wrong answer in `units/NN/wrong/<name>/` on the unit's `main` in a temporary worktree: every one must make the chapter's run fail, and there must be at least three (and one per exercise); the runs are saved in `units/NN/wrong-runs/` for a person to read |
+| `python3 <skill>/scripts/pilot_ramp.py <course_dir>` | the difficulty-ramp table of the pilot chapters built so far, read from the files, with a ▲ where a column jumps |
 
 Each prints one line per problem and exits 1 when there is any.
 
@@ -114,5 +117,5 @@ A subagent's `Skill problem:` line goes in too. On resume, read the file first. 
 - `references/interview.md`: the course questions, and the head of `course.md`
 - `references/outline.md`: the `course.md` format and how to propose the outline
 - `references/playground.md`: what a playground must contain, whatever the stack
-- `references/pilot-and-pattern.md`: building chapter 1 and writing `pattern.md`
+- `references/pilot-and-pattern.md`: building the pilot chapters one at a time and writing `pattern.md`
 - `references/waves.md`: the waves, the worker brief, and the foreman's check of each chapter

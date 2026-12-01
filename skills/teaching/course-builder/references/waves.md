@@ -1,6 +1,6 @@
 # Waves
 
-Read this at Step 5, to build the remaining chapters through `foreman`, and when a wave's report comes back.
+Read this at Step 5, to build the chapters after the pilot through `foreman`, and when a wave's report comes back.
 
 ## A wave
 
@@ -13,6 +13,10 @@ Before handing it over, for each chapter of the wave:
 
 The workers of one wave may run at the same time: each writes only its own `units/NN/` and its own Part's files. Everything that touches the playground's git, and the slides' shared `web/dist`, runs one chapter at a time; a worker checks its own Part in a build folder and on a port of its own.
 
+A chapter's own README row, and every other file outside its folder, is not a worker's to write: the skeleton's README already has a row for every chapter of the outline (`playground.md`). When the outline gains chapters after the skeleton, add their rows with `apply_unit.py <course_dir> skeleton` before the wave, not by git.
+
+The pilot's approval stands in for the approval of a wave chapter's plan: the worker does not wait for the user, and follows `pattern.md` (`Status: final`) and the pilot chapters as the examples. Put that in the worker brief. A wave starts only when `pilot_ramp.py` names no check code shared by pilot chapters (`pilot-and-pattern.md`).
+
 ## The worker brief
 
 One per chapter. Fill the angle brackets (`<course_skill>` is this skill's base directory, `<skill>` above; `<part-slides>` is part-slides' base directory; `<port>` is a port you give each worker of the wave, a different one for each, since several workers asked for "a free port" pick the same one) and send it as written:
@@ -21,7 +25,7 @@ One per chapter. Fill the angle brackets (`<course_skill>` is this skill's base 
 You are building chapter <NN> (<title>) of the course in <course_dir>.
 
 Read first: <course_dir>/course.md (your row is <NN>; the learner and the goal are at the top),
-<course_dir>/pattern.md (the rules every chapter follows; chapter 01 is the example of each),
+<course_dir>/pattern.md (the rules every chapter follows; the pilot chapters are the examples: follow the one closest in kind to yours, and read how a chapter gets harder),
 and <course_skill>/references/playground.md (what a chapter must contain).
 
 1. The playground chapter. Write the files as they should be on each branch:
@@ -36,11 +40,16 @@ and <course_skill>/references/playground.md (what a chapter must contain).
      python3 <course_skill>/scripts/apply_unit.py <course_dir> <NN> --check --save-output <course_dir>/runs
    It must print "chapter <NN>: passed", and writes runs/<NN>-main.txt and runs/<NN>-solutions.txt. It commits
    nothing; never run git in <course_dir>/playground yourself, and never copy the playground to run it by hand.
+   Then try to fool your check: write wrong answers into <course_dir>/units/<NN>/wrong/<name>/ (one folder each,
+   holding the exercise file with one exercise answered wrongly; at least three and one per exercise, the classic mistakes of
+   the subject named in pattern.md, a mistyped name, a syntax error) and run
+     python3 <course_skill>/scripts/wrong_answers.py <course_dir> <NN>
+   Every wrong answer must fail, with a message that says in the learner's words what is wrong and is true.
 
 2. The slides. Follow part-slides for Part <N> of this course, steps 1 to 4 (brief from course.md, research,
    plan, write), with no interview: <course_dir>/parts/<NN>-<slug>/ and <course_dir>/web/src/parts/part-<NN>.*.
-   No one approves your plan: pattern.md and the approved pilot (Part 01) are the approval. Write plan.md, check
-   it against pattern.md's slide rules and the budgets, write "Status: approved (pattern.md)" and go on; say in
+   No one approves your plan: pattern.md and the approved pilot chapters are the approval. Write plan.md, check
+   it against pattern.md's slide rules, the split-first rule and the coverage table (every item the learner must understand has a slide), write "Status: approved (pattern.md)" and go on; say in
    your reply where the plan departs from pattern.md, and the foreman decides.
    Declare each code listing in part-<NN>.sources.json by its branch and the path it will have in the playground
    (the path under units/<NN>/<branch>/), and give a listing's output as "runs/<NN>-solutions.txt" or
@@ -62,7 +71,7 @@ and <course_skill>/references/playground.md (what a chapter must contain).
    another worker's: build again a minute later. The foreman syncs again from the playground after applying
    your chapter, checks the Part again and sends you what it still finds.
 
-Done when: apply_unit.py --check passes, brief.md, plan.md, the data file and sources.json are written, and
+Done when: apply_unit.py --check passes, wrong_answers.py prints ok, brief.md, plan.md, the data file and sources.json are written, and
 your Part's check page has no problems.
 Reply with what you made, anything in pattern.md that did not fit this chapter, and, when something in a brief,
 a script or a template got in your way, one line: Skill problem: <what got in the way, and where>.
@@ -72,6 +81,7 @@ a script or a template got in your way, one line: Skill problem: <what got in th
 
 When a worker is finished, one chapter at a time:
 
+0. `python3 <skill>/scripts/wrong_answers.py <course_dir> NN`: must print `ok`; read two or three of `units/NN/wrong-runs/` as the learner would (a message must be true and in the learner's words), and add the classic mistake the worker missed.
 1. `python3 <skill>/scripts/apply_unit.py <course_dir> NN`: must print `committed` or `unchanged`; the chapter is now `review`.
 2. `python3 <skill>/scripts/check_playground.py <course_dir> --chapter NN --save-output <course_dir>/runs`: must print `ok`.
 3. `part-slides`' `sync_listings.py <course_dir> --part N`, then its `scaffold.py <course_dir> --sync-count <N>`, the build and the check page (its `references/check-and-revise.md`): no problems. Look at the screenshots of each drawing again: a worker's check ran before the apply.

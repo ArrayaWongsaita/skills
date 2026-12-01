@@ -209,3 +209,59 @@ def test_a_hint_that_names_only_a_direction_passes(git_playground):
     solved = "// บทที่ 02\n// ข้อ 1: บอกโฟลเดอร์\n// แนวทาง: ดูคำสั่งที่พิมพ์ที่อยู่ปัจจุบันในตัวอย่าง\npwd\n}\n"
     stage(git_playground, main_text=main, solved_text=solved)
     assert apply_unit.apply(git_playground, "02") == "committed"
+
+
+def test_the_skeleton_unit_updates_shared_files_on_both_branches_and_changes_no_status(git_playground):
+    # After the pilot, code that several chapters' checks share moves into the skeleton once, before workers copy it into every chapter.
+    repo = git_playground / "playground"
+    for branch in ("main", "solutions"):
+        (git_playground / "units" / "skeleton" / branch / "scripts").mkdir(parents=True)
+        (git_playground / "units" / "skeleton" / branch / "scripts" / "shared.mjs").write_text("export const shared = 1;\n", encoding="utf-8")
+    before = course_md.read(git_playground).chapter("01").status
+    assert apply_unit.apply(git_playground, "skeleton") == "committed"
+    assert show(repo, "main", "scripts/shared.mjs") == show(repo, "solutions", "scripts/shared.mjs") == "export const shared = 1;"
+    assert course_md.read(git_playground).chapter("01").status == before
+    assert git(repo, "log", "-1", "--format=%s", "main") == "chore: update the playground skeleton"
+
+
+def test_a_skeleton_unit_that_breaks_a_built_chapter_commits_nothing(git_playground):
+    repo = git_playground / "playground"
+    heads = (git(repo, "rev-parse", "main"), git(repo, "rev-parse", "solutions"))
+    for branch in ("main", "solutions"):
+        (git_playground / "units" / "skeleton" / branch / "lessons" / "01-first").mkdir(parents=True)
+        (git_playground / "units" / "skeleton" / branch / "lessons" / "01-first" / "thing.test.ts").write_text("// ข้อ 1: แรก\nFAIL\n", encoding="utf-8")
+    with pytest.raises(apply_unit.ApplyError):
+        apply_unit.apply(git_playground, "skeleton")
+    assert (git(repo, "rev-parse", "main"), git(repo, "rev-parse", "solutions")) == heads
+
+
+def test_a_check_named_after_the_chapter_folder_is_the_chapters_own_file(git_playground, capsys):
+    # checks/02-second.check.mjs sits outside lessons/02-second/ but belongs to the chapter: no note, no full run.
+    stage(git_playground)
+    for branch in ("main", "solutions"):
+        checks = git_playground / "units" / "02" / branch / "checks"
+        checks.mkdir(parents=True)
+        (checks / "02-second.check.mjs").write_text("// the chapter's own check\n", encoding="utf-8")
+    notes = []
+    assert apply_unit.apply(git_playground, "02", commit=False, notes=notes) == "passed"
+    assert notes == []
+
+
+def test_a_differently_named_file_outside_the_folder_still_runs_everything(git_playground):
+    stage(git_playground)
+    for branch in ("main", "solutions"):
+        scripts = git_playground / "units" / "02" / branch / "scripts"
+        scripts.mkdir(parents=True)
+        (scripts / "shared.mjs").write_text("// shared\n", encoding="utf-8")
+    notes = []
+    apply_unit.apply(git_playground, "02", commit=False, notes=notes)
+    assert len(notes) == 1 and "scripts/shared.mjs" in notes[0]
+
+
+def test_an_exercise_that_only_copies_the_worked_example_is_a_note_and_does_not_block(git_playground):
+    example = "// ตัวอย่าง\nconst a = double(2);\nconst c = triple(1);\nshow(a);\n\n"
+    main = example + "// ข้อ 1: ทำ\n// แนวทาง: ลอง\n// 👉 เขียนตรงนี้\n"
+    stage(git_playground, main_text=main, solved_text=example + "// ข้อ 1: ทำ\n// แนวทาง: ลอง\nconst b = double(3);\nconst d = triple(2);\nshow(b);\n")
+    notes = []
+    assert apply_unit.apply(git_playground, "02", commit=False, notes=notes) == "passed"
+    assert any("worked example" in note and note.startswith("note:") for note in notes)

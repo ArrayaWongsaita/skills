@@ -94,12 +94,60 @@ def hint_answers(main_text: str, solved_text: str) -> list[str]:
     return found
 
 
+MIN_COPIED_LINES = 3  # a one-line answer always looks like the example it applies; only a longer copy says something
+SHAPE_RE = re.compile(r"[A-Za-z_$][\w$]*(?=\s*\()|\b(?:const|let|var|await|return|if|else|for|function|async|new|class|throw)\b")
+
+
+def _shape(line: str) -> tuple[str, ...]:
+    """What a line does, not what it is about: the names it calls and its keywords, in order. `res.end(JSON.stringify({ a: 1 }))`
+    and `res.end(JSON.stringify({ b: 2, c: 3 }))` have the same shape. A comment counts too: a header that quotes a line shows it."""
+    return tuple(SHAPE_RE.findall(line.strip().removeprefix("//")))
+
+
+def copies_example(main_text: str, solved_text: str) -> str | None:
+    """A sentence when every line the solution adds under an exercise has the shape of a line of the file's header or worked
+    example (above the first exercise), else None: the exercise then only repeats the example with other values. A note for
+    the review, not a failure, and only for an answer of three or more lines: applying the idea to one new case is how a worked example is used."""
+    main_text = main_text.replace("\r\n", "\n")
+    first = EXERCISE_RE.search(main_text)
+    if first is None:
+        return None
+    example = {_shape(line) for line in main_text[: first.start()].splitlines()} - {()}
+    solved = _by_exercise(solved_text.replace("\r\n", "\n"))
+    copied = []
+    for number, lines in _by_exercise(main_text).items():
+        on_main = {line.strip() for line in lines}
+        added = [_shape(line) for line in solved.get(number, []) if line.strip() and line.strip() not in on_main and not line.strip().startswith("//")]
+        added = [shape for shape in added if shape]
+        if len(added) >= MIN_COPIED_LINES and all(shape in example for shape in added):
+            copied.append(number)
+    if not copied:
+        return None
+    return f"ข้อ {', '.join(copied)}: every line of the answer has the shape of a line of the worked example above it, so the exercise may only repeat the example with other values; confirm that is deliberate, or ask for something the example does not show"
+
+
 def exercise_file(folder: Path) -> Path | None:
     """The file of a chapter that holds its numbered exercises; copies in a dot-folder such as .solutions/ are not it.
     A file with hints wins over one that only names the exercises (given tests called `ข้อ 1: …`)."""
     named = [p for p in sorted(p for p in folder.rglob("*") if p.is_file() and not any(part.startswith(".") for part in p.relative_to(folder).parts[:-1]))
              if EXERCISE_RE.search(_text(p))]
     return next((p for p in named if HINT in _text(p)), named[0] if named else None)
+
+
+def learner_files(folder: Path) -> list[Path]:
+    """The files a learner meets in a chapter folder: not dot-files, and nothing inside a dot-folder such as `.solutions/`."""
+    return sorted(p for p in folder.rglob("*") if p.is_file() and not any(part.startswith(".") for part in p.relative_to(folder).parts))
+
+
+def edited_files(folder: Path) -> list[Path]:
+    """The files the learner edits: those with a `👉` line. The others in the folder are given (the other side of a
+    server and client, a page that shows the result, the checks) and are not counted against the row's `files`."""
+    return [p for p in learner_files(folder) if MARKER in _text(p)]
+
+
+def given_files(folder: Path) -> list[Path]:
+    edited = set(edited_files(folder))
+    return [p for p in learner_files(folder) if p not in edited]
 
 
 def _checked(course: Course, only: str | None) -> list[course_md.Chapter]:
@@ -132,6 +180,11 @@ def check_tree(root: Path, course: Course, branch: str, only: str | None = None,
             continue
         exercises, hints, markers = exercise_shape(_text(exercise))
         name = exercise.relative_to(root).as_posix()
+        if branch == "main":
+            files = edited_files(folder)
+            if len(files) > chapter.files:
+                listed = ", ".join(p.relative_to(folder).as_posix() for p in files)
+                found.append(Finding("too-many-files", chapter.nn, branch, f"{course.chapters_dir}/{chapter.folder_name}: the learner edits {len(files)} files ({listed}) but its row allows {chapter.files}: give one of them ready-made and move its exercise to another chapter (one file edited per chapter), or declare the reason in the row's `files`"))
         if branch == "main" and not (exercises >= 1 and hints == exercises and markers == exercises):
             found.append(Finding("exercise-shape", chapter.nn, branch, f"{name}: {exercises} exercises, {hints} hints, {markers} markers; each exercise needs one {HINT} and one {MARKER}"))
         if branch == "solutions" and markers:
@@ -148,6 +201,8 @@ def check_tree(root: Path, course: Course, branch: str, only: str | None = None,
         if "solutions" not in text:
             found.append(Finding("readme", None, branch, "README.md does not say the answers are on the `solutions` branch"))
         found.extend(Finding("readme", None, branch, detail) for detail in answer_command_problems(text))
+        if branch == "main" and MARKER not in text and any(given_files(root / course.chapters_dir / chapter.folder_name) for chapter in named if (root / course.chapters_dir / chapter.folder_name).is_dir()):
+            found.append(Finding("readme", None, branch, f"README.md does not say which file to edit: chapters hold given files beside the one the learner edits, so explain that the file to edit is the one with a {MARKER} line"))
     return found
 
 

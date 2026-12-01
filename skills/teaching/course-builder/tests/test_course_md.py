@@ -85,3 +85,77 @@ def test_a_step_3_placeholder_is_not_a_command_the_scripts_run():
     with pytest.raises(course_md.CourseError, match=r"Install.*\(Step 3\).*not recorded"):
         course_md.require_commands(course)
     course_md.require_commands(course_md.parse(COURSE))
+
+
+# ---- the files column and the pilot -------------------------------------------------------------------------
+
+WITH_FILES = COURSE.replace("| under test | status |", "| under test | files | status |").replace("|---|---|---|---|---|---|---|", "|---|---|---|---|---|---|---|---|").replace(
+    "| Hello.tsx | pilot |", "| Hello.tsx | 1 | pilot |").replace("| Greeting.tsx | outline |", "| Greeting.tsx | 2: server and client | outline |")
+
+
+def test_a_chapter_has_one_file_unless_its_row_says_otherwise():
+    course = course_md.parse(COURSE)
+    assert [(c.files, c.files_reason) for c in course.chapters] == [(1, ""), (1, "")]
+    course = course_md.parse(WITH_FILES)
+    assert [(c.files, c.files_reason) for c in course.chapters] == [(1, ""), (2, "server and client")]
+    assert course.chapters[1].status == "outline"
+
+
+def test_more_than_one_file_needs_a_reason_and_at_most_three_are_allowed():
+    with pytest.raises(course_md.CourseError, match=r"02.*reason|reason.*02"):
+        course_md.parse(WITH_FILES.replace("2: server and client", "2"))
+    with pytest.raises(course_md.CourseError, match=r"02.*(1|3)"):
+        course_md.parse(WITH_FILES.replace("2: server and client", "4: too many"))
+    with pytest.raises(course_md.CourseError, match="02"):
+        course_md.parse(WITH_FILES.replace("2: server and client", "many"))
+
+
+def test_set_status_works_with_the_files_column(tmp_path):
+    (tmp_path / "course.md").write_text(WITH_FILES, encoding="utf-8")
+    course_md.set_status(tmp_path, "02", "building")
+    after = course_md.read(tmp_path)
+    assert after.chapters[1].status == "building" and after.chapters[1].files == 2
+
+
+FOUR = COURSE.replace("| 02 | by-role | Find by role | getByRole | 01 | Greeting.tsx | outline |", "\n".join([
+    "| 02 | by-role | Find by role | getByRole | 01 | Greeting.tsx | outline |",
+    "| 03 | by-name | Find by name | getByLabelText | 01, 02 | Form.tsx | outline |",
+    "| 04 | by-text | Find by text | getByText | 03 | Note.tsx | outline |",
+]))
+
+
+def test_the_pilot_is_the_first_three_chapters_unless_course_md_says_otherwise():
+    assert course_md.parse(COURSE).pilot == ("01", "02")  # fewer than three: all of them
+    assert course_md.parse(FOUR).pilot == ("01", "02", "03")
+
+
+def test_a_pilot_line_names_the_chapters_by_range_or_list():
+    for line in ("Pilot: 01–04", "Pilot: 01-04", "Pilot: 01, 02, 03, 04"):
+        assert course_md.parse(FOUR.replace("Learner:", f"{line}\nLearner:")).pilot == ("01", "02", "03", "04")
+
+
+def test_a_pilot_must_exist_and_be_closed_under_builds_on():
+    with pytest.raises(course_md.CourseError, match="09"):
+        course_md.parse(FOUR.replace("Learner:", "Pilot: 01–02, 09\nLearner:"))
+    with pytest.raises(course_md.CourseError, match=r"04.*03|03.*04"):
+        course_md.parse(FOUR.replace("Learner:", "Pilot: 01, 02, 04\nLearner:"))
+
+
+def test_the_pilot_is_not_finished_until_pattern_md_says_final_and_every_pilot_chapter_is_done(tmp_path):
+    (tmp_path / "course.md").write_text(FOUR, encoding="utf-8")
+    assert course_md.pilot_state(tmp_path) == {"pilot": ["01", "02", "03"], "next": "01", "final": False}
+    for nn in ("01", "02"):
+        course_md.set_status(tmp_path, nn, "done")
+    assert course_md.pilot_state(tmp_path)["next"] == "03"
+    course_md.set_status(tmp_path, "03", "done")
+    assert course_md.pilot_state(tmp_path) == {"pilot": ["01", "02", "03"], "next": None, "final": False}  # no pattern.md yet
+    (tmp_path / "pattern.md").write_text("# Pattern\n\nStatus: draft\n", encoding="utf-8")
+    assert course_md.pilot_state(tmp_path)["final"] is False
+    (tmp_path / "pattern.md").write_text("# Pattern\n\nStatus: final\n", encoding="utf-8")
+    assert course_md.pilot_state(tmp_path)["final"] is True
+
+
+def test_the_command_line_prints_the_pilot_state(tmp_path, capsys):
+    (tmp_path / "course.md").write_text(FOUR, encoding="utf-8")
+    assert course_md.main([str(tmp_path), "--pilot"]) == 0
+    assert '"next": "01"' in capsys.readouterr().out

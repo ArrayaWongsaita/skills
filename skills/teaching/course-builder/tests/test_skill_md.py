@@ -87,10 +87,10 @@ def test_the_playground_brief_names_both_kinds_of_exercise_and_readable_failures
     assert "No slide shows an exercise's answer" in pilot and 'section: "Closing"' in pilot
 
 
-def test_the_outline_says_a_chapter_has_one_exercise_file_before_the_user_approves():
+def test_the_outline_says_a_chapter_is_one_file_before_the_user_approves():
     outline = (SKILL_DIR / "references" / "outline.md").read_text(encoding="utf-8")
     proposing = outline.split("## Proposing the outline")[1]
-    assert "one exercise file" in proposing and "a file per exercise" in proposing
+    assert "**one file the learner edits**" in proposing and "a file per exercise" in proposing
 
 
 def test_a_stand_in_names_what_the_folder_is_not_always_the_playground():
@@ -106,3 +106,90 @@ def test_commands_typed_into_a_script_are_the_code_kind_of_exercise():
 def test_a_wave_worker_stops_only_its_own_listening_server():
     brief = (SKILL_DIR / "references" / "waves.md").read_text(encoding="utf-8").split("```")[1]
     assert "lsof -ti tcp:<port> -sTCP:LISTEN" in brief
+
+
+def _ref(name):
+    return (SKILL_DIR / "references" / name).read_text(encoding="utf-8")
+
+
+def test_the_outline_splits_first_and_documents_the_files_column_and_the_pilot_line():
+    outline = _ref("outline.md")
+    for phrase in ("Split first", "used together", "cannot be tried without", "| files |", "Pilot: 01–03", "will not show", "up to 8"):
+        assert phrase in outline, phrase
+    assert "stages (ช่วง) of 3–5" not in outline
+
+
+def test_the_playground_has_one_file_the_learner_edits_unless_the_row_says_more():
+    playground = _ref("playground.md")
+    assert "one file the learner edits" in playground.lower() and "too-many-files" in playground
+    assert "never has to open another file" in playground
+
+
+def test_the_pilot_is_built_one_chapter_at_a_time_and_ends_with_a_final_pattern():
+    pilot = _ref("pilot-and-pattern.md")
+    for phrase in ("one at a time", "ramp", "Status: final", "how a chapter gets harder", "applied back", "--pilot"):
+        assert phrase in pilot, phrase
+
+
+def test_the_skill_resumes_the_pilot_by_the_script_and_waves_follow_the_pilot_chapters():
+    skill = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+    assert "course_md.py <course_dir> --pilot" in skill and "chapter 01 not `done`" not in skill
+    waves = _ref("waves.md")
+    assert "chapter 01 is the example of each" not in waves and "pilot chapters" in waves
+
+
+def test_the_new_scripts_are_named_where_they_are_used():
+    skill = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+    pilot = _ref("pilot-and-pattern.md")
+    waves = _ref("waves.md")
+    assert "<skill>/scripts/wrong_answers.py" in skill and "<skill>/scripts/pilot_ramp.py" in skill
+    assert "apply_unit.py <course_dir> skeleton" in skill
+    assert "wrong_answers.py" in pilot and "pilot_ramp.py" in pilot and "skeleton" in pilot
+    assert "wrong_answers.py" in waves and "units/<NN>/wrong/" in waves
+
+
+def test_the_pilot_no_longer_asks_for_the_copy_aside_procedure_by_hand():
+    pilot = _ref("pilot-and-pattern.md")
+    assert "copy `units/NN/main/` aside" not in pilot
+
+
+def test_a_check_reads_the_form_and_is_tried_with_the_classic_mistakes():
+    playground = _ref("playground.md")
+    for phrase in ("the form", "classic mistakes", "units/NN/wrong/", "reported once", "skeleton unit", "A demonstration is labelled", "loadError", "node --check", "an awaiting variant", "must ask for more than a copy"):
+        assert phrase in playground, phrase
+
+
+def test_the_outline_makes_every_row_use_only_what_earlier_rows_teach_and_keeps_ideas_few():
+    outline = _ref("outline.md")
+    for phrase in ("Read each row as the learner", "under test", "pilot_ramp.py", "two ideas"):
+        assert phrase in outline, phrase
+
+
+def test_a_chapter_edits_one_file_and_the_other_side_of_a_pair_is_given():
+    outline = _ref("outline.md")
+    playground = _ref("playground.md")
+    for phrase in ("files the learner edits", "ready-made", "one chapter edits the server", "the next edits the client"):
+        assert phrase in outline, phrase
+    for phrase in ("one file the learner edits", "given files", "the README says which file to open"):
+        assert phrase in playground, phrase
+    assert "one file per chapter** by default" not in playground
+    assert "taught one step at a time (the server alone, then the client, then both)" not in outline
+
+
+def test_a_chapter_has_one_exercise_by_default():
+    playground = _ref("playground.md")
+    outline = _ref("outline.md")
+    assert "one exercise by default" in playground and "about three" not in playground
+    assert "one command, one exercise" in outline
+
+
+def test_the_split_test_asks_for_a_visible_effect_and_the_copy_note_is_described():
+    assert "see its effect when they run it" in _ref("outline.md")
+    assert "prints a note when an answer of three or more lines" in _ref("playground.md")
+
+
+def test_the_wave_rules_name_the_skeleton_readme_rows_and_the_pilot_approval():
+    waves = _ref("waves.md")
+    assert "add their rows with `apply_unit.py <course_dir> skeleton`" in waves
+    assert "The pilot's approval stands in for the approval of a wave chapter's plan" in waves
+    assert "the pilot is not final while it names any" in _ref("pilot-and-pattern.md")
