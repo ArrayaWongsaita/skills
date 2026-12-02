@@ -237,3 +237,13 @@ def test_the_plan_lists_the_running_comparison_in_the_coverage_table_and_how_to_
 
 def test_the_scaffold_report_is_read_for_warnings(skill_dir):
     assert "warnings" in _read(skill_dir, "SKILL.md") + _read(skill_dir, "references/check-and-revise.md")
+
+
+def test_the_briefs_run_plan_check_before_the_plan_is_shown_and_after_each_edit(skill_dir):
+    plan = _read(skill_dir, "references/plan-list.md")
+    assert "plan_check.py" in plan and "before you show" in plan
+    assert "plan_check.py" in _read(skill_dir, "SKILL.md")
+
+
+def test_a_how_to_over_two_slides_uses_the_start_prop(skill_dir):
+    assert "`start`" in _read(skill_dir, "references/plan-list.md")

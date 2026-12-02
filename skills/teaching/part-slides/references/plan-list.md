@@ -107,13 +107,14 @@ The route of each hard idea: a picture of the comparison, then one thing traced 
 `#` is the slide's id (`<part>-<nnn>`). Number the rows in the order the slides run, phase order inside each topic, with no gaps. When an edit adds, removes or moves a row, renumber the rows after it; once slides exist, renumber them the same way and update every `revisit` that names a renumbered id. `layout` is a component of `slides.md`. `picture` says in words what the picture is, so the user can see it: a figure and its labels, "a drawing of …", "the code line, cut in 3 pieces", "the code and its output", or `none: <why>` (a divider, the Opening and the Sources need no reason).
 
 Choosing a layout:
-- `Explain` is the default: a title, a short paragraph and a picture beside it, and the layout of a topic's first `know` slide. `Focus` is for a single point or a hook. `Steps` is for 2 to 6 numbered items; a how-to too long for one slide is split into slides whose titles end `(1/2)`, `(2/2)`, so the second does not look like a leftover.
+- `Explain` is the default: a title, a short paragraph and a picture beside it, and the layout of a topic's first `know` slide. `Focus` is for a single point or a hook. `Steps` is for 2 to 6 numbered items; a how-to too long for one slide is split into slides whose titles end `(1/2)`, `(2/2)`; the second passes `start` (the number of its first step), so the numbers go on and it does not look like a leftover.
 - `Anatomy` for one line of code or one formula cut into pieces. `Example` for code with its output (never a topic's first slide). `Code` or `Output` when only one of them is wanted.
 - `Compare` for two things side by side, `Error` for a mistake with its cause and fix (give it a `visual`: the mistake drawn).
 - `Topic` for a divider, `Summary`, `Sources`, `Cover`, `Objectives` for the Opening and Closing.
 
 ## Presenting it
 
+0. Run `python3 <skill>/scripts/plan_check.py <work>/plan.md` before you show anything, and fix each `problem` it prints (a stuck point or a coverage row with no slide, a running comparison no row names, a repeated or missing slide number). Run it again after every edit.
 1. Tell the user, in their language, the story in a few sentences, then show each topic's table (id, phase, title, what it says, picture), the coverage table, and the counts: slides per topic and in total.
 2. Name each phase once in plain words, so the user can read the tables.
 3. Ask what to change. Accept any edit: add, remove, merge, split, move, reword, a different picture, a different example. Apply each edit to `plan.md`, show only the rows that changed, and keep the coverage table true (an edit that drops an item from the plan is said out loud, and the user decides).

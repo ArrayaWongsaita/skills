@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Check that a Part's plan.md is finished before it is shown, and again after every edit.
+
+    plan_check.py <work>/plan.md
+
+It prints one `problem` line for each of these and exits 1, or prints `ok`:
+- a row of the coverage tables (`must understand`, `stuck point`) that names no slide, or a slide that is not in the plan;
+- a story that lists where the learner gets stuck but has no `stuck point` table;
+- a story with a running comparison but no coverage row for it (a story line `The running comparison: none…` needs none);
+- a slide id used twice, or a gap in the numbering of a Part's slides.
+
+A plan with no `## Story` (an older one) is checked for its tables and numbering only. The text of the slides is not read:
+the check page does that.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ID_RE = re.compile(r"\b(\d+)-(\d{3})\b")
+
+
+def _sections(text: str) -> dict[str, list[str]]:
+    sections: dict[str, list[str]] = {}
+    name = ""
+    for line in text.replace("\r\n", "\n").split("\n"):
+        if line.startswith("## "):
+            name = line[3:].strip()
+            sections.setdefault(name, [])
+        elif name:
+            sections[name].append(line)
+    return sections
+
+
+def _cells(line: str) -> list[str]:
+    return [cell.strip() for cell in line.strip().strip("|").split("|")]
+
+
+def _tables(lines: list[str]) -> list[list[list[str]]]:
+    """Each table as its rows of cells, the header first and the `---` row dropped."""
+    tables: list[list[list[str]]] = []
+    current: list[list[str]] = []
+    for line in lines:
+        if line.strip().startswith("|"):
+            cells = _cells(line)
+            if not all(set(cell) <= set("-: ") for cell in cells):
+                current.append(cells)
+        elif current:
+            tables.append(current)
+            current = []
+    if current:
+        tables.append(current)
+    return tables
+
+
+def check(text: str) -> list[str]:
+    sections = _sections(text)
+    problems: list[str] = []
+
+    slides: list[tuple[int, int]] = []
+    for name, lines in sections.items():
+        if name == "Coverage":
+            continue
+        for table in _tables(lines):
+            if table[0] and table[0][0] == "#":
+                for row in table[1:]:
+                    match = ID_RE.fullmatch(row[0]) if row else None
+                    if match:
+                        slides.append((int(match[1]), int(match[2])))
+    known = {f"{part}-{n:03d}" for part, n in slides}
+    seen: set[tuple[int, int]] = set()
+    for part, n in slides:
+        if (part, n) in seen:
+            problems.append(f"slide {part}-{n:03d} is in the plan twice")
+        seen.add((part, n))
+    for part in sorted({p for p, _ in slides}):
+        numbers = sorted({n for p, n in slides if p == part})
+        for expected, actual in zip(range(1, len(numbers) + 1), numbers):
+            if actual != expected:
+                problems.append(f"gap in the numbering: {part}-{expected:03d} is missing (the next slide is {part}-{actual:03d}); renumber the rows")
+                break
+
+    rows_by_kind: dict[str, list[list[str]]] = {"must understand": [], "stuck point": []}
+    for table in _tables(sections.get("Coverage", [])):
+        kind = table[0][0].lower() if table[0] else ""
+        if kind in rows_by_kind:
+            rows_by_kind[kind].extend(table[1:])
+    for kind, rows in rows_by_kind.items():
+        for row in rows:
+            label = row[0] if row else ""
+            ids = ID_RE.findall(row[1]) if len(row) > 1 else []
+            if not ids:
+                problems.append(f"{kind} {label!r} has no slide that answers it")
+            for part, n in ids:
+                if f"{int(part)}-{n}" not in known:
+                    problems.append(f"{kind} {label!r} names slide {int(part)}-{n}, which is not in the plan")
+
+    story = "\n".join(sections.get("Story", []))
+    if story.strip():
+        if re.search(r"where they get stuck", story, re.I) and not rows_by_kind["stuck point"]:
+            problems.append("the story lists where the learner gets stuck, but the Coverage has no `stuck point` table")
+        comparison = re.search(r"running comparison\s*:\s*(.*)", story, re.I)
+        said_none = comparison is not None and re.match(r"(none|no\b|ไม่มี)", comparison.group(1).strip(), re.I) is not None
+        if comparison and not said_none:
+            covered = any("running comparison" in " ".join(row).lower() for rows in rows_by_kind.values() for row in rows)
+            if not covered:
+                problems.append("the story has a running comparison, but no Coverage row names it with the slides that use it and the one where it stops fitting")
+    return problems
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 1 or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0 if argv else 2
+    path = Path(argv[0])
+    if not path.is_file():
+        print(f"error: {path} does not exist", file=sys.stderr)
+        return 2
+    problems = check(path.read_text(encoding="utf-8"))
+    for problem in problems:
+        print(f"problem {problem}")
+    if not problems:
+        print("ok")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
