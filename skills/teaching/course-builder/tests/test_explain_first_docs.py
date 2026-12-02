@@ -1,0 +1,42 @@
+from conftest import SKILL_DIR
+
+
+def _ref(name: str) -> str:
+    return (SKILL_DIR / "references" / name).read_text(encoding="utf-8")
+
+
+def test_the_outline_brief_explains_the_chapter_kinds():
+    text = _ref("outline.md")
+    assert "`kind`" in text and "`concept`" in text and "`practice`" in text
+    assert "a check can fail" in text
+    assert "more than a third" in text
+    assert "capstone" in text
+
+
+def test_the_outline_brief_has_no_chapter_limit_and_only_the_user_cuts():
+    text = _ref("outline.md")
+    assert "Only the user cuts" in text
+    assert "the chapters that build on it" in text
+    assert "A stage has 3–5 chapters" not in text
+    assert "guidance" in text
+
+
+def test_the_playground_brief_marks_a_concept_chapters_readme_row():
+    assert "slides only" in _ref("playground.md")
+
+
+def test_the_pilot_brief_has_a_story_section_and_no_playground_steps_in_the_closing():
+    text = _ref("pilot-and-pattern.md")
+    assert "story section" in text
+    assert "The Closing shows how to do the chapter" not in text
+    assert "how-to slides" not in text
+
+
+def test_the_waves_brief_covers_concept_units_the_story_section_and_the_slide_worker():
+    text = _ref("waves.md")
+    assert "slides only" in text and "story section" in text and "strongest model" in text
+
+
+def test_skill_md_knows_the_concept_status_path():
+    text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+    assert "`concept`" in text and "without `review`" in text

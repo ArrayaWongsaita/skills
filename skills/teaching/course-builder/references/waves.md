@@ -15,7 +15,7 @@ The workers of one wave may run at the same time: each writes only its own `unit
 
 A chapter's own README row, and every other file outside its folder, is not a worker's to write: the skeleton's README already has a row for every chapter of the outline (`playground.md`). When the outline gains chapters after the skeleton, add their rows with `apply_unit.py <course_dir> skeleton` before the wave, not by git.
 
-The pilot's approval stands in for the approval of a wave chapter's plan: the worker does not wait for the user, and follows `pattern.md` (`Status: final`) and the pilot chapters as the examples. Put that in the worker brief. A wave starts only when `pilot_ramp.py` names no check code shared by pilot chapters (`pilot-and-pattern.md`).
+A `concept` chapter is a unit with slides only: it has no `units/NN/` exercise, and `apply_unit.py` says so and changes nothing. The slides of every chapter are written by the strongest model available to the run, from the chapter's story section, which the model that talks to the user writes first. The pilot's approval stands in for the approval of a wave chapter's plan and of its story section (the user is away, and reviews after the wave; the foreman reads the built slides against the story section's "where they get stuck" list): the worker does not wait for the user, and follows `pattern.md` (`Status: final`) and the pilot chapters as the examples. Put that in the worker brief. A wave starts only when `pilot_ramp.py` names no check code shared by pilot chapters (`pilot-and-pattern.md`).
 
 ## The worker brief
 
