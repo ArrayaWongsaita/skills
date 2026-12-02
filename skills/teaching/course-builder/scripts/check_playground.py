@@ -170,7 +170,7 @@ def check_tree(root: Path, course: Course, branch: str, only: str | None = None,
     chapters = _checked(course, only)
     for chapter in chapters:
         folder = root / course.chapters_dir / chapter.folder_name
-        if not folder.is_dir() and only is None and chapter.status == "building":
+        if not folder.is_dir() and only is None and chapter.status in ("building", "pilot"):
             continue
         if not folder.is_dir():
             found.append(Finding("missing-folder", chapter.nn, branch, f"{course.chapters_dir}/{chapter.folder_name} does not exist"))
@@ -283,6 +283,11 @@ def run_chapter(tree: Path, course: Course, chapter: course_md.Chapter, branch: 
         (save_output / f"{chapter.nn}-{branch}.txt").write_text(output, encoding="utf-8")
     if code != 0:
         return [Finding("run-failed", chapter.nn, branch, f"`{course_md.chapter_command(course, chapter)}` exited {code}:\n{_tail(output)}")]
+    if branch == "main":
+        exercise = exercise_file(tree / course.chapters_dir / chapter.folder_name)
+        numbers = set(EXERCISE_RE.findall(_text(exercise))) if exercise else set()
+        if numbers and not any(re.search(rf"ข้อ[\s_]*{number}\b", output) for number in numbers):
+            return [Finding("run-names-no-exercise", chapter.nn, branch, f"the run of `{course_md.chapter_command(course, chapter)}` names none of the chapter's exercises (ข้อ {', ข้อ '.join(sorted(numbers, key=int))}): the learner must see which exercises are still to do, by name (playground.md, The run names every exercise)")]
     return []
 
 

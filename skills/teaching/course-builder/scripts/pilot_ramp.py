@@ -43,6 +43,15 @@ def _slides(course_dir: Path, chapter: course_md.Chapter) -> int:
     return len(set(re.findall(rf"""id=["']{int(chapter.nn)}-\d{{3}}["']""", path.read_text(encoding="utf-8"))))
 
 
+IDEA_SPLIT = re.compile(r"[,;·]|\sand\s|\s(?:แล้ว|และ)")  # Thai has no space after a joining word
+
+
+def count_ideas(practises: str) -> int:
+    """How many ideas a row's `practises` lists: split on commas, semicolons, `·` and the joining words, never on plain spaces
+    (a Thai phrase has spaces inside one idea)."""
+    return len([part for part in IDEA_SPLIT.split(practises) if part.strip()])
+
+
 def ramp(course_dir: Path) -> list[dict]:
     course = course_md.read(course_dir)
     rows = []
@@ -58,7 +67,7 @@ def ramp(course_dir: Path) -> list[dict]:
         rows.append({
             "nn": nn,
             "title": chapter.title,
-            "ideas": len([item for item in chapter.practises.split(",") if item.strip()]),
+            "ideas": count_ideas(chapter.practises),
             "exercises": exercise_shape(_text(exercise))[0] if exercise else 0,
             "files": len(files),
             "given": len(given_files(folder)),

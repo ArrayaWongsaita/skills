@@ -32,7 +32,9 @@ Run chapter: python3 run_chapter.py {folder}
 RUN_CHAPTER = """import pathlib, sys
 folder = pathlib.Path(sys.argv[1])
 bad = [p for p in folder.rglob('*') if p.is_file() and 'FAIL' in p.read_text(encoding='utf-8')]
-print('ran', folder, 'failing:', [p.name for p in bad])
+import re
+names = sorted({m for p in folder.rglob('*') if p.is_file() for m in re.findall(r'ข้อ \\d+', p.read_text(encoding='utf-8'))})
+print('ran', folder, 'failing:', [p.name for p in bad], *names)
 sys.exit(1 if bad else 0)
 """
 

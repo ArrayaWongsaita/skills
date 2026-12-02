@@ -158,3 +158,21 @@ def test_a_course_of_only_concept_chapters_checks_ok(git_playground):
     text = (git_playground / "course.md").read_text(encoding="utf-8").replace("| practice | pilot |", "| concept | review |")
     (git_playground / "course.md").write_text(text, encoding="utf-8")
     assert cp.check(git_playground, run_commands=False) == []
+
+
+def test_whole_check_skips_a_pilot_chapter_with_no_folder(git_playground):
+    text = (git_playground / "course.md").read_text(encoding="utf-8").replace("| other.ts | outline |", "| other.ts | pilot |")
+    (git_playground / "course.md").write_text(text, encoding="utf-8")
+    assert [f for f in cp.check(git_playground, run_commands=False) if f.kind == "missing-folder"] == []
+
+
+def test_a_main_run_that_names_no_exercise_is_a_finding(git_playground):
+    repo = git_playground / "playground"
+    (repo / "run_chapter.py").write_text("print('no file to edit')\n", encoding="utf-8")
+    git(repo, "commit", "-qam", "runner that names nothing")
+    found = [f for f in cp.check(git_playground) if f.kind == "run-names-no-exercise"]
+    assert [(f.chapter, f.branch) for f in found] == [("01", "main")]
+
+
+def test_a_main_run_that_names_an_exercise_is_not_a_finding(git_playground):
+    assert [f for f in cp.check(git_playground) if f.kind == "run-names-no-exercise"] == []

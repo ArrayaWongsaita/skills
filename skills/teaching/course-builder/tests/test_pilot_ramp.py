@@ -129,3 +129,11 @@ def test_a_course_of_only_concept_chapters_has_an_empty_ramp(tmp_path):
     (tmp_path / "course.md").write_text(COURSE.replace("| status |\n|---|---|---|---|---|---|---|", "| kind | status |\n|---|---|---|---|---|---|---|---|").replace("| done |", "| concept | done |").replace("| pilot |", "| concept | pilot |").replace("| outline |", "| concept | outline |"), encoding="utf-8")
     assert pilot_ramp.ramp(tmp_path) == []
     assert "concept chapters skipped: 01, 02, 03" in pilot_ramp.report(tmp_path)
+
+
+def test_ideas_are_counted_by_separators_and_joining_words_not_by_spaces():
+    assert pilot_ramp.count_ideas("ตัดข้อความ แล้วนับชิ้น") == 2
+    assert pilot_ramp.count_ideas("a, b · c; d") == 4
+    assert pilot_ramp.count_ideas("read and write") == 2
+    assert pilot_ramp.count_ideas("one two three") == 1
+    assert pilot_ramp.count_ideas("") == 0
