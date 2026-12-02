@@ -138,3 +138,15 @@ def test_ideas_are_counted_by_separators_and_joining_words_not_by_spaces():
     assert pilot_ramp.count_ideas("read and write") == 2
     assert pilot_ramp.count_ideas("one two three") == 1
     assert pilot_ramp.count_ideas("") == 0
+
+
+def test_a_long_practises_cell_with_no_separator_gets_a_note(tmp_path):
+    text = COURSE.replace("| a, b | 01 |", "| อ่านตาราง หาค่าของชิ้น เทียบกับตัวอย่าง ตอบเป็นข้อความ แล้วเขียนผล | 01 |")
+    (tmp_path / "course.md").write_text(text, encoding="utf-8")
+    out = pilot_ramp.report(tmp_path)
+    assert "chapter 02: `practises` is 5 words with no separator" in out and "comma" in out
+
+
+def test_a_short_or_separated_practises_cell_gets_no_note(tmp_path):
+    (tmp_path / "course.md").write_text(COURSE, encoding="utf-8")
+    assert "no separator" not in pilot_ramp.report(tmp_path)

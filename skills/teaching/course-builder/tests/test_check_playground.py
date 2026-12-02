@@ -194,3 +194,17 @@ def test_an_exercise_number_followed_directly_by_thai_text_is_named(git_playgrou
 def test_an_exercise_number_written_with_a_leading_zero_is_named(git_playground):
     _runner(git_playground, "ข้อ 01: ยังไม่เสร็จ")
     assert [f for f in cp.check(git_playground) if f.kind == "run-names-no-exercise"] == []
+
+
+def test_run_all_is_not_run_until_a_chapter_folder_exists(git_playground):
+    repo = git_playground / "playground"
+    for branch in ("main", "solutions"):
+        git(repo, "checkout", "-q", branch)
+        git(repo, "rm", "-rq", "lessons")
+        git(repo, "commit", "-qm", f"no chapter on {branch}")
+    git(repo, "checkout", "-q", "main")
+    course_md_path = git_playground / "course.md"
+    text = course_md_path.read_text(encoding="utf-8")
+    text = text.replace("Run chapter:", "Run all: python3 -c \"raise SystemExit(5)\"\nRun chapter:").replace("| pilot |", "| outline |").replace("| review |", "| outline |")
+    course_md_path.write_text(text, encoding="utf-8")
+    assert [f for f in cp.check(git_playground) if f.kind == "run-failed"] == []

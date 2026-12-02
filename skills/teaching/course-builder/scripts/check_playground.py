@@ -312,7 +312,9 @@ def check_branch_tree(tree: Path, course: Course, branch: str, chapter: str | No
         for each in _checked(course, None):
             if each.nn != chapter and (tree / course.chapters_dir / each.folder_name).is_dir():
                 found.extend(run_chapter(tree, course, each, branch))
-    if (chapter is None or others) and course.commands.get("all"):
+    root = tree / course.chapters_dir
+    has_chapter = root.is_dir() and any(entry.is_dir() and not entry.name.startswith(".") for entry in root.iterdir())
+    if (chapter is None or others) and course.commands.get("all") and has_chapter:  # with no chapter yet there is nothing to run: a test tool may exit 5 ("no tests ran")
         code, output = run(course.commands["all"], tree)
         if code != 0:
             found.append(Finding("run-failed", None, branch, f"`{course.commands['all']}` exited {code}:\n{_tail(_clean(output, tree))}"))

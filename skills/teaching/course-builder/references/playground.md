@@ -30,7 +30,7 @@ Record in `course.md` under `## Playground`:
 - `Run chapter:` the command that runs one chapter's folder, with `{folder}`. The learner types it, so keep it one short command: logic around the run (an extra script, an exit code kept) goes in a small script in the skeleton that this command calls, never a line of shell in `course.md`;
 - `Run all:` (optional) the command that runs every chapter.
 
-Each must exit 0 when things are right, from the playground's root, with no prompt. That includes `Run all` when there is no chapter yet: a test tool that exits non-zero for "no tests ran" (pytest exits 5) needs a small script in the skeleton that turns that one case into 0. The course's `Constraints:` (in the head of `course.md`) bind the skeleton: a playground for an offline course holds no step that needs the network or a key.
+Each must exit 0 when things are right, from the playground's root, with no prompt. `check_playground.py` runs `Run all` only once a chapter folder exists, so the skeleton needs no special case for "no tests ran" (pytest exits 5). The course's `Constraints:` (in the head of `course.md`) bind the skeleton: a playground for an offline course holds no step that needs the network or a key.
 
 A file both branches share (that script, the README) goes once in `units/skeleton/both/`; `units/skeleton/main/` and `solutions/` hold only what differs.
 

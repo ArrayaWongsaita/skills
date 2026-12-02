@@ -80,4 +80,4 @@ def test_the_head_of_course_md_has_a_constraints_key_the_playground_reads():
 
 def test_the_playground_brief_says_run_all_exits_zero_with_no_chapter_and_names_both():
     text = _ref("playground.md")
-    assert "no chapter yet" in text and "units/skeleton/both/" in text
+    assert "only once a chapter folder exists" in text and "units/skeleton/both/" in text
