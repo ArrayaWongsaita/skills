@@ -183,3 +183,18 @@ def test_check_and_revise_reads_the_part_as_a_newcomer_with_four_lists(skill_dir
     for letter in ("(a)", "(b)", "(c)", "(d)"):
         assert letter in text, letter
     assert "running comparison" in text
+
+
+def test_the_newcomer_reader_gets_the_stuck_questions_and_also_hunts_contradictions(skill_dir):
+    text = _read(skill_dir, "references/check-and-revise.md")
+    assert "(e)" in text and "contradicts" in text
+    assert "stuck" in text.split("## Read it as a newcomer", 1)[1].split("## Give the user", 1)[0].lower()
+
+
+def test_the_sources_slide_has_a_plain_title_and_no_run_notes(skill_dir):
+    text = _read(skill_dir, "references/plan-list.md")
+    assert "plain title" in text and "never on the slide" in text
+
+
+def test_a_one_topic_concept_part_puts_its_questions_at_the_end_of_the_topic(skill_dir):
+    assert "concept Part" in _read(skill_dir, "references/plan-list.md")

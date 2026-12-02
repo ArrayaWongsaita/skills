@@ -40,3 +40,13 @@ def test_the_waves_brief_covers_concept_units_the_story_section_and_the_slide_wo
 def test_skill_md_knows_the_concept_status_path():
     text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
     assert "`concept`" in text and "without `review`" in text
+
+
+def test_the_outline_brief_says_what_a_concept_row_practises_and_in_the_courses_language():
+    text = _ref("outline.md")
+    assert "what the learner can explain afterwards" in text and "the language of the course" in text
+
+
+def test_the_pilot_brief_has_a_concept_branch():
+    text = _ref("pilot-and-pattern.md")
+    assert "A `concept` chapter skips steps 2 to 5" in text

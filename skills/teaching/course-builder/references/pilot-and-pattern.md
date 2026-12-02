@@ -14,6 +14,8 @@ It prints the pilot's chapters, `next` (the first that is not `done`, or null) a
 
 ## Build one pilot chapter, NN
 
+A `concept` chapter skips steps 2 to 5 (it has no folder, no exercise, no wrong answers and no run): do step 1, then step 6, and its status goes to `done` without `review`.
+
 1. `python3 <skill>/scripts/course_md.py <course_dir> --set NN pilot`
 2. Write the chapter, as `playground.md` describes, into `<course_dir>/units/NN/main/` and `<course_dir>/units/NN/solutions/`, with paths from the playground's root (`units/NN/main/lessons/NN-first-render/…`). Start from the outline row: its `practises`, its `under test`, its `files`, what it `builds on`. Follow `pattern.md` once it exists (it does from chapter 02 on).
 3. Check and apply it:

@@ -47,12 +47,12 @@ The table may have one more column, `files`, between `under test` and `status`: 
 
  `course_md.py` refuses a row with more than one file and no reason, and `check_playground.py` reports a chapter in which the learner edits more files (files with a `👉`) than its row allows.
 
-A second optional column, `kind`, goes after `files` (or after `under test` when there is no `files` column) and before `status`: `practice` (the default) or `concept`. A `practice` chapter has an exercise: the learner does something a check can fail. A `concept` chapter teaches one idea that cannot be done with the hands, or asks the learner to produce something (a **capstone** where they explain the course's goal in their own words is such a chapter); it has slides only, no folder in the playground, no wrong answers and no check run, its `under test` is `–` and its `files` cell is empty (`course_md.py` refuses a `files` cell on it). Its status goes `outline`, `pilot` or `building`, then `done`, without `review`. A table with no `kind` column is all `practice`:
+A second optional column, `kind`, goes after `files` (or after `under test` when there is no `files` column) and before `status`: `practice` (the default) or `concept`. A `practice` chapter has an exercise: the learner does something a check can fail. A `concept` chapter teaches one idea that cannot be done with the hands, or asks the learner to produce something (a **capstone** where they explain the course's goal in their own words is such a chapter); it has slides only, no folder in the playground, no wrong answers and no check run, its `under test` is `–` and its `files` cell is empty (`course_md.py` refuses a `files` cell on it). Its status goes `outline`, `pilot` or `building`, then `done`, without `review`. In a `concept` row `practises` says what the learner can explain afterwards, in the language of the course. A table with no `kind` column is all `practice`:
 
 ```markdown
 | NN | slug | title | practises | builds on | under test | kind | status |
 |---|---|---|---|---|---|---|---|
-| 05 | why-numbers | ทำไมต้องเป็นตัวเลข | one idea | 04 | – | concept | outline |
+| 05 | why-numbers | ทำไมต้องเป็นตัวเลข | อธิบายได้ว่าทำไมต้องแปลงเป็นตัวเลข | 04 | – | concept | outline |
 ```
 
 `Pilot:` (optional, in the head of the file) names the chapters built and reviewed one at a time before the rest, as `01–03` or `01, 02, 03`. Without it the pilot is the first three chapters. A pilot chapter may build only on chapters in the pilot, so a pilot always grows from the start.

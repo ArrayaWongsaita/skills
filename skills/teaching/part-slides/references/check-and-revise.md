@@ -42,9 +42,9 @@ Look for: labels that collide or run off the picture, a highlight on the wrong t
 
 ## Read it as a newcomer
 
-After the check page is clean, a reader that has not seen the subject, the research or the plan reads the Part's slides in order, assuming only what `brief.md` says the learner knows, and writes four lists: (a) a word used before it is explained, (b) a jump, a step the previous slide did not prepare, (c) a slide after which the reader cannot say what it learned, (d) a stuck point of the plan's story that no slide answers. Fix what the lists name and run the check page again. Do it every time, even if the check page is clean.
+After the check page is clean, a reader that has not seen the subject, the research or the plan reads the Part's slides in order, assuming only what `brief.md` says the learner knows, and writes four lists: (a) a word used before it is explained, (b) a jump, a step the previous slide did not prepare, (c) a slide after which the reader cannot say what it learned, (d) a stuck point of the plan's story that no slide answers, (e) a line that a later slide contradicts, or that is false for what the learner has seen for themselves. Fix what the lists name and run the check page again. Do it every time, even if the check page is clean.
 
-The reader is a subagent on a model other than yours when the run has one; give it only the slide text (`part-NN.tsx` text, no plan, no research, no code listings). With no subagent, read the slides once more yourself with only the slide text open and write the same four lists.
+The reader is a subagent on a model other than yours when the run has one; give it only the slide text (`part-NN.tsx` text, no plan, no research, no code listings) and, for (d), the plan's list of where the learner gets stuck written as the questions a newcomer asks (not the slides that answer them): it says which of those questions the slides leave open. With no subagent, read the slides once more yourself with only the slide text open and write the same four lists.
 
 ## Give the user the link
 

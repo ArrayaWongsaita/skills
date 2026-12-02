@@ -112,6 +112,22 @@ C. **Replace the Part rhythm with a free-form narrative.** Gives the author the 
 4. A third run on a different subject that has no exercise at all in some chapters, to see that the `concept` path works on content other than the first course.
 5. If a count does not move, the rule behind it is changed or dropped, and the design is amended with what was found.
 
+### What the rebuild showed
+
+Same course, same worker, same learner, same interview text. Chapter 01 of the baseline was a coding exercise on letters and numbers; with the changed skills the outline made it a `concept` chapter (five of sixteen are `concept`), so the two Part 1 decks were read, mixed and unnamed, by a reader who was not told which was which.
+
+| Count | Baseline | Rebuilt |
+|---|---|---|
+| Slides that carry the idea | 2 to 4 | 6 (plus 6 predict-then-see slides) |
+| Slides on how to work in the practice repo | 4 | 0 |
+| Different drawings (most reuses of one) | 1 (6) | 4 (3) |
+| Answers the newcomer's first question | no | half: it says the model continues text and does not look up, but not where the continuing was learned |
+| Watchout is a misunderstanding of the idea | no (a coding slip) | yes |
+| Everyday comparison | none | familiar situations, no running comparison drawn |
+| Reader's score of ten | 2 | 7 |
+
+What the reader found that the rebuilt deck still lacks: a line the plan's own story approved contradicts a later slide (the fix line of the watchout), a claim that is too absolute for the learner's own experience (files, images and memory in a chat app), a production note on the sources slide title, a source about the wrong idea, and two summary slides where one would do. The briefs were changed for the ones a brief can prevent: the newcomer reader also hunts for contradictions, (d) is answered from the stuck points written as questions, the sources slide has a plain title with run notes kept off it, and a source must be about the Part's idea. Not changed: the running comparison was planned (a phone keyboard) but never reached a slide; the plan's own check (every story line has a slide) names the comparison only as text, so a later change should make the coverage table list it.
+
 ## Open, with a default
 
 1. **Where the story section lives.** Default: the top of `plan.md`, above the rows.
