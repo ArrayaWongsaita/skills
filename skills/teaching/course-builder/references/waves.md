@@ -15,7 +15,7 @@ The workers of one wave may run at the same time: each writes only its own `unit
 
 A chapter's own README row, and every other file outside its folder, is not a worker's to write: the skeleton's README already has a row for every chapter of the outline (`playground.md`). When the outline gains chapters after the skeleton, add their rows with `apply_unit.py <course_dir> skeleton` before the wave, not by git.
 
-The pilot's approval stands in for the approval of a wave chapter's plan: the worker does not wait for the user, and follows `pattern.md` (`Status: final`) and the pilot chapters as the examples. Put that in the worker brief. A wave starts only when `pilot_ramp.py` names no check code shared by pilot chapters (`pilot-and-pattern.md`).
+A `concept` chapter is a unit with slides only: it has no `units/NN/` exercise, and `apply_unit.py` says so and changes nothing. The slides of every chapter are written by the strongest model available to the run, from the chapter's story section, which the model that talks to the user writes first. The pilot's approval stands in for the approval of a wave chapter's plan and of its story section (the user is away, and reviews after the wave; the foreman reads the built slides against the story section's "where they get stuck" list): the worker does not wait for the user, and follows `pattern.md` (`Status: final`) and the pilot chapters as the examples. Put that in the worker brief. A wave starts only when `pilot_ramp.py` names no check code shared by pilot chapters (`pilot-and-pattern.md`).
 
 ## The worker brief
 
@@ -27,6 +27,8 @@ You are building chapter <NN> (<title>) of the course in <course_dir>.
 Read first: <course_dir>/course.md (your row is <NN>; the learner and the goal are at the top),
 <course_dir>/pattern.md (the rules every chapter follows; the pilot chapters are the examples: follow the one closest in kind to yours, and read how a chapter gets harder),
 and <course_skill>/references/playground.md (what a chapter must contain).
+
+(A `concept` chapter's brief has no step 1 and no "Done when" line about `apply_unit.py` or `wrong_answers.py`: it is step 2 and 3 only, and it is done when its Part's check page has no problems.)
 
 1. The playground chapter. Write the files as they should be on each branch:
    - <course_dir>/units/<NN>/main/<chapters folder>/<NN>-<slug>/…  (exercises pending, a 👉 line each)
@@ -48,7 +50,9 @@ and <course_skill>/references/playground.md (what a chapter must contain).
 
 2. The slides. Follow part-slides for Part <N> of this course, steps 1 to 4 (brief from course.md, research,
    plan, write), with no interview: <course_dir>/parts/<NN>-<slug>/ and <course_dir>/web/src/parts/part-<NN>.*.
-   No one approves your plan: pattern.md and the approved pilot chapters are the approval. Write plan.md, check
+   Its Story section is already written in <course_dir>/parts/<NN>-<slug>/plan.md by the model that talks to the user:
+   do not rewrite it; write the rest of plan.md from it.
+   No one approves your plan: pattern.md and the approved pilot chapters are the approval. Write the rest of plan.md, check
    it against pattern.md's slide rules, the split-first rule and the coverage table (every item the learner must understand has a slide), write "Status: approved (pattern.md)" and go on; say in
    your reply where the plan departs from pattern.md, and the foreman decides.
    Declare each code listing in part-<NN>.sources.json by its branch and the path it will have in the playground
@@ -80,6 +84,8 @@ a script or a template got in your way, one line: Skill problem: <what got in th
 ## The foreman's check of each chapter
 
 When a worker is finished, one chapter at a time:
+
+A `concept` chapter skips steps 0, 1, 2 and 4 (it has no unit, no exercise and no run): do step 3, then step 5.
 
 0. `python3 <skill>/scripts/wrong_answers.py <course_dir> NN`: must print `ok`; read two or three of `units/NN/wrong-runs/` as the learner would (a message must be true and in the learner's words), and add the classic mistake the worker missed.
 1. `python3 <skill>/scripts/apply_unit.py <course_dir> NN`: must print `committed` or `unchanged`; the chapter is now `review`.

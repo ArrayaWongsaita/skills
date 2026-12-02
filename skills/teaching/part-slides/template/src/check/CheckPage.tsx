@@ -173,7 +173,7 @@ export function CheckPage({ entry }: { entry: PartEntry }) {
       <h1>
         Check · Part {part} · {entry.meta.title}
       </h1>
-      <table className="rs-check-table">
+      <table className="rs-check-table" data-findings>
         <caption>findings</caption>
         <thead>
           <tr>

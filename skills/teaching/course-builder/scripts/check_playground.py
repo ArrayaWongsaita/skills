@@ -37,7 +37,7 @@ EXERCISE_RE = re.compile(r"ข้อ\s*(\d+)\s*:")
 HINT = "แนวทาง:"
 MARKER = "👉"
 BRANCHES = ("main", "solutions")
-NOTES = {"uncommitted"}
+NOTES = {"uncommitted", "concept-skipped"}
 # README commands that fail in a learner's clone: a fresh clone has only `origin/solutions`, and a switch is refused
 # while an exercise file has edits.
 LOCAL_SOLUTIONS_RE = re.compile(r"git[ \t]+(?:show[ \t]+solutions:|diff(?:[ \t]+[^\s`]+)*?[ \t]+solutions\b)")
@@ -151,9 +151,10 @@ def given_files(folder: Path) -> list[Path]:
 
 
 def _checked(course: Course, only: str | None) -> list[course_md.Chapter]:
+    """The chapters with a folder and an exercise to check: a `concept` chapter has slides only, so it is never one."""
     if only is not None:
-        return [course.chapter(only)]
-    return [chapter for chapter in course.chapters if chapter.status in BUILT]
+        return [chapter for chapter in [course.chapter(only)] if chapter.kind == "practice"]
+    return [chapter for chapter in course.practice() if chapter.status in BUILT]
 
 
 def _names(text: str, name: str) -> bool:
@@ -169,7 +170,7 @@ def check_tree(root: Path, course: Course, branch: str, only: str | None = None,
     chapters = _checked(course, only)
     for chapter in chapters:
         folder = root / course.chapters_dir / chapter.folder_name
-        if not folder.is_dir() and only is None and chapter.status == "building":
+        if not folder.is_dir() and only is None and chapter.status in ("building", "pilot"):
             continue
         if not folder.is_dir():
             found.append(Finding("missing-folder", chapter.nn, branch, f"{course.chapters_dir}/{chapter.folder_name} does not exist"))
@@ -282,6 +283,12 @@ def run_chapter(tree: Path, course: Course, chapter: course_md.Chapter, branch: 
         (save_output / f"{chapter.nn}-{branch}.txt").write_text(output, encoding="utf-8")
     if code != 0:
         return [Finding("run-failed", chapter.nn, branch, f"`{course_md.chapter_command(course, chapter)}` exited {code}:\n{_tail(output)}")]
+    if branch == "main":
+        exercise = exercise_file(tree / course.chapters_dir / chapter.folder_name)
+        numbers = set(EXERCISE_RE.findall(_text(exercise))) if exercise else set()
+        named = {int(n) for n in re.findall(r"ข้อ[\s_]*(\d+)", output)}  # `ข้อ 1`, `ข้อ_01` and `ข้อ1ยัง…` all name exercise 1
+        if numbers and not any(int(number) in named for number in numbers):
+            return [Finding("run-names-no-exercise", chapter.nn, branch, f"the run of `{course_md.chapter_command(course, chapter)}` names none of the chapter's exercises (ข้อ {', ข้อ '.join(sorted(numbers, key=int))}): the learner must see which exercises are still to do, by name (playground.md, The run names every exercise)")]
     return []
 
 
@@ -305,7 +312,9 @@ def check_branch_tree(tree: Path, course: Course, branch: str, chapter: str | No
         for each in _checked(course, None):
             if each.nn != chapter and (tree / course.chapters_dir / each.folder_name).is_dir():
                 found.extend(run_chapter(tree, course, each, branch))
-    if (chapter is None or others) and course.commands.get("all"):
+    root = tree / course.chapters_dir
+    has_chapter = root.is_dir() and any(entry.is_dir() and not entry.name.startswith(".") for entry in root.iterdir())
+    if (chapter is None or others) and course.commands.get("all") and has_chapter:  # with no chapter yet there is nothing to run: a test tool may exit 5 ("no tests ran")
         code, output = run(course.commands["all"], tree)
         if code != 0:
             found.append(Finding("run-failed", None, branch, f"`{course.commands['all']}` exited {code}:\n{_tail(_clean(output, tree))}"))
@@ -315,6 +324,8 @@ def check_branch_tree(tree: Path, course: Course, branch: str, chapter: str | No
 def check(course_dir: Path, chapter: str | None = None, run_commands: bool = True, save_output: Path | None = None) -> list[Finding]:
     course = course_md.read(course_dir)
     course_md.require_commands(course)
+    if chapter is not None and course.chapter(chapter).kind == "concept":
+        return [Finding("concept-skipped", chapter, None, "a concept chapter has slides only: there is no folder, exercise or run to check")]
     repo = Path(course_dir) / "playground"
     if not (repo / ".git").exists():
         raise CourseError(f"{repo} is not a git repository: run init_playground.py first")

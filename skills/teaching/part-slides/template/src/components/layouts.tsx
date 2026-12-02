@@ -20,10 +20,10 @@ export function Field({ name, children, className }: { name: string; children: R
   );
 }
 
-function Items({ items, ordered, className }: { items: Rich[]; ordered?: boolean; className?: string }) {
+function Items({ items, ordered, className, start }: { items: Rich[]; ordered?: boolean; className?: string; start?: number }) {
   const List = ordered ? 'ol' : 'ul';
   return (
-    <List className={`rs-items${className ? ` ${className}` : ''}`} data-field="items">
+    <List className={`rs-items${className ? ` ${className}` : ''}`} data-field="items" {...(ordered && start !== undefined ? { start } : {})}>
       {items.map((item, index) => (
         <li key={index} data-item="">
           {item}
@@ -73,10 +73,11 @@ export function Explain(props: Base & { title: Rich; body: Rich; visual?: Visual
   );
 }
 
-export function Steps(props: Base & { title: Rich; items: Rich[]; visual?: VisualProp }) {
+/** `start` numbers a how-to that went over two slides: the second begins at the number after the first's last step. */
+export function Steps(props: Base & { title: Rich; items: Rich[]; visual?: VisualProp; start?: number }) {
   return (
     <SlideFrame slide={props} title={props.title} visual={slot(props.visual)}>
-      <Items items={props.items} ordered className="rs-steps" />
+      <Items items={props.items} ordered className="rs-steps" start={props.start} />
     </SlideFrame>
   );
 }

@@ -27,7 +27,7 @@ TEMPLATE_DIR = Path(__file__).resolve().parent.parent / "template"
 WEB_DIR = "web"
 SKIP_DIRS = ("node_modules", "dist", "__fixtures__")
 SKIP_NAMES = (".DS_Store",)
-WRITTEN_HERE = ("src/course.ts",)  # written by scaffold, with the course's own title
+WRITTEN_HERE = ("src/course.ts", "src/stages.ts")  # written by scaffold: the course's own title, and its stages from course.md
 VERSIONS_FILE = "template-versions.json"  # beside the template: every version of each template file a course may hold
 PACKAGE_FILES = ("package.json", "pnpm-lock.yaml")  # a new or updated one needs an install
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -113,6 +113,56 @@ def _write_missing(path: Path, text: str, root: Path, report: dict) -> None:
     report["created"].append(rel)
 
 
+STAGE_RE = re.compile(r"^[-*]\s+(?P<title>.+?):\s*(?P<from>\d+)(?:\s*[\u2013\u2014-]\s*(?P<to>\d+))?\s*$")
+
+
+def stages_text(course_dir: Path) -> tuple[str, list[str]]:
+    """`src/stages.ts` from the `## Stages` list of <course_dir>/course.md (`- ช่วง 1 name: 01–03`), and a warning for each
+    line it could not read, each reversed range and each overlap; an empty list without a `## Stages`."""
+    stages: list[dict] = []
+    warnings: list[str] = []
+    path = course_dir / "course.md"
+    if path.is_file():
+        inside = False
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("## "):
+                inside = line[3:].strip().lower().startswith("stages")
+                continue
+            text = line.strip()
+            if not inside or not text:
+                continue
+            match = STAGE_RE.match(text)
+            if not match:
+                warnings.append(f"course.md, ## Stages: cannot read `{text}` (write `- name: 01-03` or `- name: 04`); its Parts show without a stage")
+                continue
+            first = int(match["from"])
+            last = int(match["to"] or first)
+            if last < first:
+                warnings.append(f"course.md, ## Stages: `{text}` is a reversed range ({first} to {last}); its Parts show without a stage")
+                continue
+            for other in stages:
+                if first <= other["to"] and other["from"] <= last:
+                    warnings.append(f"course.md, ## Stages: `{text}` overlaps `{other['title']}`; a Part in both shows under the first")
+            stages.append({"title": match["title"].strip(), "from": first, "to": last})
+    rows = "".join(f"  {{ title: {json.dumps(s['title'], ensure_ascii=False)}, from: {s['from']}, to: {s['to']} }},\n" for s in stages)
+    body = f"[\n{rows}]" if stages else "[]"
+    text = ("// Written by part-slides from the `## Stages` of course.md whenever scaffold.py runs: do not edit it by hand.\n"
+            "export type Stage = { title: string; from: number; to: number };\n"
+            f"export const stages: Stage[] = {body};\n")
+    return text, warnings
+
+
+def _write_stages(path: Path, text: str, root: Path, report: dict) -> None:
+    rel = path.relative_to(root).as_posix()
+    if path.exists() and path.read_text(encoding="utf-8") == text:
+        report["skipped"].append(rel)
+        return
+    existed = path.exists()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    report["updated" if existed else "created"].append(rel)
+
+
 def _part_files(course: str, part: int, slug: str, title: str, language: str) -> dict[str, str]:
     nn = f"{part:02d}"
     meta = {"course": course, "part": part, "slug": slug, "title": title, "language": language, "slideCount": 1}
@@ -173,7 +223,7 @@ def run(course_dir: Path, *, title: str | None, language: str | None, part: int 
     if not skip_install and shutil.which("pnpm") is None:
         raise ScaffoldError(PNPM_MISSING)
 
-    report: dict = {"created": [], "updated": [], "removed": [], "kept": [], "skipped": [], "install": "skipped"}
+    report: dict = {"created": [], "updated": [], "removed": [], "kept": [], "skipped": [], "warnings": [], "install": "skipped"}
     web = course_dir / WEB_DIR
     course = course_dir.resolve().name  # not course_dir.name: Path('.').name is empty
     course_title = title or course
@@ -185,6 +235,9 @@ def run(course_dir: Path, *, title: str | None, language: str | None, part: int 
         _drop(web / rel, versions[rel], course_dir, report)
     course_ts = f"// Written once by part-slides. It is yours: the skill never overwrites it.\nexport const course = {{ slug: {json.dumps(course)}, title: {json.dumps(course_title, ensure_ascii=False)} }};\n"
     _write_missing(web / "src/course.ts", course_ts, course_dir, report)
+    text, warnings = stages_text(course_dir)
+    report["warnings"].extend(warnings)
+    _write_stages(web / "src/stages.ts", text, course_dir, report)
 
     if part is not None:
         work = course_dir / "parts" / f"{part:02d}-{slug}"

@@ -122,3 +122,89 @@ def test_a_run_shows_the_worktree_as_an_absolute_stand_in_so_a_path_keeps_its_ki
     tree.mkdir()
     out = cp._clean(f"{tree}/lessons/01\nrootdir: {tree}\n", tree)
     assert out == "~/playground/lessons/01\nrootdir: ~/playground\n"
+
+
+def _concept(course_dir, status="review"):
+    from conftest import COURSE_MD
+    text = COURSE_MD.replace("| status |\n|---|---|---|---|---|---|---|", "| kind | status |\n|---|---|---|---|---|---|---|---|").replace(
+        "| thing.ts | pilot |", "| thing.ts | practice | pilot |").replace("| other.ts | outline |", f"| – | concept | {status} |")
+    (course_dir / "course.md").write_text(text, encoding="utf-8")
+
+
+def test_whole_check_does_not_look_for_a_concept_chapters_folder(git_playground):
+    _concept(git_playground)
+    assert cp.check(git_playground, run_commands=False) == []
+
+
+def test_readme_must_still_name_a_built_concept_chapter(git_playground):
+    _concept(git_playground)
+    readme = git_playground / "playground" / "README.md"
+    readme.write_text(readme.read_text(encoding="utf-8").replace("| 02 | `02-second` |\n", ""), encoding="utf-8")
+    git(git_playground / "playground", "commit", "-qam", "readme")
+    git(git_playground / "playground", "checkout", "-q", "solutions")
+    git(git_playground / "playground", "checkout", "main", "--", "README.md")
+    git(git_playground / "playground", "commit", "-qam", "readme")
+    git(git_playground / "playground", "checkout", "-q", "main")
+    assert any(f.kind == "readme" and "02-second" in f.detail for f in cp.check(git_playground, run_commands=False))
+
+
+def test_a_one_chapter_check_of_a_concept_chapter_says_it_was_skipped_and_still_passes(git_playground):
+    _concept(git_playground)
+    found = cp.check(git_playground, chapter="02", run_commands=False)
+    assert [f.kind for f in found] == ["concept-skipped"] and "slides only" in found[0].detail
+    assert "concept-skipped" in cp.NOTES
+
+
+def test_a_course_of_only_concept_chapters_checks_ok(git_playground):
+    _concept(git_playground)
+    text = (git_playground / "course.md").read_text(encoding="utf-8").replace("| practice | pilot |", "| concept | review |")
+    (git_playground / "course.md").write_text(text, encoding="utf-8")
+    assert cp.check(git_playground, run_commands=False) == []
+
+
+def test_whole_check_skips_a_pilot_chapter_with_no_folder(git_playground):
+    text = (git_playground / "course.md").read_text(encoding="utf-8").replace("| other.ts | outline |", "| other.ts | pilot |")
+    (git_playground / "course.md").write_text(text, encoding="utf-8")
+    assert [f for f in cp.check(git_playground, run_commands=False) if f.kind == "missing-folder"] == []
+
+
+def test_a_main_run_that_names_no_exercise_is_a_finding(git_playground):
+    repo = git_playground / "playground"
+    (repo / "run_chapter.py").write_text("print('no file to edit')\n", encoding="utf-8")
+    git(repo, "commit", "-qam", "runner that names nothing")
+    found = [f for f in cp.check(git_playground) if f.kind == "run-names-no-exercise"]
+    assert [(f.chapter, f.branch) for f in found] == [("01", "main")]
+
+
+def test_a_main_run_that_names_an_exercise_is_not_a_finding(git_playground):
+    assert [f for f in cp.check(git_playground) if f.kind == "run-names-no-exercise"] == []
+
+
+def _runner(git_playground, text):
+    repo = git_playground / "playground"
+    (repo / "run_chapter.py").write_text(f"print({text!r})\n", encoding="utf-8")
+    git(repo, "commit", "-qam", "runner")
+
+
+def test_an_exercise_number_followed_directly_by_thai_text_is_named(git_playground):
+    _runner(git_playground, "ข้อ 1ยังไม่เสร็จ")
+    assert [f for f in cp.check(git_playground) if f.kind == "run-names-no-exercise"] == []
+
+
+def test_an_exercise_number_written_with_a_leading_zero_is_named(git_playground):
+    _runner(git_playground, "ข้อ 01: ยังไม่เสร็จ")
+    assert [f for f in cp.check(git_playground) if f.kind == "run-names-no-exercise"] == []
+
+
+def test_run_all_is_not_run_until_a_chapter_folder_exists(git_playground):
+    repo = git_playground / "playground"
+    for branch in ("main", "solutions"):
+        git(repo, "checkout", "-q", branch)
+        git(repo, "rm", "-rq", "lessons")
+        git(repo, "commit", "-qm", f"no chapter on {branch}")
+    git(repo, "checkout", "-q", "main")
+    course_md_path = git_playground / "course.md"
+    text = course_md_path.read_text(encoding="utf-8")
+    text = text.replace("Run chapter:", "Run all: python3 -c \"raise SystemExit(5)\"\nRun chapter:").replace("| pilot |", "| outline |").replace("| review |", "| outline |")
+    course_md_path.write_text(text, encoding="utf-8")
+    assert [f for f in cp.check(git_playground) if f.kind == "run-failed"] == []

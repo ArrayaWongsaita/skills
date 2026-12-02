@@ -110,3 +110,43 @@ def test_checks_that_only_share_a_few_lines_are_left_alone(tmp_path):
     with_checks(tmp_path, "import { x } from './helper.mjs';\ncheck('one');\n", "import { x } from './helper.mjs';\ncheck('two');\n")
     assert pilot_ramp.shared_check_lines(tmp_path) == []
     assert "skeleton" not in pilot_ramp.report(tmp_path)
+
+
+def test_a_concept_chapter_is_left_out_of_the_ramp_and_named(tmp_path):
+    build(tmp_path, {"01": (3, 0, 12, 0), "03": (3, 0, 14, 0)})
+    course = tmp_path / "course.md"
+    text = course.read_text(encoding="utf-8").replace("| status |\n|---|---|---|---|---|---|---|", "| kind | status |\n|---|---|---|---|---|---|---|---|")
+    for old in ("| x | done |", "| y | done |", "| z | pilot |", "| w | outline |"):
+        text = text.replace(old, old.replace("| done |", "| practice | done |").replace("| pilot |", "| practice | pilot |").replace("| outline |", "| practice | outline |"))
+    text = text.replace("| y | practice | done |", "| – | concept | done |")
+    course.write_text(text, encoding="utf-8")
+    assert [r["nn"] for r in pilot_ramp.ramp(tmp_path)] == ["01", "03"]
+    report = pilot_ramp.report(tmp_path)
+    assert "concept chapters skipped: 02" in report and "not built yet: 02" not in report
+
+
+def test_a_course_of_only_concept_chapters_has_an_empty_ramp(tmp_path):
+    (tmp_path / "course.md").write_text(COURSE.replace("| status |\n|---|---|---|---|---|---|---|", "| kind | status |\n|---|---|---|---|---|---|---|---|").replace("| done |", "| concept | done |").replace("| pilot |", "| concept | pilot |").replace("| outline |", "| concept | outline |"), encoding="utf-8")
+    assert pilot_ramp.ramp(tmp_path) == []
+    assert "concept chapters skipped: 01, 02, 03" in pilot_ramp.report(tmp_path)
+
+
+def test_ideas_are_counted_by_separators_and_joining_words_not_by_spaces():
+    assert pilot_ramp.count_ideas("ตัดข้อความ แล้วนับชิ้น") == 1  # one sequential action; ideas are separated by a comma or ·
+    assert pilot_ramp.count_ideas("ตัดข้อความ, นับชิ้น") == 2
+    assert pilot_ramp.count_ideas("a, b · c; d") == 4
+    assert pilot_ramp.count_ideas("read and write") == 2
+    assert pilot_ramp.count_ideas("one two three") == 1
+    assert pilot_ramp.count_ideas("") == 0
+
+
+def test_a_long_practises_cell_with_no_separator_gets_a_note(tmp_path):
+    text = COURSE.replace("| a, b | 01 |", "| อ่านตาราง หาค่าของชิ้น เทียบกับตัวอย่าง ตอบเป็นข้อความ แล้วเขียนผล | 01 |")
+    (tmp_path / "course.md").write_text(text, encoding="utf-8")
+    out = pilot_ramp.report(tmp_path)
+    assert "chapter 02: `practises` is 5 words with no separator" in out and "comma" in out
+
+
+def test_a_short_or_separated_practises_cell_gets_no_note(tmp_path):
+    (tmp_path / "course.md").write_text(COURSE, encoding="utf-8")
+    assert "no separator" not in pilot_ramp.report(tmp_path)

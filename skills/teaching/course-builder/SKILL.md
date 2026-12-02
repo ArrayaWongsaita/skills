@@ -25,7 +25,7 @@ Paths below are relative to this skill's base directory, written `<skill>/…`; 
 | `<course_dir>/parts/NN-<slug>/`, `<course_dir>/web/` | the chapter's slides: brief, research, plan, and the app | `part-slides` |
 | `<course_dir>/skill-problems.md` | problems with this skill, for reporting | you |
 
-A chapter's status in `course.md` is `outline` (not built), `pilot` (a pilot chapter being built or reviewed), `building` (with a worker), `review` (in the playground, both branches pass) or `done` (slides built and checked too).
+A chapter's status in `course.md` is `outline` (not built), `pilot` (a pilot chapter being built or reviewed), `building` (with a worker), `review` (in the playground, both branches pass) or `done` (slides built and checked too). A chapter whose `kind` is `concept` has slides only: it goes to `done` without `review`, and the scripts skip it.
 
 ## Start or resume
 

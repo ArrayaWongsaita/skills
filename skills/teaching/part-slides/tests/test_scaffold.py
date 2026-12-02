@@ -334,3 +334,48 @@ def test_a_relative_course_dir_still_names_the_course(tmp_path, mini_template, m
     run(Path("."), mini_template)
     text = (course / "web/src/course.ts").read_text(encoding="utf-8")
     assert 'slug: "ml-basics"' in text and 'title: "ml-basics"' in text
+
+
+COURSE_WITH_STAGES = "# C\n\n## Stages\n\n- ช่วง 1 พื้นฐาน: 01–03\n- ช่วง 2 ต่อยอด: 04\n\n## Outline\n"
+
+
+def test_stages_ts_is_written_from_the_stages_of_course_md(tmp_path, mini_template):
+    course = tmp_path / "courses" / "ml-basics"
+    course.mkdir(parents=True)
+    (course / "course.md").write_text(COURSE_WITH_STAGES, encoding="utf-8")
+    run(course, mini_template)
+    text = (course / "web/src/stages.ts").read_text(encoding="utf-8")
+    assert '{ title: "ช่วง 1 พื้นฐาน", from: 1, to: 3 }' in text and '{ title: "ช่วง 2 ต่อยอด", from: 4, to: 4 }' in text
+
+
+def test_stages_ts_is_empty_without_stages_and_follows_course_md_when_it_changes(tmp_path, mini_template):
+    course = tmp_path / "courses" / "ml-basics"
+    run(course, mini_template)
+    assert "stages: Stage[] = []" in (course / "web/src/stages.ts").read_text(encoding="utf-8")
+    (course / "course.md").write_text(COURSE_WITH_STAGES, encoding="utf-8")
+    report = run(course, mini_template)
+    assert "ช่วง 1 พื้นฐาน" in (course / "web/src/stages.ts").read_text(encoding="utf-8")
+    assert "web/src/stages.ts" in report["updated"]
+
+
+def _stages(tmp_path, mini_template, body):
+    course = tmp_path / "courses" / "ml-basics"
+    course.mkdir(parents=True)
+    (course / "course.md").write_text(f"# C\n\n## Stages\n\n{body}\n\n## Outline\n", encoding="utf-8")
+    return run(course, mini_template)
+
+
+def test_an_unreadable_stage_line_is_reported(tmp_path, mini_template):
+    report = _stages(tmp_path, mini_template, "- ช่วง 1 a 01-03\n- ช่วง 2: 4,5")
+    assert len(report["warnings"]) == 2 and "ช่วง 1 a 01-03" in report["warnings"][0]
+
+
+def test_a_reversed_or_overlapping_stage_range_is_reported(tmp_path, mini_template):
+    report = _stages(tmp_path, mini_template, "- a: 05-02\n- b: 1-3\n- c: 3-4")
+    text = " ".join(report["warnings"])
+    assert "05" in text or "5" in text and "reversed" in text
+    assert "overlap" in text
+
+
+def test_a_clean_stage_list_has_no_warnings(tmp_path, mini_template):
+    assert _stages(tmp_path, mini_template, "- a: 01-03\n- b: 04")["warnings"] == []

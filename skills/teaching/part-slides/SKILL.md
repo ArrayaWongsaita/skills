@@ -13,7 +13,7 @@ All paths below are relative to this skill's base directory, written `<skill>/â€
 
 ## A Part
 
-An **opening**, then **topics**, then a **closing**; a small Part has one topic and a one-slide opening and closing. Each topic is a segment that always runs the same way, so the learner knows where they are: a divider that names the topic and shows its picture (a Part of one topic has none), then `know` (what it is), `parts` (one slide per component), `example` (code with its real output), `watchout` (a mistake beginners really make, only when there is one) and, if the user asks, `check`. There is no limit on the number of slides: the plan covers everything the learner must understand. Pieces that work alone are separate Parts, then a Part that uses them together. Details and the budgets: `references/plan-list.md`.
+An **opening**, then **topics**, then a **closing**; a small Part has one topic and a one-slide opening and closing. Each topic is a segment that always runs the same way, so the learner knows where they are: a divider that names the topic and shows its picture (a Part of one topic has none), then `know` (what it is), `parts` (one slide per component), `example` (code with its real output), `watchout` (a mistake beginners really make, only when there is one) and, if the user asks or the chapter is a `concept` chapter of a course, `check`. There is no limit on the number of slides: the plan covers everything the learner must understand. Pieces that work alone are separate Parts, then a Part that uses them together. Details and the budgets: `references/plan-list.md`.
 
 ## Start or resume
 
@@ -48,7 +48,7 @@ Follow `references/research.md`: research only this Part's subject, write `<work
 
 ## Step 3: the plan list
 
-Follow `references/plan-list.md`: the story and one table per topic, each slide in words with its picture in words. The user edits it until they approve; then write `Status: approved` in `<work>/plan.md`. **Do not build before that.** (A `course-builder` wave worker, which has no user, is the one exception: `references/plan-list.md`, Presenting it.)
+Follow `references/plan-list.md`: the story and one table per topic, each slide in words with its picture in words. Run `python3 <skill>/scripts/plan_check.py <work>/plan.md` and fix each `problem` before you show it, and again after every edit. The user edits it until they approve; then write `Status: approved` in `<work>/plan.md`. **Do not build before that.** (A `course-builder` wave worker, which has no user, is the one exception: `references/plan-list.md`, Presenting it.)
 
 ## Step 4: build
 
@@ -86,4 +86,4 @@ A subagent's `Skill problem:` line goes in too. On resume, read the file first. 
 - `references/research.md`: researching one Part, the research file, the "what I understood" summary
 - `references/plan-list.md`: what a Part looks like, the small Part, split first, coverage, the budgets, the plan file, presenting and editing it
 - `references/slides.md`: the files, the layouts and their props, pictures, code, writing the text
-- `references/check-and-revise.md`: build, the check page, screenshots, the cold read, revising, course notes
+- `references/check-and-revise.md`: build, the check page, screenshots, the newcomer read, revising, course notes

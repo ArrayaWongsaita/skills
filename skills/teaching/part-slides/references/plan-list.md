@@ -10,17 +10,17 @@ The plan list is the one thing the user approves. It shows each slide in words, 
 - **Each topic, a segment that always runs the same way.** It has as many slides as the topic needs to be explained in full, and no slide repeats another (the coverage table, below, is what keeps a topic complete):
   1. a **divider** (`Topic`): the topic's name, an optional tagline and **the topic's picture**: the same drawing its `know` slide draws in full, shown here so the learner sees what the topic is about before it starts. Nothing else. A Part of one topic has no divider.
   2. **know** (รู้จัก), 1 or 2 slides, **the picture comes first**: the first slide draws the idea with the course's own example (what goes in, what comes out, what changes) and gives it its name, with no code on it. When the topic has code, a second `know` slide then shows the smallest program that does the same thing, with its real output. The picture explains; the code proves it. A code slide is never the learner's first meeting with an idea. The divider already shows this picture, so the `know` slide must add to it: trace one thing through it (one item highlighted on its way, and what happens to it), not the same picture again.
-  3. **parts** (ส่วนประกอบ): one slide per part, each with its own picture or its own line of code. An `Anatomy` slide cuts a call or a formula into numbered pieces. A part is never squeezed into another to save a slide; when a topic has so many parts that it is two topics, split it (next section).
+  3. **parts** (ส่วนประกอบ): one slide per part, each with its own picture or its own line of code (an `Example` slide, a function with its real output, is a `parts` slide too). An `Anatomy` slide cuts a call or a formula into numbered pieces. A part is never squeezed into another to save a slide; when a topic has so many parts that it is two topics, split it (next section).
   4. **example** (ตัวอย่าง): one working example. For code, the code and its real output on one slide.
   5. **watchout** (ระวัง): only for a mistake a beginner really makes at that point, and never about something not yet taught. Draw the mistake: the topic's picture with the wrong thing highlighted, or the wrong way next to the right way. The code and its output may come on the same slide.
-  6. **check** (ทบทวน): off unless the user asks for it.
-- **Closing:** what the learner can now do, the bridge to the next Part, and one sources slide (the only place source names and URLs appear). A Part that goes with a practice repo (`course-builder`) first shows, in the Closing, how to do the chapter there: which file, which command, and the real run before and after (`course-builder`'s `pilot-and-pattern.md`).
+  6. **check** (ทบทวน): off unless the user asks for it, except in a `concept` chapter of a course (no exercise): there, each hard idea ends with a `Question` that asks the learner to predict what happens, then its `Answer`, since nothing else makes them use the idea. Prediction before the answer is what makes the idea stick.
+- **Closing:** what the learner can now do, the bridge to the next Part, and one sources slide (the only place source names and URLs appear; it has a plain title such as "Sources" in the Part's language, and a note that a source was not opened goes in `research.md` and in your reply, never on the slide; each source must be about the idea this Part teaches). It leads on to the next Part and does not teach the playground: no steps, no command and no real run on the practice repo's branches belong here, since the repo's README says how to work in it. A Part that goes with a practice repo (`course-builder`) may end its summary with one line that names the chapter's folder.
 
 A topic that carries two ideas that each need their own picture (such as what a cache is, and when to clear it) is two topics: the know rhythm has room for one picture. A phase with nothing to say is left out, but an explanation the learner needs is never left out to make a topic shorter.
 
 ## A small Part
 
-The smallest Part is the default: **one topic, one command or one idea**. It has one slide for the Opening (the cover, with "after this you can do X"), the topic's slides with no divider (the cover names the topic), and a short Closing: the summary (what you can do now and the bridge to the next Part) and the sources, one slide each, after the how-to slides of a Part that goes with a practice repo (the steps, and the real run on `main` and on `solutions`, as the Closing bullet above says). Without a practice repo the Closing is one slide. A Part of several topics is for a subject whose topics cannot be told apart, and the plan row says why.
+The smallest Part is the default: **one topic, one command or one idea**. It has one slide for the Opening (the cover, with "after this you can do X"), the topic's slides with no divider (the cover names the topic), and a short Closing: the summary (what you can do now and the bridge to the next Part) and the sources, one slide each; a Summary whose list needs a second slide gets one. A Part of several topics is for a subject whose topics cannot be told apart, and the plan row says why.
 
 ## Split first
 
@@ -46,12 +46,14 @@ The check page reports a `budget` finding for these. There is no limit on how ma
 
 - A topic of more than 12 slides gets a note, not a problem: does it hold two topics? If it does, make it two Parts; if the topic really is that large, leave it.
 - A slide's text is at most 160 characters in Thai and 220 in other languages. More than that is two slides, which is more coverage, not less. The text is the title and everything written beside the picture: the body, the items, a notice, a `Compare`'s left, right and takeaway, an `Error`'s symptom, cause and fix, a `Question`'s question and an `Answer`'s answer and why. It is not a code block, its output, an `Anatomy` strip, or the labels the template prints (such as "symptom"). Inline code in a sentence (`<C>`) counts: it is read with the sentence.
-- Phases run in order: know, parts, example, watchout, check. In a Part of more than one topic, each topic starts with its divider.
+- Phases run in order: know, parts, example, watchout, check. A one-topic concept Part (no exercise) puts its predict-then-see `Question`/`Answer` pairs after the watchout, at the end of the topic. In a Part of more than one topic, each topic starts with its divider.
 - Slide ids ascend in the order the slides run (an `id-order` finding when they do not).
 
 ## Rules for the content
 
 - Concrete before abstract: show a thing, then name it.
+- **Real situations.** A code example uses a real situation the learner knows (a shopping cart, an order), never `foo` and `bar`. The first `know` slide draws the comparison from the learner's world; the next traces one thing through it.
+- **A `watchout` is a misunderstanding.** In a course with a playground, take the learner's classic mistakes from the chapter's `wrong_answers.py` list (`units/NN/wrong/`); otherwise from the story's "where they get stuck" list. A slip of typing is not a `watchout` for a chapter that teaches an idea.
 - **Picture first.** A slide that explains or tells a story (`know`, `parts`, `watchout`, and a bridge in the Closing) is a picture slide unless you tried and nothing can be drawn. Before you write such a row, ask: what would I sketch on a whiteboard for someone who cannot picture this? Take a figure of `slides.md` when its shape fits, else plan your own drawing of the course's own example. Use plain text only for what has no shape (a rule, a condition, a definition), and say why in the picture column: `none: a rule, not a shape`. "The code shows it" is not a reason: the code is shown on its own slide, and the cause of a mistake can almost always be drawn. A learner who has to imagine it from text often cannot.
 - **One picture per topic.** The picture that first explains a topic is the one on its divider, and the same drawing comes back in the `parts` and `watchout` slides with the part under discussion highlighted, wherever the idea fits it. A comparison that needs the topic's picture is a `Compare` with that picture as its `visual`. Plan a new drawing only for an idea of a different shape. The learner then learns one picture per topic, and you draw fewer. Name it on the divider row and refer to it by that name in the later rows.
 - **Code slides stay code slides.** They show the program and its real output, after the picture that explains it, and need no picture of their own.
@@ -71,7 +73,11 @@ Learner: … · Goal: … · Language: th · Code: none
 Assumed: …    Unverified: …
 
 ## Story
-Five to eight sentences: how the learner's understanding grows, topic by topic.
+Start: what the learner already knows, and what they have never heard of.
+Where they get stuck: a list, each with the reason (the question a newcomer asks first, a word they do not know, a step that looks like a jump).
+Order: which idea needs which; a word is never used before the slide that explains it.
+The running comparison: one example or comparison from the learner's world (the interview asks for it), reused through the course (`course-notes.md`), and where it stops fitting (that is a `watchout` slide).
+The route of each hard idea: a picture of the comparison, then one thing traced through it, then the code or the real run if there is one, then where the comparison stops fitting.
 
 ## Opening
 | # | phase | layout | title | what the text says | picture |
@@ -91,18 +97,24 @@ Five to eight sentences: how the learner's understanding grows, topic by topic.
 | must understand | slide |
 |---|---|
 | what a cache is | 1-003 |
+| the running comparison (the learner's world, and where it stops fitting) | 1-004, 1-009 |
+
+| stuck point | slide that answers it |
+|---|---|
+| "why keep a copy at all?" | 1-002 |
 ```
 
 `#` is the slide's id (`<part>-<nnn>`). Number the rows in the order the slides run, phase order inside each topic, with no gaps. When an edit adds, removes or moves a row, renumber the rows after it; once slides exist, renumber them the same way and update every `revisit` that names a renumbered id. `layout` is a component of `slides.md`. `picture` says in words what the picture is, so the user can see it: a figure and its labels, "a drawing of …", "the code line, cut in 3 pieces", "the code and its output", or `none: <why>` (a divider, the Opening and the Sources need no reason).
 
 Choosing a layout:
-- `Explain` is the default: a title, a short paragraph and a picture beside it, and the layout of a topic's first `know` slide. `Focus` is for a single point or a hook. `Steps` is for 2 to 6 numbered items.
+- `Explain` is the default: a title, a short paragraph and a picture beside it, and the layout of a topic's first `know` slide. `Focus` is for a single point or a hook. `Steps` is for 2 to 6 numbered items; a how-to too long for one slide is split into slides whose titles end `(1/2)`, `(2/2)`; the second passes `start` (the number of its first step), so the numbers go on and it does not look like a leftover.
 - `Anatomy` for one line of code or one formula cut into pieces. `Example` for code with its output (never a topic's first slide). `Code` or `Output` when only one of them is wanted.
 - `Compare` for two things side by side, `Error` for a mistake with its cause and fix (give it a `visual`: the mistake drawn).
 - `Topic` for a divider, `Summary`, `Sources`, `Cover`, `Objectives` for the Opening and Closing.
 
 ## Presenting it
 
+0. Run `python3 <skill>/scripts/plan_check.py <work>/plan.md` before you show anything, and fix each `problem` it prints (a stuck point or a coverage row with no slide, a running comparison no row names, a repeated or missing slide number). Run it again after every edit.
 1. Tell the user, in their language, the story in a few sentences, then show each topic's table (id, phase, title, what it says, picture), the coverage table, and the counts: slides per topic and in total.
 2. Name each phase once in plain words, so the user can read the tables.
 3. Ask what to change. Accept any edit: add, remove, merge, split, move, reword, a different picture, a different example. Apply each edit to `plan.md`, show only the rows that changed, and keep the coverage table true (an edit that drops an item from the plan is said out loud, and the user decides).

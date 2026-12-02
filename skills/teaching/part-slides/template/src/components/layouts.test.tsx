@@ -420,3 +420,12 @@ test('a Compare without a visual is a wide slide as before', () => {
   expect(container.querySelector('.rs-slide')).toHaveClass('rs-wide');
   expect(container.querySelector('.rs-visual')).toBeNull();
 });
+
+test('a Steps slide that continues another starts its numbers where the first stopped', () => {
+  const { container } = render(
+    <DeckFixture>
+      <Steps {...lean('1-005')} title={<>ขั้นตอน (2/2)</>} items={[<>ขั้นสาม</>, <>ขั้นสี่</>]} start={3} />
+    </DeckFixture>,
+  );
+  expect(container.querySelector('ol')?.getAttribute('start')).toBe('3');
+});

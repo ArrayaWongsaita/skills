@@ -30,6 +30,7 @@ from check_playground import _clean, _tail, _text, exercise_file, exercise_shape
 from course_md import CourseError  # noqa: E402
 
 
+CONCEPT_NOTE = "concept chapter"  # the first words of the line a concept chapter prints instead of `ok`
 MIN_WRONG = 3  # with one exercise per chapter "one per exercise" asks for one: the classic mistakes need more
 
 
@@ -50,6 +51,8 @@ def check(course_dir: Path, nn: str, save_output: Path | None = None) -> tuple[l
         chapter = course.chapter(nn)
     except CourseError as error:
         raise WrongAnswersError(str(error)) from error
+    if chapter.kind == "concept":
+        return [f"{CONCEPT_NOTE} {nn}: it has no exercise, so there are no wrong answers to try"], []
     unit = course_dir / "units" / nn / "main"
     if not unit.is_dir():
         raise WrongAnswersError(f"units/{nn}/main does not exist: the worker writes the chapter's files there")
@@ -102,7 +105,7 @@ def main(argv: list[str]) -> int:
         print(line)
     for problem in problems:
         print(f"problem {problem}")
-    if not problems:
+    if not problems and not any(line.startswith(CONCEPT_NOTE) for line in lines):
         print(f"ok: every wrong answer of chapter {args.nn} fails")
     return 1 if problems else 0
 

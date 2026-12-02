@@ -43,11 +43,25 @@ def _slides(course_dir: Path, chapter: course_md.Chapter) -> int:
     return len(set(re.findall(rf"""id=["']{int(chapter.nn)}-\d{{3}}["']""", path.read_text(encoding="utf-8"))))
 
 
+IDEA_SPLIT = re.compile(r"[,;·]|\sand\s")  # a Thai joining word (แล้ว, และ) does not split: "อ่านตารางแล้วตอบ" is one action
+
+
+UNSEPARATED_WORDS = 5  # a cell this long with no separator is probably several ideas run together
+
+
+def count_ideas(practises: str) -> int:
+    """How many ideas a row's `practises` lists: split on commas, semicolons, `·` and " and ", never on plain spaces or Thai joining words
+    (a Thai phrase has spaces inside one idea, and one sequential action can hold a แล้ว)."""
+    return len([part for part in IDEA_SPLIT.split(practises) if part.strip()])
+
+
 def ramp(course_dir: Path) -> list[dict]:
     course = course_md.read(course_dir)
     rows = []
     for nn in course.pilot:
         chapter = course.chapter(nn)
+        if chapter.kind == "concept":
+            continue
         folder = _folder(Path(course_dir), course, chapter)
         if folder is None:
             continue
@@ -56,7 +70,7 @@ def ramp(course_dir: Path) -> list[dict]:
         rows.append({
             "nn": nn,
             "title": chapter.title,
-            "ideas": len([item for item in chapter.practises.split(",") if item.strip()]),
+            "ideas": count_ideas(chapter.practises),
             "exercises": exercise_shape(_text(exercise))[0] if exercise else 0,
             "files": len(files),
             "given": len(given_files(folder)),
@@ -115,7 +129,14 @@ def report(course_dir: Path) -> str:
         out.append(f"\nchapter {nn} jumps in {column}: {old} → {new}")
     for count, numbers in shared_check_lines(course_dir):
         out.append(f"\nchapters {' and '.join(numbers)} hold {count} identical lines in their checks: move them to the skeleton (`apply_unit.py <course_dir> skeleton`) before the waves, so a wave worker uses them and does not copy them")
-    missing = [nn for nn in course.pilot if nn not in {r["nn"] for r in rows}]
+    for chapter in course.practice():
+        words = len(chapter.practises.split())
+        if words >= UNSEPARATED_WORDS and count_ideas(chapter.practises) == 1:
+            out.append(f"\nchapter {chapter.nn}: `practises` is {words} words with no separator, so it counts as one idea: separate the ideas with a comma or `·` (`outline.md`)")
+    concept = [nn for nn in course.pilot if course.chapter(nn).kind == "concept"]
+    if concept:
+        out.append(f"\nconcept chapters skipped: {', '.join(concept)}")
+    missing = [nn for nn in course.pilot if nn not in {r["nn"] for r in rows} and nn not in concept]
     if missing:
         out.append(f"\nnot built yet: {', '.join(missing)}")
     return "\n".join(out)

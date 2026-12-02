@@ -159,3 +159,59 @@ def test_the_command_line_prints_the_pilot_state(tmp_path, capsys):
     (tmp_path / "course.md").write_text(FOUR, encoding="utf-8")
     assert course_md.main([str(tmp_path), "--pilot"]) == 0
     assert '"next": "01"' in capsys.readouterr().out
+
+
+WITH_KIND = COURSE.replace("| status |\n|---|---|---|---|---|---|---|", "| kind | status |\n|---|---|---|---|---|---|---|---|").replace(
+    "| Hello.tsx | pilot |", "| Hello.tsx | practice | pilot |").replace("| Greeting.tsx | outline |", "| – | concept | outline |")
+WITH_FILES_AND_KIND = WITH_KIND.replace("| kind | status |\n|---|---|---|---|---|---|---|---|", "| files | kind | status |\n|---|---|---|---|---|---|---|---|---|").replace(
+    "| practice | pilot |", "| 1 | practice | pilot |").replace("| concept | outline |", "| | concept | outline |")
+
+
+def test_kind_column_is_read():
+    course = course_md.parse(WITH_KIND)
+    assert [c.kind for c in course.chapters] == ["practice", "concept"]
+    assert course.chapters[1].status == "outline" and course.chapters[1].under_test == "–"
+
+
+def test_a_table_without_kind_is_all_practice():
+    assert [c.kind for c in course_md.parse(COURSE).chapters] == ["practice", "practice"]
+    assert [c.kind for c in course_md.parse(WITH_FILES).chapters] == ["practice", "practice"]
+
+
+def test_files_and_kind_columns_may_come_together():
+    course = course_md.parse(WITH_FILES_AND_KIND)
+    assert [(c.kind, c.files) for c in course.chapters] == [("practice", 1), ("concept", 1)]
+
+
+def test_a_concept_row_with_a_files_cell_is_an_error():
+    with pytest.raises(course_md.CourseError, match=r"02.*files|files.*02"):
+        course_md.parse(WITH_FILES_AND_KIND.replace("| | concept |", "| 2: why | concept |"))
+
+
+def test_an_unknown_kind_is_an_error():
+    with pytest.raises(course_md.CourseError, match=r"02.*kind|kind.*02"):
+        course_md.parse(WITH_KIND.replace("| concept |", "| reading |"))
+
+
+def test_set_status_works_with_the_kind_column(tmp_path):
+    (tmp_path / "course.md").write_text(WITH_FILES_AND_KIND, encoding="utf-8")
+    course_md.set_status(tmp_path, "02", "done")
+    after = course_md.read(tmp_path)
+    assert after.chapters[1].status == "done" and after.chapters[1].kind == "concept"
+
+
+def test_course_practice_lists_only_practice_chapters():
+    assert [c.nn for c in course_md.parse(WITH_KIND).practice()] == ["01"]
+
+
+def test_a_course_of_only_concept_chapters_has_a_pilot_state(tmp_path):
+    only = WITH_KIND.replace("| practice | pilot |", "| concept | pilot |")
+    (tmp_path / "course.md").write_text(only, encoding="utf-8")
+    assert course_md.pilot_state(tmp_path)["next"] == "01"
+
+
+def test_a_dash_in_the_files_cell_of_a_concept_row_means_empty():
+    dashed = WITH_FILES_AND_KIND.replace("| | concept | outline |", "| – | concept | outline |")
+    assert "| – | concept | outline |" in dashed
+    chapter = course_md.parse(dashed).chapters[1]
+    assert chapter.kind == "concept" and chapter.files == 1

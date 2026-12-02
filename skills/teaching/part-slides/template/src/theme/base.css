@@ -1036,3 +1036,37 @@ a {
   height: auto;
   max-height: 100%;
 }
+
+/* The link to the next Part, on a Part's last slide: as quiet as the home link, on the other side. */
+.rs-nav-next-part {
+  position: absolute;
+  right: 16px;
+  max-width: 28vw;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--rs-muted);
+  text-decoration: none;
+}
+
+/* On a phone the pager takes the middle of the bar: the link goes on its own row under it, so it never covers a button. */
+.rs-phone .rs-nav {
+  flex-wrap: wrap;
+}
+
+.rs-phone .rs-nav-next-part {
+  position: static;
+  order: 3;
+  flex-basis: 100%;
+  max-width: none;
+  text-align: center;
+  padding: 2px 16px 0;
+}
+
+/* A stage title above its cards on the home page: a quiet heading, not a banner. */
+.rs-stage-title {
+  margin: 1.4em 0 0.6em;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--rs-muted);
+}

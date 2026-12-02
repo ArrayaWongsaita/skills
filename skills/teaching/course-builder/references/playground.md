@@ -17,7 +17,7 @@ Write these into `<playground>/` before `init_playground.py`:
   - how to do an exercise, for the course's kind of exercise (below): open the chapter's exercise file, read the header, and write under each `👉` the test, or the code the given checks run;
   - how to run one chapter and all of them, and how to read the result (a pending test is not a failure);
   - how to look at the answers: the `solutions` branch (a whole check fails when the README does not name it, or does not give the setup-check command exactly as `course.md` has it). Give the commands that work in a learner's fresh clone while they have edits in progress: `git show origin/solutions:<chapter's exercise file>` and `git diff main origin/solutions -- <chapter folder>`, with the path pattern or one example per chapter, not chapter 01's only. A clone has no local `solutions` until the first switch, and `git switch solutions` is refused once an exercise file has edits, so give a switch only after `git stash` (and `git stash pop` back on `main`). A whole check flags `git show solutions:`, `git diff main solutions` and a switch with no stash;
-  - **the contents table, grouped by stage, with every chapter of the outline**, each naming its folder (`01-first-render`). Writing every row now means a chapter's unit never has to touch the README.
+  - **the contents table, grouped by stage, with every chapter of the outline**, each naming its folder (`01-first-render`). A `concept` chapter has no folder: its row is marked "slides only" and still carries its `NN-slug` as a name, so the whole check finds it. Writing every row now means a chapter's unit never has to touch the README.
 - **`docs/cheatsheet.md`**: a short skeleton; the finish step fills it.
 - **The chapters folder** (`Chapters folder:` in `course.md`), empty.
 
@@ -30,7 +30,9 @@ Record in `course.md` under `## Playground`:
 - `Run chapter:` the command that runs one chapter's folder, with `{folder}`. The learner types it, so keep it one short command: logic around the run (an extra script, an exit code kept) goes in a small script in the skeleton that this command calls, never a line of shell in `course.md`;
 - `Run all:` (optional) the command that runs every chapter.
 
-Each must exit 0 when things are right, from the playground's root, with no prompt.
+Each must exit 0 when things are right, from the playground's root, with no prompt. `check_playground.py` runs `Run all` only once a chapter folder exists, so the skeleton needs no special case for "no tests ran" (pytest exits 5). The course's `Constraints:` (in the head of `course.md`) bind the skeleton: a playground for an offline course holds no step that needs the network or a key.
+
+A file both branches share (that script, the README) goes once in `units/skeleton/both/`; `units/skeleton/main/` and `solutions/` hold only what differs.
 
 **A test tool that starts a server** (Playwright's `webServer`, a dev server): the scripts give every command its own free port in the environment variable `PLAYGROUND_PORT`, because workers check their chapters at the same time. Make the tool's config read the port from `PLAYGROUND_PORT` (with a fixed default for the learner), and never reuse a server that is already running, or one worker's tests run against another worker's pages. On `main` a chapter's exercises are pending (`test.todo`, `test.fixme`, or the tool's skip), and **a pending exercise must not fail the run**: try it once. If the tool exits non-zero when a folder has only pending tests, add the tool's own pass-with-no-tests or equivalent option to `Run chapter:`.
 

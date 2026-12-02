@@ -84,7 +84,7 @@ def test_the_playground_brief_names_both_kinds_of_exercise_and_readable_failures
                    "A wrong answer's output must be readable", "never the code to write", "origin/solutions"):
         assert needle in playground, needle
     pilot = (SKILL_DIR / "references" / "pilot-and-pattern.md").read_text(encoding="utf-8")
-    assert "No slide shows an exercise's answer" in pilot and 'section: "Closing"' in pilot
+    assert "No slide shows an exercise's answer" in pilot and "The Closing leads on and does not teach the playground" in pilot
 
 
 def test_the_outline_says_a_chapter_is_one_file_before_the_user_approves():
@@ -114,7 +114,7 @@ def _ref(name):
 
 def test_the_outline_splits_first_and_documents_the_files_column_and_the_pilot_line():
     outline = _ref("outline.md")
-    for phrase in ("Split first", "used together", "cannot be tried without", "| files |", "Pilot: 01–03", "will not show", "up to 8"):
+    for phrase in ("Split first", "used together", "cannot be tried without", "| files |", "Pilot: 01–03", "will not show", "Stage length is guidance"):
         assert phrase in outline, phrase
     assert "stages (ช่วง) of 3–5" not in outline
 

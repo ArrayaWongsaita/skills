@@ -14,6 +14,8 @@ It prints the pilot's chapters, `next` (the first that is not `done`, or null) a
 
 ## Build one pilot chapter, NN
 
+A `concept` chapter skips steps 2 to 5 (it has no folder, no exercise, no wrong answers and no run): do step 1, then step 6, and its status goes to `done` without `review`.
+
 1. `python3 <skill>/scripts/course_md.py <course_dir> --set NN pilot`
 2. Write the chapter, as `playground.md` describes, into `<course_dir>/units/NN/main/` and `<course_dir>/units/NN/solutions/`, with paths from the playground's root (`units/NN/main/lessons/NN-first-render/…`). Start from the outline row: its `practises`, its `under test`, its `files`, what it `builds on`. Follow `pattern.md` once it exists (it does from chapter 02 on).
 3. Check and apply it:
@@ -38,7 +40,11 @@ It prints the pilot's chapters, `next` (the first that is not `done`, or null) a
 
 6. Build the chapter's slides with `part-slides`, as Part N of the same course (`scaffold.py --part N`). It writes the brief from `course.md` instead of interviewing, and takes code from the playground with its `sync_listings.py` (its `references/slides.md`, Code). The slides explain what the exercises have the learner do, mostly with pictures; the code on a slide is the playground's code. Two rules every chapter's slides keep:
    - **No slide shows an exercise's answer**, not even a watchout's fix line or an Anatomy strip. A listing from `solutions` that is an exercise's test or code gives the exercise away; show the worked example of the header, or a separate example file in the chapter folder, instead.
-   - **The Closing shows how to do the chapter**, before the summary: one `Steps` slide (open which file, write under each `👉`, run which command; a command too long for the slide's text goes on a `Code` slide after it) and the real run on `main` (pending) and on `solutions` (passing), from `runs/NN-main.txt` and `runs/NN-solutions.txt`, each as an excerpt with `outputLines`: a `Compare` with `leftBlocks` and `rightBlocks` when both lines fit a half (about 45 characters), else two `Output` slides. These slides have `section: "Closing"`, so they need no divider.
+   - **The Closing leads on and does not teach the playground**: the summary, the bridge to the next Part and the sources. It holds no steps, no command and no run on `main` or `solutions`; the README says how to work in the playground. At most one line of the summary names the chapter's folder.
+
+## The story section, before a chapter's slides
+
+Each chapter's slide plan starts with a story section (`part-slides`, `references/plan-list.md`): where the learner starts, where they get stuck, the order of the ideas, the running comparison and the route of each hard idea. In the pilot, show it to the user with the plan and let them correct it before the slides are written: the user knows where this learner gets stuck. A `concept` chapter is built the same way and has slides only (its unit is its Part).
 
 ## The user's review, after each pilot chapter
 
@@ -65,7 +71,7 @@ Write what the reviews settled as short rules a worker can follow without seeing
 - **The exercise file:** the kind of exercise (the learner writes the test, or the code), the header's parts and length, the hint style (one line, a direction not the answer), the number of exercises per chapter (one by default), how a pending test or check is written, and what a wrong answer prints (quote the output the user saw).
 - **The thing under test and the files:** about how big, how it is named, what it may use, and that it lives in the one file the learner edits (the files given beside it, and which side each chapter edits when a subject has two).
 - **Solutions:** the `solutions` branch only, or `.solutions/` copies on `main` too.
-- **The slides of a chapter:** the topics a chapter usually has, which example each topic's code comes from (never an exercise's answer), what a picture shows, which output is shown, and the Closing's how-to slides. A drawing the rule tells later chapters to reuse must take what changes between chapters (a file name, the labels) as props: a worker may not edit Part 1's files, so a drawing with chapter 1's names written into it gets copied instead of reused.
+- **The slides of a chapter:** the topics a chapter usually has, which example each topic's code comes from (never an exercise's answer), what a picture shows, which output is shown, and the Closing (summary, bridge, sources). A drawing the rule tells later chapters to reuse must take what changes between chapters (a file name, the labels) as props: a worker may not edit Part 1's files, so a drawing with chapter 1's names written into it gets copied instead of reused.
 - **How a chapter gets harder:** what a later chapter may add over the one before it (one new idea, a longer file, a second exercise kind, a new file) and what it may not (using something not yet taught, two ideas at once). Chapters 02 and 03 settle this; quote the ramp table the user approved.
 - **Words:** the terms the course uses for its ideas, in the playground's language.
 

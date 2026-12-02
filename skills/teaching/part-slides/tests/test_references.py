@@ -150,3 +150,100 @@ def test_the_check_reference_names_the_slides_table_and_the_done_marker_and_the_
     text = (Path(__file__).resolve().parents[1] / "references" / "check-and-revise.md").read_text(encoding="utf-8")
     assert "`table[data-slides]`" in text and 'data-done="true"' in text
     assert "build into your own folder instead" in text
+
+
+def test_plan_list_md_plans_the_story_before_the_slides(skill_dir):
+    text = _read(skill_dir, "references/plan-list.md")
+    for needle in ("Where they get stuck", "running comparison", "stuck point", "Start:", "Order:", "route of each hard idea"):
+        assert needle in text, needle
+
+
+def test_the_closing_leads_on_and_has_no_playground_steps(skill_dir):
+    text = _read(skill_dir, "references/plan-list.md")
+    assert "how to do the chapter" not in text.lower()
+    assert "how-to slides" not in text
+    closing = text.split("- **Closing:**", 1)[1].split("\n", 1)[0]
+    assert "solutions" not in closing and "git show" not in closing
+    assert "next Part" in closing
+
+
+def test_plan_list_md_asks_for_real_situations_and_real_misunderstandings(skill_dir):
+    text = _read(skill_dir, "references/plan-list.md")
+    for needle in ("real situation", "wrong_answers.py", "predict"):
+        assert needle in text, needle
+
+
+def test_the_interview_asks_for_the_learners_world(skill_dir):
+    assert "learner's world" in _read(skill_dir, "references/interview.md")
+
+
+def test_check_and_revise_reads_the_part_as_a_newcomer_with_four_lists(skill_dir):
+    text = _read(skill_dir, "references/check-and-revise.md")
+    assert "newcomer" in text and "no subagent" in text.lower()
+    for letter in ("(a)", "(b)", "(c)", "(d)"):
+        assert letter in text, letter
+    assert "running comparison" in text
+
+
+def test_the_newcomer_reader_gets_the_stuck_questions_and_also_hunts_contradictions(skill_dir):
+    text = _read(skill_dir, "references/check-and-revise.md")
+    assert "(e)" in text and "contradicts" in text
+    assert "stuck" in text.split("## Read it as a newcomer", 1)[1].split("## Give the user", 1)[0].lower()
+
+
+def test_the_sources_slide_has_a_plain_title_and_no_run_notes(skill_dir):
+    text = _read(skill_dir, "references/plan-list.md")
+    assert "plain title" in text and "never on the slide" in text
+
+
+def test_a_one_topic_concept_part_puts_its_questions_at_the_end_of_the_topic(skill_dir):
+    assert "concept Part" in _read(skill_dir, "references/plan-list.md")
+
+
+def test_a_part_of_a_course_takes_the_learners_world_from_course_md_and_a_concept_chapter_has_no_playground(skill_dir):
+    text = _read(skill_dir, "references/interview.md")
+    part = text.split("## A Part of a course", 1)[1]
+    assert "Learner's world:" in part
+    assert "A `concept` chapter has no code" in part
+
+
+def test_the_next_part_link_cannot_cover_the_pager_on_a_phone(skill_dir):
+    css = _read(skill_dir, "template/src/theme/base.css")
+    block = css.split(".rs-nav-next-part {", 1)[1].split("}", 1)[0]
+    assert "max-width" in block and "text-overflow: ellipsis" in block
+
+
+def test_check_and_revise_names_the_findings_table_and_a_free_port_first(skill_dir):
+    text = _read(skill_dir, "references/check-and-revise.md")
+    assert "table[data-findings]" in text
+    assert "a free port" in text and "lsof" not in text.split("## The check page", 1)[0].split("## Build", 1)[1]
+
+
+def test_check_and_revise_reads_five_lists_and_does_not_need_a_second_model(skill_dir):
+    text = _read(skill_dir, "references/check-and-revise.md")
+    assert "five lists" in text and "four lists" not in text
+    assert "when you can choose a model" in text
+
+
+def test_the_skill_md_turns_check_on_for_a_concept_chapter(skill_dir):
+    assert "or the chapter is a `concept` chapter of a course, `check`" in _read(skill_dir, "SKILL.md")
+
+
+def test_the_plan_lists_the_running_comparison_in_the_coverage_table_and_how_to_split_a_how_to(skill_dir):
+    text = _read(skill_dir, "references/plan-list.md")
+    assert "running comparison | " in text or "| the running comparison" in text
+    assert "(1/2)" in text and "Example" in text.split("parts", 1)[1]
+
+
+def test_the_scaffold_report_is_read_for_warnings(skill_dir):
+    assert "warnings" in _read(skill_dir, "SKILL.md") + _read(skill_dir, "references/check-and-revise.md")
+
+
+def test_the_briefs_run_plan_check_before_the_plan_is_shown_and_after_each_edit(skill_dir):
+    plan = _read(skill_dir, "references/plan-list.md")
+    assert "plan_check.py" in plan and "before you show" in plan
+    assert "plan_check.py" in _read(skill_dir, "SKILL.md")
+
+
+def test_a_how_to_over_two_slides_uses_the_start_prop(skill_dir):
+    assert "`start`" in _read(skill_dir, "references/plan-list.md")
