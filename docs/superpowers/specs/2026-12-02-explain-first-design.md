@@ -1,7 +1,7 @@
 # Design: slides that plan the explanation, chapters that need no exercise, and a closing that leads on
 
 - Date: 2026-12-02
-- Status: Draft, waiting for the user's approval
+- Status: Approved by the user, built on the branch `feat/explain-first`
 - Size: a change across two skills (`part-slides`, `course-builder`), and one template change
 - Touches: `skills/teaching/part-slides/` (`SKILL.md`, `references/interview.md`, `references/plan-list.md`, `references/slides.md`, `references/check-and-revise.md`, `template/src/components/Deck.tsx`, `Nav.tsx`, `Home.tsx`, `template/src/strings.ts`, `template/src/check/budgets.ts` and tests, `template-versions.json`), `skills/teaching/course-builder/` (`SKILL.md`, `references/outline.md`, `references/playground.md`, `references/waves.md`, `references/pilot-and-pattern.md`, `scripts/course_md.py`, `scripts/check_playground.py`, `scripts/apply_unit.py`, `scripts/wrong_answers.py`, `scripts/pilot_ramp.py`)
 
@@ -108,7 +108,7 @@ C. **Replace the Part rhythm with a free-form narrative.** Gives the author the 
 
 1. Unit tests for each changed script and the template, run with the commands in `AGENTS.md`.
 2. **The same made-up course is built again with the changed skills**, with the same worker, the same learner and the same interview answers, to the same pilot (chapters 01 and 02), in a new folder. The rebuilt course uses the same cheap worker for the slides, so the change measured is the skill's and not the model's; the stronger slide worker (`course-builder` change 6) is measured in the third run or by a second pass over the same plan. Each run is one sample from a model that does not repeat itself, so a count that moves by one is not evidence; the targets below are large moves.
-3. **The same read-through rubric is applied to both runs, by a reader who is not told which is which** (the slide texts of the two runs, mixed, with no names). The baseline notes in the trial folder were written by the same agent that wrote this design, so they are evidence of what to look for, not a blind score; the blind pass is the score. and the counts of the table above are compared: slides that are playground how-to (target 0), slides that carry the idea (target: all but the cover, the summary and the sources), distinct pictures per Part (target: no drawing reused on more than 3 slides), a comparison from life (target: in every chapter), the first question answered (target: yes), words used before they are explained (target: 0 found by the newcomer reader), the chapter's promise against its content (target: matches).
+3. **The same read-through rubric is applied to both runs, by a reader who is not told which is which** (the slide texts of the two runs, mixed, with no names). The baseline notes in the trial folder were written by the same agent that wrote this design, so they are evidence of what to look for, not a blind score; the blind pass is the score, and the counts of the table above are compared: slides that are playground how-to (target 0), slides that carry the idea (target: all but the cover, the summary and the sources), distinct pictures per Part (target: no drawing reused on more than 3 slides), a comparison from life (target: in every chapter), the first question answered (target: yes), words used before they are explained (target: 0 found by the newcomer reader), the chapter's promise against its content (target: matches).
 4. A third run on a different subject that has no exercise at all in some chapters, to see that the `concept` path works on content other than the first course.
 5. If a count does not move, the rule behind it is changed or dropped, and the design is amended with what was found.
 
@@ -126,7 +126,9 @@ Same course, same worker, same learner, same interview text. Chapter 01 of the b
 | Everyday comparison | none | familiar situations, no running comparison drawn |
 | Reader's score of ten | 2 | 7 |
 
-What the reader found that the rebuilt deck still lacks: a line the plan's own story approved contradicts a later slide (the fix line of the watchout), a claim that is too absolute for the learner's own experience (files, images and memory in a chat app), a production note on the sources slide title, a source about the wrong idea, and two summary slides where one would do. The briefs were changed for the ones a brief can prevent: the newcomer reader also hunts for contradictions, (d) is answered from the stuck points written as questions, the sources slide has a plain title with run notes kept off it, and a source must be about the Part's idea. Not changed: the running comparison was planned (a phone keyboard) but never reached a slide; the plan's own check (every story line has a slide) names the comparison only as text, so a later change should make the coverage table list it.
+What the reader found that the rebuilt deck still lacks: a line the plan's own story approved contradicts a later slide, a claim that is too absolute for what the learner has seen in the product, a production note on the sources slide title, a source about the wrong idea, and two summary slides where one would do. The briefs were changed for the ones a brief can prevent: the newcomer reader also hunts for contradictions, (d) is answered from the stuck points written as questions, the sources slide has a plain title with run notes kept off it, a source must be about the Part's idea, and the running comparison is a row of the coverage table, so a plan that never gives it a slide is not finished.
+
+Not measured: Part 2 of the rebuilt course (a practice chapter), and a third run on another subject. The `concept` path was seen on one subject only.
 
 ## Open, with a default
 
