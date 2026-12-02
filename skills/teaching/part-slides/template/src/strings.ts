@@ -30,6 +30,7 @@ const en = {
   phaseCheck: 'Check',
   nextTopic: 'Next topic {n}/{m}',
   nextPart: 'Next Part: {title}',
+  stagePosition: 'Part {n} of {m} in this stage',
 };
 
 export type StringKey = keyof typeof en;
@@ -65,6 +66,7 @@ const th: Record<StringKey, string> = {
   phaseCheck: 'ทบทวน',
   nextTopic: 'หัวข้อถัดไป {n}/{m}',
   nextPart: 'ไปบทถัดไป: {title}',
+  stagePosition: 'บทที่ {n} จาก {m} ในช่วงนี้',
 };
 
 const languages: Record<string, Record<StringKey, string>> = { en, th };

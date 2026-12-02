@@ -27,7 +27,7 @@ TEMPLATE_DIR = Path(__file__).resolve().parent.parent / "template"
 WEB_DIR = "web"
 SKIP_DIRS = ("node_modules", "dist", "__fixtures__")
 SKIP_NAMES = (".DS_Store",)
-WRITTEN_HERE = ("src/course.ts",)  # written by scaffold, with the course's own title
+WRITTEN_HERE = ("src/course.ts", "src/stages.ts")  # written by scaffold: the course's own title, and its stages from course.md
 VERSIONS_FILE = "template-versions.json"  # beside the template: every version of each template file a course may hold
 PACKAGE_FILES = ("package.json", "pnpm-lock.yaml")  # a new or updated one needs an install
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -113,6 +113,41 @@ def _write_missing(path: Path, text: str, root: Path, report: dict) -> None:
     report["created"].append(rel)
 
 
+STAGE_RE = re.compile(r"^-\s+(?P<title>.+?):\s*(?P<from>\d+)(?:\s*[\u2013\u2014-]\s*(?P<to>\d+))?\s*$")
+
+
+def stages_text(course_dir: Path) -> str:
+    """`src/stages.ts` from the `## Stages` list of <course_dir>/course.md (`- ช่วง 1 name: 01–03`); an empty list without one."""
+    stages: list[dict] = []
+    path = course_dir / "course.md"
+    if path.is_file():
+        inside = False
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("## "):
+                inside = line[3:].strip().lower() == "stages"
+                continue
+            match = STAGE_RE.match(line.strip()) if inside else None
+            if match:
+                first = int(match["from"])
+                stages.append({"title": match["title"].strip(), "from": first, "to": int(match["to"] or first)})
+    rows = "".join(f"  {{ title: {json.dumps(s['title'], ensure_ascii=False)}, from: {s['from']}, to: {s['to']} }},\n" for s in stages)
+    body = f"[\n{rows}]" if stages else "[]"
+    return ("// Written by part-slides from the `## Stages` of course.md whenever scaffold.py runs: do not edit it by hand.\n"
+            "export type Stage = { title: string; from: number; to: number };\n"
+            f"export const stages: Stage[] = {body};\n")
+
+
+def _write_stages(path: Path, text: str, root: Path, report: dict) -> None:
+    rel = path.relative_to(root).as_posix()
+    if path.exists() and path.read_text(encoding="utf-8") == text:
+        report["skipped"].append(rel)
+        return
+    existed = path.exists()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    report["updated" if existed else "created"].append(rel)
+
+
 def _part_files(course: str, part: int, slug: str, title: str, language: str) -> dict[str, str]:
     nn = f"{part:02d}"
     meta = {"course": course, "part": part, "slug": slug, "title": title, "language": language, "slideCount": 1}
@@ -185,6 +220,7 @@ def run(course_dir: Path, *, title: str | None, language: str | None, part: int 
         _drop(web / rel, versions[rel], course_dir, report)
     course_ts = f"// Written once by part-slides. It is yours: the skill never overwrites it.\nexport const course = {{ slug: {json.dumps(course)}, title: {json.dumps(course_title, ensure_ascii=False)} }};\n"
     _write_missing(web / "src/course.ts", course_ts, course_dir, report)
+    _write_stages(web / "src/stages.ts", stages_text(course_dir), course_dir, report)
 
     if part is not None:
         work = course_dir / "parts" / f"{part:02d}-{slug}"

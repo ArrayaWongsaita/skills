@@ -39,3 +39,15 @@ test('the course icon is beside the course title, as a decorative picture', () =
   expect(icon.getAttribute('src')).toBeTruthy();
   expect(container.querySelector('header h1')).toHaveTextContent('Course');
 });
+
+test('with stages the cards sit under their stage titles', () => {
+  const stages = [{ title: 'ช่วง 1 พื้นฐาน', from: 1, to: 1 }, { title: 'ช่วง 2 ต่อยอด', from: 2, to: 2 }];
+  render(<Home course={{ slug: 'c', title: 'คอร์ส' }} parts={parts} progress={{}} stages={stages} />);
+  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['ช่วง 1 พื้นฐาน', 'ช่วง 2 ต่อยอด']);
+  expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['#/part-01', '#/part-02']);
+});
+
+test('without stages there are no stage titles', () => {
+  render(<Home course={{ slug: 'c', title: 'คอร์ส' }} parts={parts} progress={{}} stages={[]} />);
+  expect(screen.queryAllByRole('heading', { level: 2 })).toEqual([]);
+});

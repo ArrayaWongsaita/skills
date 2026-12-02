@@ -334,3 +334,25 @@ def test_a_relative_course_dir_still_names_the_course(tmp_path, mini_template, m
     run(Path("."), mini_template)
     text = (course / "web/src/course.ts").read_text(encoding="utf-8")
     assert 'slug: "ml-basics"' in text and 'title: "ml-basics"' in text
+
+
+COURSE_WITH_STAGES = "# C\n\n## Stages\n\n- ช่วง 1 พื้นฐาน: 01–03\n- ช่วง 2 ต่อยอด: 04\n\n## Outline\n"
+
+
+def test_stages_ts_is_written_from_the_stages_of_course_md(tmp_path, mini_template):
+    course = tmp_path / "courses" / "ml-basics"
+    course.mkdir(parents=True)
+    (course / "course.md").write_text(COURSE_WITH_STAGES, encoding="utf-8")
+    run(course, mini_template)
+    text = (course / "web/src/stages.ts").read_text(encoding="utf-8")
+    assert '{ title: "ช่วง 1 พื้นฐาน", from: 1, to: 3 }' in text and '{ title: "ช่วง 2 ต่อยอด", from: 4, to: 4 }' in text
+
+
+def test_stages_ts_is_empty_without_stages_and_follows_course_md_when_it_changes(tmp_path, mini_template):
+    course = tmp_path / "courses" / "ml-basics"
+    run(course, mini_template)
+    assert "stages: Stage[] = []" in (course / "web/src/stages.ts").read_text(encoding="utf-8")
+    (course / "course.md").write_text(COURSE_WITH_STAGES, encoding="utf-8")
+    report = run(course, mini_template)
+    assert "ช่วง 1 พื้นฐาน" in (course / "web/src/stages.ts").read_text(encoding="utf-8")
+    assert "web/src/stages.ts" in report["updated"]

@@ -1,13 +1,25 @@
 import type { Progress } from '../progress';
 import { iconUrl } from '../icon';
 import { formatRoute } from '../router';
+import { stages as courseStages, type Stage } from '../stages';
 import { slideNumber, t } from '../strings';
 import { SketchLine, SketchRect } from './sketch';
 import type { PartMeta } from './types';
 
-type Props = { course: { slug: string; title: string }; parts: PartMeta[]; progress: Record<number, Progress> };
+type Props = { course: { slug: string; title: string }; parts: PartMeta[]; progress: Record<number, Progress>; stages?: Stage[] };
 
-export function Home({ course, parts, progress }: Props) {
+type Group = { title: string | null; parts: PartMeta[] };
+
+/** The Parts under their stage titles, in order; Parts no stage names go last with no title. With no stages, one untitled group. */
+function groupsOf(parts: PartMeta[], stages: Stage[]): Group[] {
+  if (stages.length === 0) return [{ title: null, parts }];
+  const groups = stages.map((stage) => ({ title: stage.title, parts: parts.filter((part) => stage.from <= part.part && part.part <= stage.to) })).filter((group) => group.parts.length > 0);
+  const named = new Set(groups.flatMap((group) => group.parts.map((part) => part.part)));
+  const rest = parts.filter((part) => !named.has(part.part));
+  return rest.length > 0 ? [...groups, { title: null, parts: rest }] : groups;
+}
+
+export function Home({ course, parts, progress, stages = courseStages }: Props) {
   const language = parts[0]?.language ?? 'en';
   return (
     <main className="rs-home">
@@ -16,8 +28,11 @@ export function Home({ course, parts, progress }: Props) {
         <h1>{course.title}</h1>
         <p className="rs-muted">{t(language, 'homeSubtitle')}</p>
       </header>
-      <ul className="rs-cards">
-        {parts.map((part) => {
+      {groupsOf(parts, stages).map((group) => (
+        <section key={group.title ?? 'rest'}>
+          {group.title ? <h2 className="rs-stage-title">{group.title}</h2> : null}
+        <ul className="rs-cards">
+          {group.parts.map((part) => {
           const furthest = progress[part.part]?.furthest;
           const reached = furthest ? slideNumber(furthest) : null;
           const share = reached ? Math.min(1, reached / Math.max(1, part.slideCount)) : 0;
@@ -40,7 +55,9 @@ export function Home({ course, parts, progress }: Props) {
             </li>
           );
         })}
-      </ul>
+        </ul>
+        </section>
+      ))}
     </main>
   );
 }

@@ -44,3 +44,9 @@ test('the five phase labels in Thai and in English', () => {
   const en = context({ meta: { ...fixtureMeta, language: 'en' } });
   expect(phases.map((phase) => whereOf(en, slide({ phase })).phase)).toEqual(['Know it', 'Parts', 'Examples', 'Watch out', 'Check']);
 });
+
+test('inside a stage the place says which Part of the stage this is', () => {
+  const stages = [{ title: 'ช่วง 1', from: 1, to: 3 }];
+  expect(whereOf(context({ stages }), slide({ section: 'Opening' })).place).toBe('Part 1 · บทที่ 1 จาก 3 ในช่วงนี้ · เปิดบท');
+  expect(whereOf(context({ stages: [{ title: 'ช่วง 2', from: 4, to: 6 }] }), slide({ section: 'Opening' })).place).toBe('Part 1 · เปิดบท');
+});

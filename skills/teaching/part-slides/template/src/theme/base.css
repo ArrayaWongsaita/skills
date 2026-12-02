@@ -1044,3 +1044,11 @@ a {
   color: var(--rs-muted);
   text-decoration: none;
 }
+
+/* A stage title above its cards on the home page: a quiet heading, not a banner. */
+.rs-stage-title {
+  margin: 1.4em 0 0.6em;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--rs-muted);
+}
