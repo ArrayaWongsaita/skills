@@ -43,12 +43,12 @@ def _slides(course_dir: Path, chapter: course_md.Chapter) -> int:
     return len(set(re.findall(rf"""id=["']{int(chapter.nn)}-\d{{3}}["']""", path.read_text(encoding="utf-8"))))
 
 
-IDEA_SPLIT = re.compile(r"[,;·]|\sand\s|\s(?:แล้ว|และ)")  # Thai has no space after a joining word
+IDEA_SPLIT = re.compile(r"[,;·]|\sand\s")  # a Thai joining word (แล้ว, และ) does not split: "อ่านตารางแล้วตอบ" is one action
 
 
 def count_ideas(practises: str) -> int:
-    """How many ideas a row's `practises` lists: split on commas, semicolons, `·` and the joining words, never on plain spaces
-    (a Thai phrase has spaces inside one idea)."""
+    """How many ideas a row's `practises` lists: split on commas, semicolons, `·` and " and ", never on plain spaces or Thai joining words
+    (a Thai phrase has spaces inside one idea, and one sequential action can hold a แล้ว)."""
     return len([part for part in IDEA_SPLIT.split(practises) if part.strip()])
 
 

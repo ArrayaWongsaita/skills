@@ -30,7 +30,9 @@ Record in `course.md` under `## Playground`:
 - `Run chapter:` the command that runs one chapter's folder, with `{folder}`. The learner types it, so keep it one short command: logic around the run (an extra script, an exit code kept) goes in a small script in the skeleton that this command calls, never a line of shell in `course.md`;
 - `Run all:` (optional) the command that runs every chapter.
 
-Each must exit 0 when things are right, from the playground's root, with no prompt.
+Each must exit 0 when things are right, from the playground's root, with no prompt. That includes `Run all` when there is no chapter yet: a test tool that exits non-zero for "no tests ran" (pytest exits 5) needs a small script in the skeleton that turns that one case into 0. The course's `Constraints:` (in the head of `course.md`) bind the skeleton: a playground for an offline course holds no step that needs the network or a key.
+
+A file both branches share (that script, the README) goes once in `units/skeleton/both/`; `units/skeleton/main/` and `solutions/` hold only what differs.
 
 **A test tool that starts a server** (Playwright's `webServer`, a dev server): the scripts give every command its own free port in the environment variable `PLAYGROUND_PORT`, because workers check their chapters at the same time. Make the tool's config read the port from `PLAYGROUND_PORT` (with a fixed default for the learner), and never reuse a server that is already running, or one worker's tests run against another worker's pages. On `main` a chapter's exercises are pending (`test.todo`, `test.fixme`, or the tool's skip), and **a pending exercise must not fail the run**: try it once. If the tool exits non-zero when a folder has only pending tests, add the tool's own pass-with-no-tests or equivalent option to `Run chapter:`.
 

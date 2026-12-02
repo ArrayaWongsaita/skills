@@ -35,6 +35,7 @@ COLUMN_SETS = {
     (True, True): (*COLUMNS[:-1], "files", "kind", "status"),
 }
 FILES_MAX = 3
+EMPTY_CELLS = ("–", "-", "—")  # how the outline writes a cell with nothing in it
 FILES_RE = re.compile(r"^(\d+)\s*(?::\s*(.*))?$")
 PILOT_DEFAULT = 3
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -131,6 +132,8 @@ def parse(text: str) -> Course:
             raise CourseError(f"course.md, ## Outline: a row has {len(cells)} cells, not {len(columns)}: {line.strip()}")
         kind_cell = cells.pop(-2) if with_kind else ""
         files_cell = cells.pop(-2) if with_files else ""
+        if files_cell in EMPTY_CELLS:
+            files_cell = ""
         chapter = Chapter(*cells)
         if not NN_RE.match(chapter.nn):
             raise CourseError(f"course.md, ## Outline: '{chapter.nn}' is not a chapter number such as 01")

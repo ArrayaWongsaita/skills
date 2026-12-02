@@ -17,6 +17,8 @@ A unit that changes a file outside its chapter's folder (a shared module, anothe
 break other chapters: then every built chapter and `Run all` are run on both branches too, and the paths are named.
 `finish` applies <course_dir>/units/finish/ (the README and the cheatsheet at the end), checks every built chapter,
 commits "docs: finish the course" and changes no status.
+A file the two branches share goes once in units/NN/both/ (a unit may have only that); a file in main/ or solutions/ with
+the same path overrides it on its branch.
 `skeleton` applies <course_dir>/units/skeleton/ the same way (commit "chore: update the playground skeleton"): the way to
 change a file every chapter uses, such as code that several chapters' checks share, once the playground exists. Every
 built chapter is run on both branches, so a change that breaks a chapter is refused.
@@ -46,6 +48,7 @@ class ApplyError(Exception):
 
 
 # Units that are not a chapter: they change the whole playground, check every built chapter and change no status.
+BOTH = "both"  # files in units/NN/both/ go to both branches, so a file the branches share is written once
 WHOLE_UNITS = {"finish": "docs: finish the course", "skeleton": "chore: update the playground skeleton"}
 
 
@@ -118,8 +121,9 @@ def apply(course_dir: Path, nn: str, commit: bool = True, save_output: Path | No
         return "concept, slides only: nothing to apply"
     repo = course_dir / "playground"
     units = {branch: course_dir / "units" / nn / branch for branch in BRANCHES}
+    both = course_dir / "units" / nn / BOTH
     for branch, unit in units.items():
-        if not unit.is_dir():
+        if not unit.is_dir() and not both.is_dir():
             raise ApplyError(f"units/{nn}/{branch} does not exist: the worker writes the chapter's files there")
 
     folder = None if chapter is None else course_md.chapter_folder(course, chapter)
@@ -130,7 +134,10 @@ def apply(course_dir: Path, nn: str, commit: bool = True, save_output: Path | No
         trees = {branch: stack.enter_context(worktree(repo, branch)) for branch in BRANCHES}
         changed, shared = [], set()
         for branch in BRANCHES:
-            _copy_unit(units[branch], trees[branch], folder)
+            if both.is_dir():
+                _copy_unit(both, trees[branch], folder)
+            if units[branch].is_dir():
+                _copy_unit(units[branch], trees[branch], folder)
             _out(trees[branch], "add", "-A")
             if _out(trees[branch], "status", "--porcelain"):
                 changed.append(branch)

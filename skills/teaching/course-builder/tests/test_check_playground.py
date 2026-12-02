@@ -148,9 +148,11 @@ def test_readme_must_still_name_a_built_concept_chapter(git_playground):
     assert any(f.kind == "readme" and "02-second" in f.detail for f in cp.check(git_playground, run_commands=False))
 
 
-def test_a_one_chapter_check_of_a_concept_chapter_finds_nothing(git_playground):
+def test_a_one_chapter_check_of_a_concept_chapter_says_it_was_skipped_and_still_passes(git_playground):
     _concept(git_playground)
-    assert cp.check(git_playground, chapter="02", run_commands=False) == []
+    found = cp.check(git_playground, chapter="02", run_commands=False)
+    assert [f.kind for f in found] == ["concept-skipped"] and "slides only" in found[0].detail
+    assert "concept-skipped" in cp.NOTES
 
 
 def test_a_course_of_only_concept_chapters_checks_ok(git_playground):
@@ -175,4 +177,20 @@ def test_a_main_run_that_names_no_exercise_is_a_finding(git_playground):
 
 
 def test_a_main_run_that_names_an_exercise_is_not_a_finding(git_playground):
+    assert [f for f in cp.check(git_playground) if f.kind == "run-names-no-exercise"] == []
+
+
+def _runner(git_playground, text):
+    repo = git_playground / "playground"
+    (repo / "run_chapter.py").write_text(f"print({text!r})\n", encoding="utf-8")
+    git(repo, "commit", "-qam", "runner")
+
+
+def test_an_exercise_number_followed_directly_by_thai_text_is_named(git_playground):
+    _runner(git_playground, "ข้อ 1ยังไม่เสร็จ")
+    assert [f for f in cp.check(git_playground) if f.kind == "run-names-no-exercise"] == []
+
+
+def test_an_exercise_number_written_with_a_leading_zero_is_named(git_playground):
+    _runner(git_playground, "ข้อ 01: ยังไม่เสร็จ")
     assert [f for f in cp.check(git_playground) if f.kind == "run-names-no-exercise"] == []

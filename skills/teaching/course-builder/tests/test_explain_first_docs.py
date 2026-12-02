@@ -66,3 +66,18 @@ def test_the_wave_brief_gives_the_story_section_and_does_not_let_the_worker_rewr
 def test_the_course_interview_asks_for_the_learners_world_and_writes_it_to_course_md():
     text = _ref("interview.md")
     assert "learner's world" in text and "`Learner's world:`" in text
+
+
+def test_the_outline_brief_says_how_to_separate_ideas_and_accepts_a_dash_in_files():
+    text = _ref("outline.md")
+    assert "Separate the ideas of `practises` with a comma or `·`" in text
+    assert "`–` in the `files` cell" in text
+
+
+def test_the_head_of_course_md_has_a_constraints_key_the_playground_reads():
+    assert "`Constraints:`" in _ref("interview.md") and "`Constraints:`" in _ref("playground.md")
+
+
+def test_the_playground_brief_says_run_all_exits_zero_with_no_chapter_and_names_both():
+    text = _ref("playground.md")
+    assert "no chapter yet" in text and "units/skeleton/both/" in text

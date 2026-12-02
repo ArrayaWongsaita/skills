@@ -208,3 +208,10 @@ def test_a_course_of_only_concept_chapters_has_a_pilot_state(tmp_path):
     only = WITH_KIND.replace("| practice | pilot |", "| concept | pilot |")
     (tmp_path / "course.md").write_text(only, encoding="utf-8")
     assert course_md.pilot_state(tmp_path)["next"] == "01"
+
+
+def test_a_dash_in_the_files_cell_of_a_concept_row_means_empty():
+    dashed = WITH_FILES_AND_KIND.replace("| | concept | outline |", "| – | concept | outline |")
+    assert "| – | concept | outline |" in dashed
+    chapter = course_md.parse(dashed).chapters[1]
+    assert chapter.kind == "concept" and chapter.files == 1

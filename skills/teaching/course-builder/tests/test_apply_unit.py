@@ -276,3 +276,20 @@ def test_applying_a_concept_chapter_changes_nothing(git_playground):
     result = apply_unit.apply(git_playground, "02", commit=True)
     assert result.startswith("concept")
     assert git(git_playground / "playground", "rev-parse", "main") == before
+
+
+def test_files_in_both_are_copied_to_both_branches_once(git_playground):
+    both = git_playground / "units" / "skeleton" / "both" / "scripts"
+    both.mkdir(parents=True)
+    (both / "shared.mjs").write_text("export const shared = 1;\n", encoding="utf-8")
+    assert apply_unit.apply(git_playground, "skeleton") == "committed"
+    repo = git_playground / "playground"
+    for branch in ("main", "solutions"):
+        assert show(repo, branch, "scripts/shared.mjs") == "export const shared = 1;"
+
+
+def test_a_unit_with_only_a_both_folder_needs_no_main_or_solutions_folder(git_playground):
+    both = git_playground / "units" / "skeleton" / "both"
+    both.mkdir(parents=True)
+    (both / "x.txt").write_text("x\n", encoding="utf-8")
+    assert apply_unit.apply(git_playground, "skeleton") == "committed"

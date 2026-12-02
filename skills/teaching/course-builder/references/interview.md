@@ -18,7 +18,7 @@ One conversation, one question at a time, each with your proposal so the user ca
 
 The head of `<course_dir>/course.md`, in the format of `outline.md`, without the outline rows yet:
 
-- the title, `Learner:`, `Learner's world:`, `Goal:`, `Stack:`, `Slides language:`;
+- the title, `Learner:`, `Learner's world:`, `Goal:`, `Stack:`, `Constraints:` (what the playground must keep, such as offline or no API key; leave out when none), `Slides language:`;
 - `## Playground` with `Chapters folder:` and the three commands left as `Install: (Step 3)` and so on until Step 3 fills them (the scripts refuse to run a placeholder);
 - `## Outline` with the header row only.
 
