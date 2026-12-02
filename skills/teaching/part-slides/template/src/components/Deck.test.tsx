@@ -214,3 +214,32 @@ test('the bottom bar has only the all-parts link and the pager; the place is at 
   expect(container.querySelector('.rs-nav .rs-where, .rs-nav .rs-topline')).toBeNull();
   expect(container.querySelector('.rs-slide > .rs-where .rs-topline')).toHaveTextContent('Part 1 · 1.1 หัวข้อ · เรื่อง 1/2 เรื่องแรก');
 });
+
+test('the last slide shows a link to the next Part', async () => {
+  const { NextPartContext } = await import('./nextPart');
+  route.current = { name: 'part', part: 1, slide: '1-003' };
+  render(
+    <NextPartContext.Provider value={{ part: 3, title: 'Tokens' }}>
+      <MiniPart />
+    </NextPartContext.Provider>,
+  );
+  const link = screen.getByRole('link', { name: 'ไปบทถัดไป: Tokens' });
+  expect(link).toHaveAttribute('href', '#/part-03');
+});
+
+test('a slide that is not the last has no next-Part link', async () => {
+  const { NextPartContext } = await import('./nextPart');
+  route.current = { name: 'part', part: 1, slide: '1-002' };
+  render(
+    <NextPartContext.Provider value={{ part: 3, title: 'Tokens' }}>
+      <MiniPart />
+    </NextPartContext.Provider>,
+  );
+  expect(screen.queryByRole('link', { name: /ไปบทถัดไป/ })).toBeNull();
+});
+
+test('with no next Part the last slide has no extra link', () => {
+  route.current = { name: 'part', part: 1, slide: '1-003' };
+  render(<MiniPart />);
+  expect(screen.queryByRole('link', { name: /ไปบทถัดไป/ })).toBeNull();
+});

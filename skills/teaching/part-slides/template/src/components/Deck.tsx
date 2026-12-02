@@ -3,6 +3,7 @@ import { useMediaQuery, useReducedMotion, useSwipe } from '../hooks';
 import { loadProgress, saveProgress } from '../progress';
 import { navigate, useRoute } from '../router';
 import { Nav } from './Nav';
+import { NextPartContext } from './nextPart';
 import { NO_TOPICS, type Place, phasePlaces } from './topics';
 import type { Base, Block, DiagramDef, Listing, PartMeta, Topics, Units } from './types';
 import { NO_UNITS } from './units';
@@ -92,6 +93,7 @@ function CheckDeck({ meta, diagrams, listings, outputs, units = NO_UNITS, topics
 
 function ReadDeck({ meta, diagrams, listings, outputs, units = NO_UNITS, topics = NO_TOPICS, slides }: Props & { slides: ReactElement<Base>[] }) {
   const route = useRoute();
+  const nextPart = useContext(NextPartContext);
   const reducedMotion = useReducedMotion();
   const frame = useFrame();
   const ids = useMemo(() => slides.map((slide) => slide.props.id), [slides]);
@@ -151,7 +153,7 @@ function ReadDeck({ meta, diagrams, listings, outputs, units = NO_UNITS, topics 
         <div key={current} className={reducedMotion ? 'rs-stage' : 'rs-stage rs-fade-slide'}>
           {slides[index]}
         </div>
-        <Nav language={meta.language} index={index} total={ids.length} onPrev={() => go(index - 1)} onNext={() => go(index + 1)} />
+        <Nav language={meta.language} index={index} total={ids.length} onPrev={() => go(index - 1)} onNext={() => go(index + 1)} next={nextPart} />
       </div>
     </DeckContext.Provider>
   );

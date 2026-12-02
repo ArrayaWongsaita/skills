@@ -1036,3 +1036,11 @@ a {
   height: auto;
   max-height: 100%;
 }
+
+/* The link to the next Part, on a Part's last slide: as quiet as the home link, on the other side. */
+.rs-nav-next-part {
+  position: absolute;
+  right: 16px;
+  color: var(--rs-muted);
+  text-decoration: none;
+}

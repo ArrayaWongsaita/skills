@@ -1,9 +1,10 @@
 import { formatRoute } from '../router';
 import { t } from '../strings';
+import type { NextPart } from './nextPart';
 
-type Props = { language: string; index: number; total: number; onPrev: () => void; onNext: () => void };
+type Props = { language: string; index: number; total: number; onPrev: () => void; onNext: () => void; next?: NextPart };
 
-export function Nav({ language, index, total, onPrev, onNext }: Props) {
+export function Nav({ language, index, total, onPrev, onNext, next = null }: Props) {
   return (
     <nav className="rs-nav">
       <a className="rs-nav-home" href={formatRoute({ name: 'home' })}>
@@ -20,6 +21,11 @@ export function Nav({ language, index, total, onPrev, onNext }: Props) {
           ›
         </button>
       </div>
+      {next && index === total - 1 ? (
+        <a className="rs-nav-next-part" href={formatRoute({ name: 'part', part: next.part })}>
+          {t(language, 'nextPart', { title: next.title })}
+        </a>
+      ) : null}
     </nav>
   );
 }
