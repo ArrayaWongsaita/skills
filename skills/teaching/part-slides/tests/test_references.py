@@ -198,3 +198,16 @@ def test_the_sources_slide_has_a_plain_title_and_no_run_notes(skill_dir):
 
 def test_a_one_topic_concept_part_puts_its_questions_at_the_end_of_the_topic(skill_dir):
     assert "concept Part" in _read(skill_dir, "references/plan-list.md")
+
+
+def test_a_part_of_a_course_takes_the_learners_world_from_course_md_and_a_concept_chapter_has_no_playground(skill_dir):
+    text = _read(skill_dir, "references/interview.md")
+    part = text.split("## A Part of a course", 1)[1]
+    assert "Learner's world:" in part
+    assert "A `concept` chapter has no code" in part
+
+
+def test_the_next_part_link_cannot_cover_the_pager_on_a_phone(skill_dir):
+    css = _read(skill_dir, "template/src/theme/base.css")
+    block = css.split(".rs-nav-next-part {", 1)[1].split("}", 1)[0]
+    assert "max-width" in block and "text-overflow: ellipsis" in block

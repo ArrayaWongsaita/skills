@@ -130,7 +130,7 @@
 
 **Files:** a new trial folder outside this repo; results go into the spec's last section.
 
-- [ ] **Step 1:** Create `~/Documents/course-trials-llm-after` with `.claude/skills/` symlinked to this branch's skills, the same `AGENTS.md`, and the interview text of the baseline run (`.msgs/A.txt` of `course-trials-llm-base`).
+- [ ] **Step 1:** Create a new trial folder outside the repo with `.claude/skills/` symlinked to this branch's skills, the same `AGENTS.md`, and the interview text of the baseline run.
 - [ ] **Step 2:** Drive vibe through the same turns as the baseline (outline, Step 3 and chapter 01, Part 1 slides, chapter 02 and Part 2) with `vibe_turn.py --detach`, resuming after a provider 502.
 - [ ] **Step 3:** Mix the slide texts of the two runs (Parts 1–2 each) with no names; have a reader that is not told which is which apply the spec's rubric (verification point 3) and count the spec's targets.
 - [ ] **Step 4:** Write the counts and what did not move into the spec's Verification section; for a count that did not move, change or drop its rule (a new task) before merging.

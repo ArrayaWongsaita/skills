@@ -50,3 +50,19 @@ def test_the_outline_brief_says_what_a_concept_row_practises_and_in_the_courses_
 def test_the_pilot_brief_has_a_concept_branch():
     text = _ref("pilot-and-pattern.md")
     assert "A `concept` chapter skips steps 2 to 5" in text
+
+
+def test_the_wave_brief_and_the_foreman_have_a_concept_branch():
+    text = _ref("waves.md")
+    assert "A `concept` chapter's brief" in text
+    assert "A `concept` chapter skips steps 0, 1, 2 and 4" in text
+
+
+def test_the_wave_brief_gives_the_story_section_and_does_not_let_the_worker_rewrite_it():
+    text = _ref("waves.md")
+    assert "Its Story section is already written" in text and "do not rewrite it" in text
+
+
+def test_the_course_interview_asks_for_the_learners_world_and_writes_it_to_course_md():
+    text = _ref("interview.md")
+    assert "learner's world" in text and "`Learner's world:`" in text

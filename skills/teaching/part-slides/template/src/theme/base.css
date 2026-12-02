@@ -1041,8 +1041,26 @@ a {
 .rs-nav-next-part {
   position: absolute;
   right: 16px;
+  max-width: 28vw;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--rs-muted);
   text-decoration: none;
+}
+
+/* On a phone the pager takes the middle of the bar: the link goes on its own row under it, so it never covers a button. */
+.rs-phone .rs-nav {
+  flex-wrap: wrap;
+}
+
+.rs-phone .rs-nav-next-part {
+  position: static;
+  order: 3;
+  flex-basis: 100%;
+  max-width: none;
+  text-align: center;
+  padding: 2px 16px 0;
 }
 
 /* A stage title above its cards on the home page: a quiet heading, not a banner. */
