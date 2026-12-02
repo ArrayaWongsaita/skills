@@ -17,9 +17,10 @@ The user often has only an idea: a broad subject, a few details they care about,
 1. **What is the Part about?** In the user's own words, and what they already know about it, even if it is little. Ask for the one sentence they would say to a friend.
 2. **Who learns it?** What they already know and can do, and what they use the slides for (reading alone, on a phone, in a class). The learner's starting point sets the first slide.
 3. **What should they be able to do or explain afterwards?** One or two sentences, or an example of a thing the learner could do at the end. This is the Part's goal and its last slide.
-4. **Must-haves and left-outs.** A way of explaining the user likes (an analogy, an example, a tool), a topic that must be in, a topic that must stay out.
-5. **Is there code?** Only when the subject could involve it: the language, and whether learners run it. A Part with code gets real, run output on its example slides.
-6. **Size.** Offer a default instead of asking: "about 20 to 35 slides, 3 to 5 topics; shall I?" Ask only when the user hinted at something very different.
+4. **The learner's world.** What they do all day and what they have already met, so the running comparison comes from their life and not from the subject's own jargon. Offer one ("a library, a restaurant order") and let the user change it.
+5. **Must-haves and left-outs.** A way of explaining the user likes (an analogy, an example, a tool), a topic that must be in, a topic that must stay out.
+6. **Is there code?** Only when the subject could involve it: the language, and whether learners run it. A Part with code gets real, run output on its example slides.
+7. **Size.** Offer a default instead of asking: "about 20 to 35 slides, 3 to 5 topics; shall I?" Ask only when the user hinted at something very different.
 
 ## What you write down
 

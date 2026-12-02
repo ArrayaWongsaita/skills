@@ -13,14 +13,14 @@ The plan list is the one thing the user approves. It shows each slide in words, 
   3. **parts** (ส่วนประกอบ): one slide per part, each with its own picture or its own line of code. An `Anatomy` slide cuts a call or a formula into numbered pieces. A part is never squeezed into another to save a slide; when a topic has so many parts that it is two topics, split it (next section).
   4. **example** (ตัวอย่าง): one working example. For code, the code and its real output on one slide.
   5. **watchout** (ระวัง): only for a mistake a beginner really makes at that point, and never about something not yet taught. Draw the mistake: the topic's picture with the wrong thing highlighted, or the wrong way next to the right way. The code and its output may come on the same slide.
-  6. **check** (ทบทวน): off unless the user asks for it.
-- **Closing:** what the learner can now do, the bridge to the next Part, and one sources slide (the only place source names and URLs appear). A Part that goes with a practice repo (`course-builder`) first shows, in the Closing, how to do the chapter there: which file, which command, and the real run before and after (`course-builder`'s `pilot-and-pattern.md`).
+  6. **check** (ทบทวน): off unless the user asks for it, except in a `concept` chapter of a course (no exercise): there, each hard idea ends with a `Question` that asks the learner to predict what happens, then its `Answer`, since nothing else makes them use the idea. Prediction before the answer is what makes the idea stick.
+- **Closing:** what the learner can now do, the bridge to the next Part, and one sources slide (the only place source names and URLs appear). It leads on to the next Part and does not teach the playground: no steps, no command and no real run on the practice repo's branches belong here, since the repo's README says how to work in it. A Part that goes with a practice repo (`course-builder`) may end its summary with one line that names the chapter's folder.
 
 A topic that carries two ideas that each need their own picture (such as what a cache is, and when to clear it) is two topics: the know rhythm has room for one picture. A phase with nothing to say is left out, but an explanation the learner needs is never left out to make a topic shorter.
 
 ## A small Part
 
-The smallest Part is the default: **one topic, one command or one idea**. It has one slide for the Opening (the cover, with "after this you can do X"), the topic's slides with no divider (the cover names the topic), and a short Closing: the summary (what you can do now and the bridge to the next Part) and the sources, one slide each, after the how-to slides of a Part that goes with a practice repo (the steps, and the real run on `main` and on `solutions`, as the Closing bullet above says). Without a practice repo the Closing is one slide. A Part of several topics is for a subject whose topics cannot be told apart, and the plan row says why.
+The smallest Part is the default: **one topic, one command or one idea**. It has one slide for the Opening (the cover, with "after this you can do X"), the topic's slides with no divider (the cover names the topic), and a short Closing: the summary (what you can do now and the bridge to the next Part) and the sources, one slide each; a Summary whose list needs a second slide gets one. A Part of several topics is for a subject whose topics cannot be told apart, and the plan row says why.
 
 ## Split first
 
@@ -52,6 +52,8 @@ The check page reports a `budget` finding for these. There is no limit on how ma
 ## Rules for the content
 
 - Concrete before abstract: show a thing, then name it.
+- **Real situations.** A code example uses a real situation the learner knows (a shopping cart, an order), never `foo` and `bar`. The first `know` slide draws the comparison from the learner's world; the next traces one thing through it.
+- **A `watchout` is a misunderstanding.** In a course with a playground, take the learner's classic mistakes from the chapter's `wrong_answers.py` list (`units/NN/wrong/`); otherwise from the story's "where they get stuck" list. A slip of typing is not a `watchout` for a chapter that teaches an idea.
 - **Picture first.** A slide that explains or tells a story (`know`, `parts`, `watchout`, and a bridge in the Closing) is a picture slide unless you tried and nothing can be drawn. Before you write such a row, ask: what would I sketch on a whiteboard for someone who cannot picture this? Take a figure of `slides.md` when its shape fits, else plan your own drawing of the course's own example. Use plain text only for what has no shape (a rule, a condition, a definition), and say why in the picture column: `none: a rule, not a shape`. "The code shows it" is not a reason: the code is shown on its own slide, and the cause of a mistake can almost always be drawn. A learner who has to imagine it from text often cannot.
 - **One picture per topic.** The picture that first explains a topic is the one on its divider, and the same drawing comes back in the `parts` and `watchout` slides with the part under discussion highlighted, wherever the idea fits it. A comparison that needs the topic's picture is a `Compare` with that picture as its `visual`. Plan a new drawing only for an idea of a different shape. The learner then learns one picture per topic, and you draw fewer. Name it on the divider row and refer to it by that name in the later rows.
 - **Code slides stay code slides.** They show the program and its real output, after the picture that explains it, and need no picture of their own.
@@ -71,7 +73,11 @@ Learner: … · Goal: … · Language: th · Code: none
 Assumed: …    Unverified: …
 
 ## Story
-Five to eight sentences: how the learner's understanding grows, topic by topic.
+Start: what the learner already knows, and what they have never heard of.
+Where they get stuck: a list, each with the reason (the question a newcomer asks first, a word they do not know, a step that looks like a jump).
+Order: which idea needs which; a word is never used before the slide that explains it.
+The running comparison: one example or comparison from the learner's world (the interview asks for it), reused through the course (`course-notes.md`), and where it stops fitting (that is a `watchout` slide).
+The route of each hard idea: a picture of the comparison, then one thing traced through it, then the code or the real run if there is one, then where the comparison stops fitting.
 
 ## Opening
 | # | phase | layout | title | what the text says | picture |
@@ -91,6 +97,10 @@ Five to eight sentences: how the learner's understanding grows, topic by topic.
 | must understand | slide |
 |---|---|
 | what a cache is | 1-003 |
+
+| stuck point | slide that answers it |
+|---|---|
+| "why keep a copy at all?" | 1-002 |
 ```
 
 `#` is the slide's id (`<part>-<nnn>`). Number the rows in the order the slides run, phase order inside each topic, with no gaps. When an edit adds, removes or moves a row, renumber the rows after it; once slides exist, renumber them the same way and update every `revisit` that names a renumbered id. `layout` is a component of `slides.md`. `picture` says in words what the picture is, so the user can see it: a figure and its labels, "a drawing of …", "the code line, cut in 3 pieces", "the code and its output", or `none: <why>` (a divider, the Opening and the Sources need no reason).

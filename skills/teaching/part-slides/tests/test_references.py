@@ -150,3 +150,36 @@ def test_the_check_reference_names_the_slides_table_and_the_done_marker_and_the_
     text = (Path(__file__).resolve().parents[1] / "references" / "check-and-revise.md").read_text(encoding="utf-8")
     assert "`table[data-slides]`" in text and 'data-done="true"' in text
     assert "build into your own folder instead" in text
+
+
+def test_plan_list_md_plans_the_story_before_the_slides(skill_dir):
+    text = _read(skill_dir, "references/plan-list.md")
+    for needle in ("Where they get stuck", "running comparison", "stuck point", "Start:", "Order:", "route of each hard idea"):
+        assert needle in text, needle
+
+
+def test_the_closing_leads_on_and_has_no_playground_steps(skill_dir):
+    text = _read(skill_dir, "references/plan-list.md")
+    assert "how to do the chapter" not in text.lower()
+    assert "how-to slides" not in text
+    closing = text.split("- **Closing:**", 1)[1].split("\n", 1)[0]
+    assert "solutions" not in closing and "git show" not in closing
+    assert "next Part" in closing
+
+
+def test_plan_list_md_asks_for_real_situations_and_real_misunderstandings(skill_dir):
+    text = _read(skill_dir, "references/plan-list.md")
+    for needle in ("real situation", "wrong_answers.py", "predict"):
+        assert needle in text, needle
+
+
+def test_the_interview_asks_for_the_learners_world(skill_dir):
+    assert "learner's world" in _read(skill_dir, "references/interview.md")
+
+
+def test_check_and_revise_reads_the_part_as_a_newcomer_with_four_lists(skill_dir):
+    text = _read(skill_dir, "references/check-and-revise.md")
+    assert "newcomer" in text and "no subagent" in text.lower()
+    for letter in ("(a)", "(b)", "(c)", "(d)"):
+        assert letter in text, letter
+    assert "running comparison" in text

@@ -40,9 +40,11 @@ It takes each slide on a phone (390 × 844) and a desktop (1280 × 720) after th
 
 Look for: labels that collide or run off the picture, a highlight on the wrong thing or on most of the code, a drawing whose meaning you cannot read without the text, text over a picture, a divider with more than a name. Fix, rebuild, look again. Allow yourself two rounds per slide, then tell the user what is still wrong.
 
-## Read it cold
+## Read it as a newcomer
 
-Read the slides in order as the learner would, assuming only what `brief.md` says they know. Mark each place where you had to read a slide twice, met a word that was not explained, or lost the thread. Fix those slides. This replaces a separate reviewer: do it every time, even if the check page is clean.
+After the check page is clean, a reader that has not seen the subject, the research or the plan reads the Part's slides in order, assuming only what `brief.md` says the learner knows, and writes four lists: (a) a word used before it is explained, (b) a jump, a step the previous slide did not prepare, (c) a slide after which the reader cannot say what it learned, (d) a stuck point of the plan's story that no slide answers. Fix what the lists name and run the check page again. Do it every time, even if the check page is clean.
+
+The reader is a subagent on a model other than yours when the run has one; give it only the slide text (`part-NN.tsx` text, no plan, no research, no code listings). With no subagent, read the slides once more yourself with only the slide text open and write the same four lists.
 
 ## Give the user the link
 
@@ -66,6 +68,8 @@ Learner: … (from the briefs)
 Language: th
 ## Taught
 - Part 1 <title>: <the terms and ideas it explained, one line each>
+## Running comparison
+- <the running comparison from the learner's world, and where it stops fitting>
 ## Pictures
 - <concept>: <role colour> · <the drawing component that shows it>
 ```
