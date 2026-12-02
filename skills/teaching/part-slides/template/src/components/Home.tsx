@@ -13,8 +13,12 @@ type Group = { title: string | null; parts: PartMeta[] };
 /** The Parts under their stage titles, in order; Parts no stage names go last with no title. With no stages, one untitled group. */
 function groupsOf(parts: PartMeta[], stages: Stage[]): Group[] {
   if (stages.length === 0) return [{ title: null, parts }];
-  const groups = stages.map((stage) => ({ title: stage.title, parts: parts.filter((part) => stage.from <= part.part && part.part <= stage.to) })).filter((group) => group.parts.length > 0);
-  const named = new Set(groups.flatMap((group) => group.parts.map((part) => part.part)));
+  const named = new Set<number>();
+  const groups = stages.map((stage) => {
+    const inStage = parts.filter((part) => !named.has(part.part) && stage.from <= part.part && part.part <= stage.to);
+    inStage.forEach((part) => named.add(part.part));
+    return { title: stage.title, parts: inStage };
+  }).filter((group) => group.parts.length > 0);
   const rest = parts.filter((part) => !named.has(part.part));
   return rest.length > 0 ? [...groups, { title: null, parts: rest }] : groups;
 }
@@ -28,8 +32,8 @@ export function Home({ course, parts, progress, stages = courseStages }: Props) 
         <h1>{course.title}</h1>
         <p className="rs-muted">{t(language, 'homeSubtitle')}</p>
       </header>
-      {groupsOf(parts, stages).map((group) => (
-        <section key={group.title ?? 'rest'}>
+      {groupsOf(parts, stages).map((group, index) => (
+        <section key={index}>
           {group.title ? <h2 className="rs-stage-title">{group.title}</h2> : null}
         <ul className="rs-cards">
           {group.parts.map((part) => {

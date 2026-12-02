@@ -10,7 +10,7 @@ The plan list is the one thing the user approves. It shows each slide in words, 
 - **Each topic, a segment that always runs the same way.** It has as many slides as the topic needs to be explained in full, and no slide repeats another (the coverage table, below, is what keeps a topic complete):
   1. a **divider** (`Topic`): the topic's name, an optional tagline and **the topic's picture**: the same drawing its `know` slide draws in full, shown here so the learner sees what the topic is about before it starts. Nothing else. A Part of one topic has no divider.
   2. **know** (รู้จัก), 1 or 2 slides, **the picture comes first**: the first slide draws the idea with the course's own example (what goes in, what comes out, what changes) and gives it its name, with no code on it. When the topic has code, a second `know` slide then shows the smallest program that does the same thing, with its real output. The picture explains; the code proves it. A code slide is never the learner's first meeting with an idea. The divider already shows this picture, so the `know` slide must add to it: trace one thing through it (one item highlighted on its way, and what happens to it), not the same picture again.
-  3. **parts** (ส่วนประกอบ): one slide per part, each with its own picture or its own line of code. An `Anatomy` slide cuts a call or a formula into numbered pieces. A part is never squeezed into another to save a slide; when a topic has so many parts that it is two topics, split it (next section).
+  3. **parts** (ส่วนประกอบ): one slide per part, each with its own picture or its own line of code (an `Example` slide, a function with its real output, is a `parts` slide too). An `Anatomy` slide cuts a call or a formula into numbered pieces. A part is never squeezed into another to save a slide; when a topic has so many parts that it is two topics, split it (next section).
   4. **example** (ตัวอย่าง): one working example. For code, the code and its real output on one slide.
   5. **watchout** (ระวัง): only for a mistake a beginner really makes at that point, and never about something not yet taught. Draw the mistake: the topic's picture with the wrong thing highlighted, or the wrong way next to the right way. The code and its output may come on the same slide.
   6. **check** (ทบทวน): off unless the user asks for it, except in a `concept` chapter of a course (no exercise): there, each hard idea ends with a `Question` that asks the learner to predict what happens, then its `Answer`, since nothing else makes them use the idea. Prediction before the answer is what makes the idea stick.
@@ -97,6 +97,7 @@ The route of each hard idea: a picture of the comparison, then one thing traced 
 | must understand | slide |
 |---|---|
 | what a cache is | 1-003 |
+| the running comparison (the learner's world, and where it stops fitting) | 1-004, 1-009 |
 
 | stuck point | slide that answers it |
 |---|---|
@@ -106,7 +107,7 @@ The route of each hard idea: a picture of the comparison, then one thing traced 
 `#` is the slide's id (`<part>-<nnn>`). Number the rows in the order the slides run, phase order inside each topic, with no gaps. When an edit adds, removes or moves a row, renumber the rows after it; once slides exist, renumber them the same way and update every `revisit` that names a renumbered id. `layout` is a component of `slides.md`. `picture` says in words what the picture is, so the user can see it: a figure and its labels, "a drawing of …", "the code line, cut in 3 pieces", "the code and its output", or `none: <why>` (a divider, the Opening and the Sources need no reason).
 
 Choosing a layout:
-- `Explain` is the default: a title, a short paragraph and a picture beside it, and the layout of a topic's first `know` slide. `Focus` is for a single point or a hook. `Steps` is for 2 to 6 numbered items.
+- `Explain` is the default: a title, a short paragraph and a picture beside it, and the layout of a topic's first `know` slide. `Focus` is for a single point or a hook. `Steps` is for 2 to 6 numbered items; a how-to too long for one slide is split into slides whose titles end `(1/2)`, `(2/2)`, so the second does not look like a leftover.
 - `Anatomy` for one line of code or one formula cut into pieces. `Example` for code with its output (never a topic's first slide). `Code` or `Output` when only one of them is wanted.
 - `Compare` for two things side by side, `Error` for a mistake with its cause and fix (give it a `visual`: the mistake drawn).
 - `Topic` for a divider, `Summary`, `Sources`, `Cover`, `Objectives` for the Opening and Closing.

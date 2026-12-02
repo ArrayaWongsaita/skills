@@ -211,3 +211,29 @@ def test_the_next_part_link_cannot_cover_the_pager_on_a_phone(skill_dir):
     css = _read(skill_dir, "template/src/theme/base.css")
     block = css.split(".rs-nav-next-part {", 1)[1].split("}", 1)[0]
     assert "max-width" in block and "text-overflow: ellipsis" in block
+
+
+def test_check_and_revise_names_the_findings_table_and_a_free_port_first(skill_dir):
+    text = _read(skill_dir, "references/check-and-revise.md")
+    assert "table[data-findings]" in text
+    assert "a free port" in text and "lsof" not in text.split("## The check page", 1)[0].split("## Build", 1)[1]
+
+
+def test_check_and_revise_reads_five_lists_and_does_not_need_a_second_model(skill_dir):
+    text = _read(skill_dir, "references/check-and-revise.md")
+    assert "five lists" in text and "four lists" not in text
+    assert "when you can choose a model" in text
+
+
+def test_the_skill_md_turns_check_on_for_a_concept_chapter(skill_dir):
+    assert "or the chapter is a `concept` chapter of a course, `check`" in _read(skill_dir, "SKILL.md")
+
+
+def test_the_plan_lists_the_running_comparison_in_the_coverage_table_and_how_to_split_a_how_to(skill_dir):
+    text = _read(skill_dir, "references/plan-list.md")
+    assert "running comparison | " in text or "| the running comparison" in text
+    assert "(1/2)" in text and "Example" in text.split("parts", 1)[1]
+
+
+def test_the_scaffold_report_is_read_for_warnings(skill_dir):
+    assert "warnings" in _read(skill_dir, "SKILL.md") + _read(skill_dir, "references/check-and-revise.md")

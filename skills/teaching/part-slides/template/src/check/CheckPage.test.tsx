@@ -306,3 +306,10 @@ test('an Anatomy piece that wraps inside its own box is a split-piece problem', 
     spy.mockRestore();
   }
 });
+
+test('the findings table can be found by a data-findings attribute, as the slide list is by data-slides', async () => {
+  const entry = { meta: longMeta, load: () => Promise.resolve({ default: LongTopic }) };
+  const { container } = render(<CheckPage entry={entry} />);
+  await vi.waitFor(() => expect(container.querySelector('.rs-check')?.getAttribute('data-done')).toBe('true'), { timeout: 6000 });
+  expect(container.querySelectorAll('table[data-findings]')).toHaveLength(1);
+});
