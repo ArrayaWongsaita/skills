@@ -48,6 +48,8 @@ def ramp(course_dir: Path) -> list[dict]:
     rows = []
     for nn in course.pilot:
         chapter = course.chapter(nn)
+        if chapter.kind == "concept":
+            continue
         folder = _folder(Path(course_dir), course, chapter)
         if folder is None:
             continue
@@ -115,7 +117,10 @@ def report(course_dir: Path) -> str:
         out.append(f"\nchapter {nn} jumps in {column}: {old} → {new}")
     for count, numbers in shared_check_lines(course_dir):
         out.append(f"\nchapters {' and '.join(numbers)} hold {count} identical lines in their checks: move them to the skeleton (`apply_unit.py <course_dir> skeleton`) before the waves, so a wave worker uses them and does not copy them")
-    missing = [nn for nn in course.pilot if nn not in {r["nn"] for r in rows}]
+    concept = [nn for nn in course.pilot if course.chapter(nn).kind == "concept"]
+    if concept:
+        out.append(f"\nconcept chapters skipped: {', '.join(concept)}")
+    missing = [nn for nn in course.pilot if nn not in {r["nn"] for r in rows} and nn not in concept]
     if missing:
         out.append(f"\nnot built yet: {', '.join(missing)}")
     return "\n".join(out)

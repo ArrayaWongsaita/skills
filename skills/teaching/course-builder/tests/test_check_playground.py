@@ -122,3 +122,39 @@ def test_a_run_shows_the_worktree_as_an_absolute_stand_in_so_a_path_keeps_its_ki
     tree.mkdir()
     out = cp._clean(f"{tree}/lessons/01\nrootdir: {tree}\n", tree)
     assert out == "~/playground/lessons/01\nrootdir: ~/playground\n"
+
+
+def _concept(course_dir, status="review"):
+    from conftest import COURSE_MD
+    text = COURSE_MD.replace("| status |\n|---|---|---|---|---|---|---|", "| kind | status |\n|---|---|---|---|---|---|---|---|").replace(
+        "| thing.ts | pilot |", "| thing.ts | practice | pilot |").replace("| other.ts | outline |", f"| – | concept | {status} |")
+    (course_dir / "course.md").write_text(text, encoding="utf-8")
+
+
+def test_whole_check_does_not_look_for_a_concept_chapters_folder(git_playground):
+    _concept(git_playground)
+    assert cp.check(git_playground, run_commands=False) == []
+
+
+def test_readme_must_still_name_a_built_concept_chapter(git_playground):
+    _concept(git_playground)
+    readme = git_playground / "playground" / "README.md"
+    readme.write_text(readme.read_text(encoding="utf-8").replace("| 02 | `02-second` |\n", ""), encoding="utf-8")
+    git(git_playground / "playground", "commit", "-qam", "readme")
+    git(git_playground / "playground", "checkout", "-q", "solutions")
+    git(git_playground / "playground", "checkout", "main", "--", "README.md")
+    git(git_playground / "playground", "commit", "-qam", "readme")
+    git(git_playground / "playground", "checkout", "-q", "main")
+    assert any(f.kind == "readme" and "02-second" in f.detail for f in cp.check(git_playground, run_commands=False))
+
+
+def test_a_one_chapter_check_of_a_concept_chapter_finds_nothing(git_playground):
+    _concept(git_playground)
+    assert cp.check(git_playground, chapter="02", run_commands=False) == []
+
+
+def test_a_course_of_only_concept_chapters_checks_ok(git_playground):
+    _concept(git_playground)
+    text = (git_playground / "course.md").read_text(encoding="utf-8").replace("| practice | pilot |", "| concept | review |")
+    (git_playground / "course.md").write_text(text, encoding="utf-8")
+    assert cp.check(git_playground, run_commands=False) == []

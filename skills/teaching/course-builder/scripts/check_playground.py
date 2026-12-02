@@ -151,9 +151,10 @@ def given_files(folder: Path) -> list[Path]:
 
 
 def _checked(course: Course, only: str | None) -> list[course_md.Chapter]:
+    """The chapters with a folder and an exercise to check: a `concept` chapter has slides only, so it is never one."""
     if only is not None:
-        return [course.chapter(only)]
-    return [chapter for chapter in course.chapters if chapter.status in BUILT]
+        return [chapter for chapter in [course.chapter(only)] if chapter.kind == "practice"]
+    return [chapter for chapter in course.chapters if chapter.status in BUILT and chapter.kind == "practice"]
 
 
 def _names(text: str, name: str) -> bool:

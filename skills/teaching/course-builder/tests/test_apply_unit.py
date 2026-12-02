@@ -265,3 +265,14 @@ def test_an_exercise_that_only_copies_the_worked_example_is_a_note_and_does_not_
     notes = []
     assert apply_unit.apply(git_playground, "02", commit=False, notes=notes) == "passed"
     assert any("worked example" in note and note.startswith("note:") for note in notes)
+
+
+def test_applying_a_concept_chapter_changes_nothing(git_playground):
+    from conftest import COURSE_MD
+    text = COURSE_MD.replace("| status |\n|---|---|---|---|---|---|---|", "| kind | status |\n|---|---|---|---|---|---|---|---|").replace(
+        "| thing.ts | pilot |", "| thing.ts | practice | pilot |").replace("| other.ts | outline |", "| – | concept | building |")
+    (git_playground / "course.md").write_text(text, encoding="utf-8")
+    before = git(git_playground / "playground", "rev-parse", "main")
+    result = apply_unit.apply(git_playground, "02", commit=True)
+    assert result.startswith("concept")
+    assert git(git_playground / "playground", "rev-parse", "main") == before

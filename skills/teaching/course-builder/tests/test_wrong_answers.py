@@ -91,3 +91,12 @@ def test_the_command_line_exits_1_on_a_problem_and_0_when_every_wrong_answer_fai
     three_wrong(git_playground)
     assert wrong_answers.main([str(git_playground), "02"]) == 0
     assert "ok" in capsys.readouterr().out
+
+
+def test_a_concept_chapter_has_no_wrong_answers_to_try(git_playground):
+    from conftest import COURSE_MD
+    text = COURSE_MD.replace("| status |\n|---|---|---|---|---|---|---|", "| kind | status |\n|---|---|---|---|---|---|---|---|").replace(
+        "| thing.ts | pilot |", "| thing.ts | practice | pilot |").replace("| other.ts | outline |", "| – | concept | building |")
+    (git_playground / "course.md").write_text(text, encoding="utf-8")
+    lines, problems = wrong_answers.check(git_playground, "02")
+    assert problems == [] and any("concept" in line for line in lines)

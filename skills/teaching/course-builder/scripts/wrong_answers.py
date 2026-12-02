@@ -50,6 +50,8 @@ def check(course_dir: Path, nn: str, save_output: Path | None = None) -> tuple[l
         chapter = course.chapter(nn)
     except CourseError as error:
         raise WrongAnswersError(str(error)) from error
+    if chapter.kind == "concept":
+        return [f"chapter {nn} is a concept chapter: no exercise, so no wrong answers to try"], []
     unit = course_dir / "units" / nn / "main"
     if not unit.is_dir():
         raise WrongAnswersError(f"units/{nn}/main does not exist: the worker writes the chapter's files there")
@@ -102,7 +104,7 @@ def main(argv: list[str]) -> int:
         print(line)
     for problem in problems:
         print(f"problem {problem}")
-    if not problems:
+    if not problems and not any("concept chapter" in line for line in lines):
         print(f"ok: every wrong answer of chapter {args.nn} fails")
     return 1 if problems else 0
 

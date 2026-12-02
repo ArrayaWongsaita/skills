@@ -114,6 +114,8 @@ def apply(course_dir: Path, nn: str, commit: bool = True, save_output: Path | No
         chapter = None if finish else course.chapter(nn)
     except CourseError as error:
         raise ApplyError(str(error)) from error
+    if chapter is not None and chapter.kind == "concept":
+        return "concept, slides only: nothing to apply"
     repo = course_dir / "playground"
     units = {branch: course_dir / "units" / nn / branch for branch in BRANCHES}
     for branch, unit in units.items():

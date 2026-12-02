@@ -110,3 +110,22 @@ def test_checks_that_only_share_a_few_lines_are_left_alone(tmp_path):
     with_checks(tmp_path, "import { x } from './helper.mjs';\ncheck('one');\n", "import { x } from './helper.mjs';\ncheck('two');\n")
     assert pilot_ramp.shared_check_lines(tmp_path) == []
     assert "skeleton" not in pilot_ramp.report(tmp_path)
+
+
+def test_a_concept_chapter_is_left_out_of_the_ramp_and_named(tmp_path):
+    build(tmp_path, {"01": (3, 0, 12, 0), "03": (3, 0, 14, 0)})
+    course = tmp_path / "course.md"
+    text = course.read_text(encoding="utf-8").replace("| status |\n|---|---|---|---|---|---|---|", "| kind | status |\n|---|---|---|---|---|---|---|---|")
+    for old in ("| x | done |", "| y | done |", "| z | pilot |", "| w | outline |"):
+        text = text.replace(old, old.replace("| done |", "| practice | done |").replace("| pilot |", "| practice | pilot |").replace("| outline |", "| practice | outline |"))
+    text = text.replace("| y | practice | done |", "| – | concept | done |")
+    course.write_text(text, encoding="utf-8")
+    assert [r["nn"] for r in pilot_ramp.ramp(tmp_path)] == ["01", "03"]
+    report = pilot_ramp.report(tmp_path)
+    assert "concept chapters skipped: 02" in report and "not built yet: 02" not in report
+
+
+def test_a_course_of_only_concept_chapters_has_an_empty_ramp(tmp_path):
+    (tmp_path / "course.md").write_text(COURSE.replace("| status |\n|---|---|---|---|---|---|---|", "| kind | status |\n|---|---|---|---|---|---|---|---|").replace("| done |", "| concept | done |").replace("| pilot |", "| concept | pilot |").replace("| outline |", "| concept | outline |"), encoding="utf-8")
+    assert pilot_ramp.ramp(tmp_path) == []
+    assert "concept chapters skipped: 01, 02, 03" in pilot_ramp.report(tmp_path)
