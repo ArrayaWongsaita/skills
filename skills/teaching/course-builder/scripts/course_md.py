@@ -26,6 +26,14 @@ OPTIONAL_KEYS = {"Run all": "all"}
 COLUMNS = ("NN", "slug", "title", "practises", "builds on", "under test", "status")
 # `files` is optional: how many files the learner edits in the chapter (default 1; files given ready-made do not count), with the reason when it is more than one.
 COLUMNS_WITH_FILES = (*COLUMNS[:-1], "files", "status")
+# `kind` is optional too, after `files`: `practice` (the default: the learner does something a check can fail) or `concept` (slides only, no exercise).
+KINDS = ("practice", "concept")
+COLUMN_SETS = {
+    (False, False): COLUMNS,
+    (True, False): COLUMNS_WITH_FILES,
+    (False, True): (*COLUMNS[:-1], "kind", "status"),
+    (True, True): (*COLUMNS[:-1], "files", "kind", "status"),
+}
 FILES_MAX = 3
 FILES_RE = re.compile(r"^(\d+)\s*(?::\s*(.*))?$")
 PILOT_DEFAULT = 3
@@ -48,6 +56,7 @@ class Chapter:
     status: str
     files: int = 1
     files_reason: str = ""
+    kind: str = "practice"
 
     @property
     def folder_name(self) -> str:
@@ -60,6 +69,10 @@ class Course:
     commands: dict[str, str]
     chapters: list[Chapter]
     pilot: tuple[str, ...] = ()
+
+    def practice(self) -> list[Chapter]:
+        """The chapters with an exercise; a `concept` chapter has slides only."""
+        return [chapter for chapter in self.chapters if chapter.kind == "practice"]
 
     def chapter(self, nn: str) -> Chapter:
         for chapter in self.chapters:
@@ -106,15 +119,17 @@ def parse(text: str) -> Course:
 
     table = [line for line in _section(lines, "Outline") if line.strip().startswith("|")]
     header = tuple(c.lower() for c in _cells(table[0])) if table else ()
-    with_files = header == tuple(c.lower() for c in COLUMNS_WITH_FILES)
-    columns = COLUMNS_WITH_FILES if with_files else COLUMNS
-    if len(table) < 2 or header != tuple(c.lower() for c in columns):
-        raise CourseError(f"course.md, ## Outline: the table must have the columns {' | '.join(COLUMNS)}, and may have a `files` column before `status`")
+    shape = next((key for key, names in COLUMN_SETS.items() if header == tuple(c.lower() for c in names)), None)
+    if len(table) < 2 or shape is None:
+        raise CourseError(f"course.md, ## Outline: the table must have the columns {' | '.join(COLUMNS)}, and may have `files` and `kind` columns before `status`")
+    with_files, with_kind = shape
+    columns = COLUMN_SETS[shape]
     chapters = []
     for line in table[2:]:
         cells = _cells(line)
         if len(cells) != len(columns):
             raise CourseError(f"course.md, ## Outline: a row has {len(cells)} cells, not {len(columns)}: {line.strip()}")
+        kind_cell = cells.pop(-2) if with_kind else ""
         files_cell = cells.pop(-2) if with_files else ""
         chapter = Chapter(*cells)
         if not NN_RE.match(chapter.nn):
@@ -123,8 +138,13 @@ def parse(text: str) -> Course:
             raise CourseError(f"course.md, chapter {chapter.nn}: slug '{chapter.slug}' must be lowercase letters, digits and hyphens")
         if chapter.status not in STATUSES:
             raise CourseError(f"course.md, chapter {chapter.nn}: status '{chapter.status}' is not one of {', '.join(STATUSES)}")
+        kind = kind_cell or "practice"
+        if kind not in KINDS:
+            raise CourseError(f"course.md, chapter {chapter.nn}: kind '{kind}' is not one of {', '.join(KINDS)}")
+        if kind == "concept" and files_cell:
+            raise CourseError(f"course.md, chapter {chapter.nn}: a concept chapter has no exercise, so its `files` cell must be empty")
         files, reason = _files(chapter.nn, files_cell)
-        chapters.append(replace(chapter, files=files, files_reason=reason))
+        chapters.append(replace(chapter, files=files, files_reason=reason, kind=kind))
     return Course(chapters_dir=chapters_dir, commands=commands, chapters=chapters, pilot=_pilot(lines, chapters))
 
 
@@ -190,7 +210,7 @@ def set_status(course_dir: Path, nn: str, status: str) -> None:
     for line in raw.splitlines(keepends=True):
         body = line.rstrip("\r\n")
         cells = _cells(body) if body.strip().startswith("|") else []
-        if len(cells) in (len(COLUMNS), len(COLUMNS_WITH_FILES)) and cells[0] == nn:
+        if len(cells) in {len(names) for names in COLUMN_SETS.values()} and cells[0] == nn:
             cut = body.rstrip().rstrip("|").rstrip()
             start = cut.rfind("|")
             body = f"{cut[:start]}| {status} |"
