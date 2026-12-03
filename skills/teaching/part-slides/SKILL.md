@@ -86,4 +86,4 @@ A subagent's `Skill problem:` line goes in too. On resume, read the file first. 
 - `references/research.md`: researching one Part, the research file, the "what I understood" summary
 - `references/plan-list.md`: what a Part looks like, the small Part, split first, coverage, the budgets, the plan file, presenting and editing it
 - `references/slides.md`: the files, the layouts and their props, pictures, code, writing the text
-- `references/check-and-revise.md`: build, the check page, screenshots, the newcomer read, revising, course notes
+- `references/check-and-revise.md`: handing the build to a worker, build, the check page, screenshots, the newcomer read, revising, course notes

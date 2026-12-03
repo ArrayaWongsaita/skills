@@ -247,3 +247,10 @@ def test_the_briefs_run_plan_check_before_the_plan_is_shown_and_after_each_edit(
 
 def test_a_how_to_over_two_slides_uses_the_start_prop(skill_dir):
     assert "`start`" in _read(skill_dir, "references/plan-list.md")
+
+
+def test_check_and_revise_md_splits_a_delegated_build_into_turns_by_the_file_that_marks_each_stage_done(skill_dir):
+    text = _read(skill_dir, "references/check-and-revise.md")
+    section = text[text.index("## Handing the build to a worker"):text.index("## Build")]
+    for mark in ("part-NN.tsx", "`problem`", "picture-read.md", "newcomer-read.md", "one turn per stage"):
+        assert mark in section, mark
