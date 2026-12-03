@@ -111,6 +111,7 @@ function measure(root: HTMLElement): Measurement[] {
         clippedDrawings: slide ? cutDrawings(slide) : [],
         splitPieces: splitPieces(stage),
         smallLabels: smallLabels(stage),
+        hiddenOutput: stage.querySelector('[data-hidden-output]') !== null,
       });
     }
   }

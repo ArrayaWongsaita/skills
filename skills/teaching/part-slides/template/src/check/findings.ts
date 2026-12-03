@@ -25,8 +25,10 @@ export type Measurement = {
   splitPieces?: number[];
   /** The labels of the slide's drawings drawn smaller than MIN_LABEL_PX on screen (a drawing scales to its column), smallest first. */
   smallLabels?: { px: number; text: string }[];
+  /** An output shown under a code excerpt that leaves out every line that writes it. */
+  hiddenOutput?: boolean;
 };
-export type FindingKind = 'prose-overflow' | 'out-of-canvas' | 'fallback' | 'font-missing' | 'console-error' | 'scrolling-block' | 'clipped-code' | 'wide-line' | 'highlight' | 'text-overlap' | 'budget' | 'id-order' | 'clipped-text' | 'clipped-drawing' | 'split-piece' | 'small-label';
+export type FindingKind = 'prose-overflow' | 'out-of-canvas' | 'fallback' | 'font-missing' | 'console-error' | 'scrolling-block' | 'clipped-code' | 'wide-line' | 'highlight' | 'text-overlap' | 'budget' | 'id-order' | 'clipped-text' | 'clipped-drawing' | 'split-piece' | 'small-label' | 'hidden-output';
 export type Finding = { slide: string; frame: string; kind: FindingKind; level: 'problem' | 'note'; detail: string };
 /** What the check page knows about one slide, for the readability budgets and for the agent's slide list. */
 export type SlideInfo = { id: string; section: string; phase?: Phase; divider: boolean; title: string; chars: number };
@@ -109,6 +111,7 @@ export function findings(ms: Measurement[], fontsOk: { mali: boolean; mono: bool
       if (seen && Number(/at ([\d.]+) px/.exec(seen.detail)?.[1]) > small[0].px) seen.detail = detail;
       perSlide(m, 'small-label', detail, 'note');
     }
+    if (m.hiddenOutput) perSlide(m, 'hidden-output', 'the output is shown under code that leaves out every line that prints it: add those lines to `lines` (a `⋯` joins them to the rest)', 'note');
     if (m.fallback) perSlide(m, 'fallback', 'shows its fallback: the illustration or screenshot is missing or failed to draw');
   }
   if (!fontsOk.mali) found.push({ slide: '', frame: '', kind: 'font-missing', level: 'problem', detail: 'Mali did not load' });

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { DeckFixture } from '../__fixtures__/DeckFixture';
-import { BlockList, CodeBlock, excerptRows, excerptText, highlightLang, OutputBlock } from './code';
+import { BlockList, CodeBlock, excerptRows, excerptText, hidesOutput, highlightLang, OutputBlock } from './code';
 import { Code, Setup } from './layouts';
 import type { Listing } from './types';
 
@@ -167,4 +167,19 @@ test('a code box, its run and the copy button are outlined by hand, beside the b
 test('a box with no size yet draws no outline', () => {
   const { container } = render(<CodeBlock listing={listing} lines={[[1, 6]]} highlight={[]} language="th" />);
   expect(container.querySelector('.rs-outline')).toBeNull();
+});
+
+test('an excerpt hides the output when the listing prints only on lines it leaves out', () => {
+  const py = 'x = 2\ny = x * 3\n\nprint(y)';
+  expect(hidesOutput(py, 'python', [[1, 2]])).toBe(true);
+  expect(hidesOutput(py, 'python', [[1, 2], [4, 4]])).toBe(false);
+  expect(hidesOutput('const n = 2;\nconsole.log(n);', 'typescript', [[1, 1]])).toBe(true);
+  expect(hidesOutput('NAME=a\necho "$NAME"', 'bash', [[1, 1]])).toBe(true);
+  // A call of a function that prints inside it, with the function left out, is not flagged: the shown line makes the output.
+  expect(hidesOutput('def show(v):\n    print(v)\n\nshow(3)', 'python', [[4, 4]])).toBe(false);
+  expect(hidesOutput('a = 1\nb = 2', 'python', [[1, 1]])).toBe(false);
+  // A shown call of a library function is not a reason to trust the excerpt: only the listing's own functions are.
+  expect(hidesOutput('model = Model()\nmodel.fit(X, y)\nprint(model.coef_)', 'python', [[1, 2]])).toBe(true);
+  expect(hidesOutput('const show = (v) => {\n  console.log(v);\n};\nshow(3);', 'javascript', [[4, 4]])).toBe(false);
+  expect(hidesOutput('print(1)', 'text', [[1, 1]])).toBe(false);
 });

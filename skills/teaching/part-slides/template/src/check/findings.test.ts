@@ -113,3 +113,9 @@ test('a drawing label drawn under the smallest readable size is one note per sli
   expect(found[0].detail).toContain(`under ${MIN_LABEL_PX} px`);
   expect(findings([m({ smallLabels: [] })], fonts, [])).toEqual([]);
 });
+
+test('output shown under an excerpt that leaves out every line that prints is one note per slide', () => {
+  const found = findings([m({ hiddenOutput: true }), m({ frame: 'phone', hiddenOutput: true, prose: [prose({ clientW: 358, scrollW: 358 })] })], fonts, []);
+  expect(found).toEqual([expect.objectContaining({ slide: '1-001', frame: 'both', kind: 'hidden-output', level: 'note' })]);
+  expect(findings([m({ hiddenOutput: false })], fonts, [])).toEqual([]);
+});

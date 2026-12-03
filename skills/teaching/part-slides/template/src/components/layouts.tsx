@@ -3,7 +3,7 @@
 import { type ReactNode, useContext, useRef } from 'react';
 import { formatRoute } from '../router';
 import { slideNumber, t } from '../strings';
-import { BlockList, CodeBlock, OutputBlock } from './code';
+import { BlockList, CodeBlock, hidesOutput, OutputBlock } from './code';
 import { DeckModeContext, useDeck } from './Deck';
 import { SketchFrame, SketchOutline } from './sketch';
 import { SlideFrame } from './SlideFrame';
@@ -151,7 +151,7 @@ export function Example(props: Base & { title: Rich; body: Rich; notice?: Rich; 
         </Notice>
       ) : null}
       {listing ? <CodeBlock listing={listing} lines={props.lines ?? [[1, listing.code.split('\n').length]]} highlight={props.highlight ?? []} language={meta.language} /> : null}
-      {block ? <OutputBlock block={block} language={meta.language} /> : null}
+      {block ? <OutputBlock block={block} language={meta.language} hiddenCode={listing !== undefined && props.lines !== undefined && hidesOutput(listing.code, listing.lang, props.lines)} /> : null}
     </SlideFrame>
   );
 }
