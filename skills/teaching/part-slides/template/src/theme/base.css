@@ -515,7 +515,15 @@ a {
 
 .rs-code {
   background: #faf8f3;
-  border: 1.5px solid #e6e1d6;
+  border: 1.5px solid transparent;
+}
+
+/* The hand-drawn outline of a code box, a run and the copy button (SketchOutline in components/code.tsx): it lies over the element's
+   own border, which stays transparent so the box keeps its size, and lets clicks through to the element under it. */
+.rs-outline {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
 }
 
 /* The fade starts at 85 %: keep it equal to FADE_FROM in components/overflow.ts, which counts a row in the fade as hidden. */
@@ -576,7 +584,7 @@ a {
   font-size: 0.72em;
   padding: 0.25em 0.8em;
   min-height: 36px;
-  border: 1.5px solid var(--rs-ink);
+  border: 1.5px solid transparent;
   border-radius: 999px;
   background: var(--rs-paper);
   color: var(--rs-ink);
@@ -592,7 +600,7 @@ a {
 .rs-output pre {
   background: #f2f7fc;
   color: var(--rs-ink);
-  border: 1.5px solid #d8e4f0;
+  border: 1.5px solid transparent;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

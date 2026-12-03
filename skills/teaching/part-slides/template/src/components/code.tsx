@@ -9,8 +9,10 @@ import python from 'highlight.js/lib/languages/python';
 import typescript from 'highlight.js/lib/languages/typescript';
 import xml from 'highlight.js/lib/languages/xml';
 import yaml from 'highlight.js/lib/languages/yaml';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { roleColour } from '../theme/roles';
 import { boxOverflow, type BoxGeometry, type RowGeometry } from './overflow';
+import { SketchRect } from './sketch';
 import { type StringKey, t } from '../strings';
 import type { Block, Listing, Range } from './types';
 
@@ -93,7 +95,43 @@ export async function copyText(text: string): Promise<'ok' | 'unavailable'> {
   }
 }
 
+/** The colours of the hand-drawn outlines: a program in the ink of the drawings, its run in the blue of its tint. */
+const CODE_EDGE = '#2b2b2b';
+const RUN_EDGE = roleColour('primary');
+
+type Box = { x: number; y: number; w: number; h: number };
+
+/**
+ * A hand-drawn outline around an element, in the style of the drawings: one rough rounded rectangle over the element's edge, sized from
+ * the element and redrawn when it changes size. It sits beside the element in the same positioned parent, so the element (a `pre` the
+ * check page measures, a button) keeps its own structure, and the outline is not cut by a box's scroll fade.
+ */
+function SketchOutline({ target, seedKey, stroke, strokeWidth = 1.5 }: { target: RefObject<HTMLElement | null>; seedKey: string; stroke: string; strokeWidth?: number }) {
+  const [box, setBox] = useState<Box | null>(null);
+  useLayoutEffect(() => {
+    const element = target.current;
+    if (!element) return;
+    const measure = () => {
+      const next = { x: element.offsetLeft, y: element.offsetTop, w: element.offsetWidth, h: element.offsetHeight };
+      setBox((previous) => (previous && previous.x === next.x && previous.y === next.y && previous.w === next.w && previous.h === next.h ? previous : next));
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(element);
+    if (element.offsetParent) observer?.observe(element.offsetParent);
+    return () => observer?.disconnect();
+  }, [target]);
+  if (!box || box.w < 8 || box.h < 8) return null;
+  const inset = strokeWidth;
+  return (
+    <svg className="rs-outline" aria-hidden="true" viewBox={`0 0 ${box.w} ${box.h}`} style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
+      <SketchRect seedKey={seedKey} x={inset} y={inset} w={box.w - 2 * inset} h={box.h - 2 * inset} rounded stroke={stroke} strokeWidth={strokeWidth} roughness={0.9} />
+    </svg>
+  );
+}
+
 function CopyButton({ text, label, language }: { text: string; label: StringKey; language: string }) {
+  const button = useRef<HTMLButtonElement>(null);
   const [state, setState] = useState<'idle' | 'ok' | 'unavailable'>('idle');
   useEffect(() => {
     if (state === 'idle') return;
@@ -102,9 +140,12 @@ function CopyButton({ text, label, language }: { text: string; label: StringKey;
   }, [state]);
   const shown = state === 'ok' ? t(language, 'copied') : state === 'unavailable' ? t(language, 'copyFailed') : t(language, label);
   return (
-    <button type="button" className="rs-copy" aria-label={t(language, label)} onClick={() => copyText(text).then(setState)}>
-      <span aria-live="polite">{shown}</span>
-    </button>
+    <>
+      <button ref={button} type="button" className="rs-copy" aria-label={t(language, label)} onClick={() => copyText(text).then(setState)}>
+        <span aria-live="polite">{shown}</span>
+      </button>
+      <SketchOutline target={button} seedKey="copy" stroke={CODE_EDGE} strokeWidth={1.3} />
+    </>
   );
 }
 
@@ -209,6 +250,7 @@ export function CodeBlock({ listing, lines, highlight, language, groups = [] }: 
           )}
         </code>
       </pre>
+      <SketchOutline target={scroll} seedKey={`code:${listing.code}`} stroke={CODE_EDGE} />
     </figure>
   );
 }
@@ -219,6 +261,7 @@ export function OutputBlock({ block, language }: { block: Block; language: strin
     <figure className="rs-output">
       {block.info.split(/\s+/).includes('illustrative') ? <figcaption>{t(language, 'illustrative')}</figcaption> : null}
       <pre ref={scroll}>{block.text}</pre>
+      <SketchOutline target={scroll} seedKey={`run:${block.text}`} stroke={RUN_EDGE} />
     </figure>
   );
 }
@@ -234,6 +277,7 @@ function OneBlock({ block, language }: { block: Block; language: string }) {
       <pre ref={scroll} className="rs-code" data-lang={block.lang}>
         <code dangerouslySetInnerHTML={{ __html: html }} />
       </pre>
+      <SketchOutline target={scroll} seedKey={`code:${block.text}`} stroke={CODE_EDGE} />
     </figure>
   );
 }

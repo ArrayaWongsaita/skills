@@ -36,3 +36,11 @@ test('a run wraps on a desktop too, so a long line (a compiler error) is read in
   expect(own).toContain('white-space: pre-wrap');
   expect(own).toContain('overflow-wrap: anywhere');
 });
+
+test('a code box, a run and the copy button keep a transparent border of the same width, so the hand-drawn outline replaces it without moving anything', () => {
+  expect(rule('.rs-code')).toContain('border: 1.5px solid transparent');
+  const start = css.lastIndexOf('\n.rs-output pre {');
+  expect(css.slice(start, css.indexOf('}', start))).toContain('border: 1.5px solid transparent');
+  expect(rule('.rs-copy')).toContain('border: 1.5px solid transparent');
+  expect(rule('.rs-outline')).toContain('pointer-events: none');
+});
