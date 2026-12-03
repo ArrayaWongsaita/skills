@@ -116,7 +116,10 @@ type Box = { x: number; y: number; w: number; h: number };
 
 const sameBox = (a: Box | null, b: Box) => a !== null && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 
-/** Keeps `box` equal to what `read` measures on `element`, again whenever it or `alsoWatch` changes size. */
+/**
+ * Keeps `box` equal to what `read` measures on `element`: again whenever it, `alsoWatch` or an element beside it changes size (a
+ * sibling that grows moves it without resizing it, as a wider piece before it in an Anatomy strip does), and when a web font loads.
+ */
 function useBox(element: () => HTMLElement | null | undefined, read: (element: HTMLElement) => Box, alsoWatch: (element: HTMLElement) => Element | null) {
   const [box, setBox] = useState<Box | null>(null);
   useLayoutEffect(() => {
@@ -131,7 +134,13 @@ function useBox(element: () => HTMLElement | null | undefined, read: (element: H
     observer?.observe(target);
     const other = alsoWatch(target);
     if (other) observer?.observe(other);
-    return () => observer?.disconnect();
+    for (const sibling of target.parentElement?.children ?? []) if (sibling !== target && !(sibling instanceof SVGElement)) observer?.observe(sibling);
+    const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
+    fonts?.addEventListener?.('loadingdone', measure);
+    return () => {
+      observer?.disconnect();
+      fonts?.removeEventListener?.('loadingdone', measure);
+    };
   }, []); // read once, on mount: an outline belongs to one element for its whole life
   return box;
 }

@@ -1,7 +1,8 @@
-import { render } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { useRef } from 'react';
+import { expect, test, vi } from 'vitest';
 import { seedOf } from './seed';
-import { SketchArrow, SketchEllipse, SketchRect, TINT } from './sketch';
+import { SketchArrow, SketchEllipse, SketchOutline, SketchRect, TINT } from './sketch';
 
 test('seeds are stable, positive and differ by key', () => {
   expect(seedOf('d/n-model')).toBe(seedOf('d/n-model'));
@@ -67,4 +68,31 @@ test('with draw on, a tinted fill fades in after its outline draws in, instead o
   const outline = [...root.querySelectorAll('path')].filter((path) => path.getAttribute('stroke') === '#000');
   expect(outline.length).toBeGreaterThan(0);
   for (const path of outline) expect(path).toHaveClass('rs-draw');
+});
+
+test('an outline also watches the elements beside its target, so it follows the target when one of them changes size and moves it', () => {
+  const observed: Element[] = [];
+  class Recorder {
+    observe(element: Element) {
+      observed.push(element);
+    }
+    disconnect() {}
+  }
+  vi.stubGlobal('ResizeObserver', Recorder);
+  try {
+    function Row() {
+      const target = useRef<HTMLSpanElement>(null);
+      return (
+        <div>
+          <span data-testid="before">before</span>
+          <span ref={target}>target</span>
+          <SketchOutline target={target} seedKey="t" stroke="#000" />
+        </div>
+      );
+    }
+    render(<Row />);
+    expect(observed).toContain(screen.getByTestId('before'));
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
