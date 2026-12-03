@@ -7,7 +7,7 @@ import { neededHeight } from '../hooks';
 import type { PartEntry } from '../parts';
 import { consoleErrors } from './console';
 import { budgets, idOrder } from './budgets';
-import { type Finding, findings, type Frame, type Measurement, type SlideInfo } from './findings';
+import { type Finding, findings, type Frame, MIN_LABEL_PX, type Measurement, type SlideInfo } from './findings';
 import { countOverlaps } from './overlap';
 
 const FRAMES: { frame: Frame; width: number; height: number }[] = [
@@ -43,6 +43,20 @@ function readOverflow(box: HTMLElement): BoxOverflow {
     }),
     fits: Number(box.dataset.fits ?? '0'),
   };
+}
+
+/** The labels of a slide's drawings drawn under MIN_LABEL_PX: the font size times the scale the svg is drawn at. Hidden labels do not count. */
+function smallLabels(stage: HTMLElement): { px: number; text: string }[] {
+  return [...stage.querySelectorAll<SVGTextElement>('svg text')]
+    .filter((label) => label.getBoundingClientRect().width > 0 && (label.textContent ?? '').trim() !== '')
+    .map((label) => {
+      const ctm = typeof label.getScreenCTM === 'function' ? label.getScreenCTM() : null;
+      const scale = ctm ? Math.hypot(ctm.a, ctm.b) : 1;
+      const px = (Number.parseFloat(getComputedStyle(label).fontSize) || 16) * scale;
+      return { px: Math.round(px * 10) / 10, text: (label.textContent ?? '').trim() };
+    })
+    .filter((label) => label.px < MIN_LABEL_PX)
+    .sort((a, b) => a.px - b.px);
 }
 
 /** The drawings of a slide that run past its bottom or right edge, where a slide that does not scroll cuts them off. */
@@ -96,6 +110,7 @@ function measure(root: HTMLElement): Measurement[] {
           .map((el) => ({ where: el.classList.contains('rs-panel') ? 'a Compare panel' : 'the takeaway', scrollW: el.scrollWidth, clientW: el.clientWidth })),
         clippedDrawings: slide ? cutDrawings(slide) : [],
         splitPieces: splitPieces(stage),
+        smallLabels: smallLabels(stage),
       });
     }
   }

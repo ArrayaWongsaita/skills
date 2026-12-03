@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { findings, type Measurement } from './findings';
+import { MIN_LABEL_PX, findings, type Measurement } from './findings';
 
 const fonts = { mali: true, mono: true };
 const prose = (over: Partial<Measurement['prose'][number]> = {}) => ({ scrollW: 1200, clientW: 1200, scrollH: 600, clientH: 600, fit: 1, ...over });
@@ -102,4 +102,14 @@ test('an Anatomy piece that wraps inside itself is a split-piece problem, and no
   const found = findings([m({ frame: 'phone', splitPieces: [2], prose: [prose({ clientW: 358, scrollW: 358 })] })], fonts, []);
   expect(found).toEqual([expect.objectContaining({ slide: '1-001', kind: 'split-piece', level: 'problem', frame: 'phone' })]);
   expect(findings([m({ splitPieces: [] })], fonts, [])).toEqual([]);
+});
+
+test('a drawing label drawn under the smallest readable size is one note per slide, naming the smallest label', () => {
+  const small = [{ px: 10.6, text: 'ขนาด (ตร.ม.)' }, { px: 11.2, text: '4.30' }];
+  const found = findings([m({ frame: 'desktop', smallLabels: [{ px: 11.5, text: '4.30' }] }), m({ frame: 'phone', smallLabels: small, prose: [prose({ clientW: 358, scrollW: 358 })] })], fonts, []);
+  expect(found).toEqual([
+    expect.objectContaining({ slide: '1-001', frame: 'both', kind: 'small-label', level: 'note', detail: expect.stringContaining('on the phone, the smallest "ขนาด (ตร.ม.)" at 10.6 px') }),
+  ]);
+  expect(found[0].detail).toContain(`under ${MIN_LABEL_PX} px`);
+  expect(findings([m({ smallLabels: [] })], fonts, [])).toEqual([]);
 });
