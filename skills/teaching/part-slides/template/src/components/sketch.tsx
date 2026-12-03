@@ -1,5 +1,5 @@
 // Hand-drawn primitives on rough.js. The seed comes from `seedKey`, so an element looks the same on every slide.
-import { useMemo } from 'react';
+import { type RefObject, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import rough from 'roughjs';
 import type { Drawable, Options } from 'roughjs/bin/core';
 import { seedOf } from './seed';
@@ -110,4 +110,78 @@ export function SketchArrow(props: SketchStyle & { x1: number; y1: number; x2: n
     return [generator.line(x1, y1, x2, y2, o), generator.linearPath([wing(1), [x2, y2], wing(-1)], { ...o, seed: o.seed! + 1 })];
   }, [x1, y1, x2, y2, head, JSON.stringify(o)]);
   return <Paths drawables={drawables} style={props} />;
+}
+
+type Box = { x: number; y: number; w: number; h: number };
+
+const sameBox = (a: Box | null, b: Box) => a !== null && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+
+/**
+ * Keeps `box` equal to what `read` measures on `element`: again whenever it, `alsoWatch` or an element beside it changes size (a
+ * sibling that grows moves it without resizing it, as a wider piece before it in an Anatomy strip does), and when a web font loads.
+ */
+function useBox(element: () => HTMLElement | null | undefined, read: (element: HTMLElement) => Box, alsoWatch: (element: HTMLElement) => Element | null) {
+  const [box, setBox] = useState<Box | null>(null);
+  useLayoutEffect(() => {
+    const target = element();
+    if (!target) return;
+    const measure = () => {
+      const next = read(target);
+      setBox((previous) => (sameBox(previous, next) ? previous : next));
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(target);
+    const other = alsoWatch(target);
+    if (other) observer?.observe(other);
+    for (const sibling of target.parentElement?.children ?? []) if (sibling !== target && !(sibling instanceof SVGElement)) observer?.observe(sibling);
+    const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
+    fonts?.addEventListener?.('loadingdone', measure);
+    return () => {
+      observer?.disconnect();
+      fonts?.removeEventListener?.('loadingdone', measure);
+    };
+  }, []); // read once, on mount: an outline belongs to one element for its whole life
+  return box;
+}
+
+type EdgeStyle = { seedKey: string; stroke: string; strokeWidth?: number };
+
+function Edge({ box, className, seedKey, stroke, strokeWidth = 1.5, svgRef }: EdgeStyle & { box: Box | null; className: string; svgRef?: RefObject<SVGSVGElement | null> }) {
+  const shown = box !== null && box.w >= 8 && box.h >= 8;
+  if (!shown && !svgRef) return null;
+  const inset = strokeWidth;
+  return (
+    <svg ref={svgRef} className={className} aria-hidden="true" {...(shown ? { viewBox: `0 0 ${box.w} ${box.h}`, style: { left: box.x, top: box.y, width: box.w, height: box.h } } : {})}>
+      {shown ? <SketchRect seedKey={seedKey} x={inset} y={inset} w={box.w - 2 * inset} h={box.h - 2 * inset} rounded stroke={stroke} strokeWidth={strokeWidth} roughness={0.9} /> : null}
+    </svg>
+  );
+}
+
+/**
+ * A hand-drawn outline around an element, in the style of the drawings: one rough rounded rectangle over the element's edge, sized from
+ * the element and redrawn when it changes size. It sits beside the element in the same positioned parent, so the element (a `pre` the
+ * check page measures, a button) keeps its own structure, and the outline is not cut by a box's scroll fade.
+ */
+export function SketchOutline({ target, ...style }: EdgeStyle & { target: RefObject<HTMLElement | null> }) {
+  const box = useBox(
+    () => target.current,
+    (element) => ({ x: element.offsetLeft, y: element.offsetTop, w: element.offsetWidth, h: element.offsetHeight }),
+    (element) => element.offsetParent,
+  );
+  return <Edge box={box} className="rs-outline" {...style} />;
+}
+
+/**
+ * A hand-drawn outline drawn inside its parent, over the parent's own (transparent) border: for a box that does not scroll, such as a
+ * notice or a Compare panel. The parent must be positioned (`position: relative`).
+ */
+export function SketchFrame(style: EdgeStyle) {
+  const ref = useRef<SVGSVGElement>(null);
+  const box = useBox(
+    () => ref.current?.parentElement ?? null,
+    (parent) => ({ x: -parent.clientLeft, y: -parent.clientTop, w: parent.offsetWidth, h: parent.offsetHeight }),
+    () => null,
+  );
+  return <Edge box={box} className="rs-frame" svgRef={ref} {...style} />;
 }

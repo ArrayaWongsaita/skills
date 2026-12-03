@@ -42,6 +42,19 @@ It takes each slide on a phone (390 × 844) and a desktop (1280 × 720) after th
 
 Look for: labels that collide or run off the picture, a highlight on the wrong thing or on most of the code, a drawing whose meaning you cannot read without the text, text over a picture, a divider with more than a name. Fix, rebuild, look again. Allow yourself two rounds per slide, then tell the user what is still wrong.
 
+### Read the pictures in order
+
+The check page and a look at each drawing alone miss what a learner sees: one picture after another. For each topic, put its picture slides side by side in the order they run (a contact sheet of the desktop screenshots: 2 across, 720 px wide each, at most 8 slides a sheet; it shows what changes from slide to slide, and a label too small to read on it is read on the full-size screenshot), read each slide's title and text, and ask of every picture:
+1. **Does it show what the text says?** Every claim the text makes about the picture is visible in it: "above the line is +, below is −" needs a gap of each kind, labelled; "the 8 sizes" needs those 8 values marked, not the axis numbers next to them. When the thing is too small to see at its true scale, draw a magnified inset of it.
+2. **Is it different from the slide before?** When it looks the same, the slide adds nothing the learner can see: draw the step the plan row names (the arrow, the new element, the highlight), or tell the user why the row was dropped.
+3. **Is the highlight on the thing the slide names,** and on nothing else?
+4. **Is every number in it this slide's number?** A label drawn for an earlier state (an earlier line's slope, a guessed value) is wrong on a later one: compute each label from the values the drawing is given.
+5. **Does a `watchout` picture show the mistake?** The wrong thing is drawn, in the danger colour, where the learner can see it (the bad split, the wrong shape, the number that misleads). The topic's picture drawn the right way, with the mistake only in the text, is not a watchout picture.
+
+Write the answers down, so a "looks fine" cannot pass for a look: `<work>/picture-read.md`, one row per picture slide, `| slide | new on this slide, in a few words | 1–5 |`. A row whose "new" cell is empty, "same", or names only a change the eye cannot see at the slide's size (a line a pixel thicker, a legend entry in bold) fails question 2. The divider and the first `know` slide count as two slides: the `know` slide must add the trace the plan names.
+
+Fix each slide that fails, rebuild, and read the topic again.
+
 ## Read it as a newcomer
 
 After the check page is clean, a reader that has not seen the subject, the research or the plan reads the Part's slides in order, assuming only what `brief.md` says the learner knows, and writes five lists: (a) a word used before it is explained, (b) a jump, a step the previous slide did not prepare, (c) a slide after which the reader cannot say what it learned, (d) a stuck point of the plan's story that no slide answers, (e) a line that a later slide contradicts, or that is false for what the learner has seen for themselves. Fix what the lists name and run the check page again. Do it every time, even if the check page is clean.

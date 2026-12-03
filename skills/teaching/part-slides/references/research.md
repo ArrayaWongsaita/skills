@@ -30,6 +30,10 @@ For each topic find:
 ```
 # Research: <Part title>
 
+## Shared
+- Example data: <the one data set or example every topic uses, with its values, and "made up" when it is>
+- Left out: <what this Part does not teach, and which later Part does>
+
 ## <topic>
 - Parts: <name> (what it is), <name> (what it is)
 - In beginner words: …

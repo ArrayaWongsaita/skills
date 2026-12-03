@@ -146,3 +146,25 @@ test('a code block that fits its box does not say so', () => {
     box.mockRestore();
   }
 });
+
+test('a code box, its run and the copy button are outlined by hand, beside the box so its structure stays as the check page reads it', () => {
+  const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(400);
+  const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(120);
+  try {
+    const code = render(<CodeBlock listing={listing} lines={[[1, 6]]} highlight={[]} language="th" />).container;
+    expect(code.querySelectorAll('figure > .rs-outline')).toHaveLength(1);
+    expect(code.querySelectorAll('.rs-code-actions > .rs-outline')).toHaveLength(1);
+    expect(code.querySelector('figure > pre.rs-code')).not.toBeNull();
+    expect(code.querySelector('.rs-outline path')).not.toBeNull();
+    const run = render(<OutputBlock block={{ lang: 'text', info: 'text', text: 'ok' }} language="th" />).container;
+    expect(run.querySelector('figure.rs-output > pre + .rs-outline')).not.toBeNull();
+  } finally {
+    width.mockRestore();
+    height.mockRestore();
+  }
+});
+
+test('a box with no size yet draws no outline', () => {
+  const { container } = render(<CodeBlock listing={listing} lines={[[1, 6]]} highlight={[]} language="th" />);
+  expect(container.querySelector('.rs-outline')).toBeNull();
+});

@@ -432,9 +432,10 @@ a {
 }
 
 .rs-panel {
+  position: relative;
   min-width: 0;
   padding: 0.8em 1em;
-  border: 1.5px dashed var(--rs-line);
+  border: 1.5px solid transparent;
   border-radius: 14px;
 }
 
@@ -454,9 +455,10 @@ a {
 
 /* A notice is a soft yellow card with a thin edge all round: a thick edge on one side reads as a quote bar and pulls the eye. */
 .rs-notice {
+  position: relative;
   margin: 0.6em 0;
   padding: 0.4em 0.8em;
-  border: 1.5px solid #eadfb8;
+  border: 1.5px solid transparent;
   border-radius: 12px;
   background: #fbf6e8;
   font-size: 0.85em;
@@ -515,7 +517,27 @@ a {
 
 .rs-code {
   background: #faf8f3;
-  border: 1.5px solid #e6e1d6;
+  border: 1.5px solid transparent;
+}
+
+/* The hand-drawn outline of a code box, a run and the copy button (SketchOutline in components/code.tsx): it lies over the element's
+   own border, which stays transparent so the box keeps its size, and lets clicks through to the element under it. */
+.rs-outline {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* The same outline drawn inside a box that does not scroll (SketchFrame: a notice, a Compare panel), over its transparent border. Before it
+   is measured it has no size, so an svg's default 300 × 150 never spills out of a small box. */
+.rs-frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
 }
 
 /* The fade starts at 85 %: keep it equal to FADE_FROM in components/overflow.ts, which counts a row in the fade as hidden. */
@@ -554,8 +576,9 @@ a {
   user-select: none;
 }
 
+/* A highlighted line is a stroke of a highlighter pen: a band with slanted ends and uneven edges, stretched to the row. */
 .rs-hl {
-  background: linear-gradient(transparent 12%, #fff2a8 12%, #fff2a8 88%, transparent 88%);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 20' preserveAspectRatio='none'%3E%3Cpath d='M2.5 3.8 C80 2.5 160 3.8 240 2.8 S360 3.6 399 3.2 L397.5 16.8 C320 17.6 240 16.4 160 17.4 S50 16.6 1 16.9 Z' fill='%23fff0a0'/%3E%3C/svg%3E") no-repeat center / 100% 100%;
 }
 
 .rs-gap {
@@ -576,7 +599,7 @@ a {
   font-size: 0.72em;
   padding: 0.25em 0.8em;
   min-height: 36px;
-  border: 1.5px solid var(--rs-ink);
+  border: 1.5px solid transparent;
   border-radius: 999px;
   background: var(--rs-paper);
   color: var(--rs-ink);
@@ -592,7 +615,7 @@ a {
 .rs-output pre {
   background: #f2f7fc;
   color: var(--rs-ink);
-  border: 1.5px solid #d8e4f0;
+  border: 1.5px solid transparent;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -949,6 +972,7 @@ a {
 }
 
 .rs-anatomy-strip {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -962,9 +986,11 @@ a {
 .rs-piece {
   position: relative;
   padding: 0.15em 0.5em;
-  border: 2px solid var(--rs-piece, var(--rs-accent));
+  /* The hand-drawn outline (SketchOutline) lies under the piece, so the number badge stays on top of it; the border keeps its width. */
+  z-index: 1;
+  border: 2px solid transparent;
   border-radius: 10px;
-  background: var(--rs-paper);
+  background: transparent;
   /* A piece wider than the strip wraps inside its own box, even with no space to break at, so it never runs off a phone. */
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -981,7 +1007,9 @@ a {
   place-items: center;
   min-width: 1.4em;
   height: 1.4em;
-  border-radius: 999px;
+  /* Uneven radii and a slight turn: a dot drawn by hand, like the rest of the slide. */
+  border-radius: 52% 46% 55% 44% / 47% 56% 44% 53%;
+  rotate: -6deg;
   background: var(--rs-piece, var(--rs-accent));
   color: var(--rs-paper);
   font-family: var(--rs-font);
@@ -1018,7 +1046,8 @@ a {
   place-items: center;
   min-width: 1.5em;
   height: 1.5em;
-  border-radius: 999px;
+  border-radius: 52% 46% 55% 44% / 47% 56% 44% 53%;
+  rotate: -6deg;
   background: var(--rs-piece, var(--rs-accent));
   color: var(--rs-paper);
   font-size: 0.8em;
