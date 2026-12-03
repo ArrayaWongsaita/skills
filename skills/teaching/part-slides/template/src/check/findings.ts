@@ -23,8 +23,10 @@ export type Measurement = {
   clippedDrawings?: { bottom: number; right: number }[];
   /** The numbers of the Anatomy pieces whose text wraps inside the piece's own box. */
   splitPieces?: number[];
+  /** The labels of the slide's drawings drawn smaller than MIN_LABEL_PX on screen (a drawing scales to its column), smallest first. */
+  smallLabels?: { px: number; text: string }[];
 };
-export type FindingKind = 'prose-overflow' | 'out-of-canvas' | 'fallback' | 'font-missing' | 'console-error' | 'scrolling-block' | 'clipped-code' | 'wide-line' | 'highlight' | 'text-overlap' | 'budget' | 'id-order' | 'clipped-text' | 'clipped-drawing' | 'split-piece';
+export type FindingKind = 'prose-overflow' | 'out-of-canvas' | 'fallback' | 'font-missing' | 'console-error' | 'scrolling-block' | 'clipped-code' | 'wide-line' | 'highlight' | 'text-overlap' | 'budget' | 'id-order' | 'clipped-text' | 'clipped-drawing' | 'split-piece' | 'small-label';
 export type Finding = { slide: string; frame: string; kind: FindingKind; level: 'problem' | 'note'; detail: string };
 /** What the check page knows about one slide, for the readability budgets and for the agent's slide list. */
 export type SlideInfo = { id: string; section: string; phase?: Phase; divider: boolean; title: string; chars: number };
@@ -38,19 +40,21 @@ declare global {
 
 /** One pixel of slack, since layout sizes round. */
 const SLACK = 1;
+/** A drawing's label drawn smaller than this on screen, in px, is hard to read: on a phone a drawing shrinks with its column. */
+export const MIN_LABEL_PX = 12;
 const MAX_DETAIL = 300;
 
 export function findings(ms: Measurement[], fontsOk: { mali: boolean; mono: boolean }, consoleErrors: string[]): Finding[] {
   const found: Finding[] = [];
   const once = new Map<string, Finding>();
-  const perSlide = (m: Measurement, kind: FindingKind, detail: string) => {
+  const perSlide = (m: Measurement, kind: FindingKind, detail: string, level: Finding['level'] = 'problem') => {
     const key = `${m.slide}|${kind}`;
     const seen = once.get(key);
     if (seen) {
       if (seen.frame !== m.frame) seen.frame = 'both';
       return;
     }
-    const finding: Finding = { slide: m.slide, frame: m.frame, kind, level: 'problem', detail };
+    const finding: Finding = { slide: m.slide, frame: m.frame, kind, level, detail };
     once.set(key, finding);
     found.push(finding);
   };
@@ -97,6 +101,14 @@ export function findings(ms: Measurement[], fontsOk: { mali: boolean; mono: bool
     if (m.highlightedRows * 2 > m.codeRows) perSlide(m, 'highlight', `${m.highlightedRows} of ${m.codeRows} code lines are highlighted: highlight the one place to look at, or nothing`);
     if (m.textOverlaps > 0) perSlide(m, 'text-overlap', `${m.textOverlaps} pair(s) of labels in a drawing overlap: move them apart or shorten them`);
     if (m.outOfCanvas.length > 0) perSlide(m, 'out-of-canvas', `diagram nodes outside the canvas: ${m.outOfCanvas.join(', ')}`);
+    const small = m.smallLabels ?? [];
+    if (small.length > 0) {
+      const detail = `${small.length} label(s) in a drawing are drawn under ${MIN_LABEL_PX} px on the ${m.frame}, the smallest "${small[0].text}" at ${small[0].px} px: give the drawing fewer, larger labels, or a narrower viewBox`;
+      const seen = once.get(`${m.slide}|small-label`);
+      // The detail names the frame where the smallest label is: most often the phone, where a drawing is narrowest.
+      if (seen && Number(/at ([\d.]+) px/.exec(seen.detail)?.[1]) > small[0].px) seen.detail = detail;
+      perSlide(m, 'small-label', detail, 'note');
+    }
     if (m.fallback) perSlide(m, 'fallback', 'shows its fallback: the illustration or screenshot is missing or failed to draw');
   }
   if (!fontsOk.mali) found.push({ slide: '', frame: '', kind: 'font-missing', level: 'problem', detail: 'Mali did not load' });
