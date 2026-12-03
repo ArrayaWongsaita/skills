@@ -44,3 +44,11 @@ test('a code box, a run and the copy button keep a transparent border of the sam
   expect(rule('.rs-copy')).toContain('border: 1.5px solid transparent');
   expect(rule('.rs-outline')).toContain('pointer-events: none');
 });
+
+test('a hand-drawn frame has no size until it is measured, so an svg default size never spills out of a small box', () => {
+  const frame = rule('.rs-frame');
+  expect(frame).toContain('width: 0');
+  expect(frame).toContain('height: 0');
+  expect(rule('.rs-notice')).toContain('position: relative');
+  expect(rule('.rs-panel')).toContain('position: relative');
+});

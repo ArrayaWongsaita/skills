@@ -432,9 +432,10 @@ a {
 }
 
 .rs-panel {
+  position: relative;
   min-width: 0;
   padding: 0.8em 1em;
-  border: 1.5px dashed var(--rs-line);
+  border: 1.5px solid transparent;
   border-radius: 14px;
 }
 
@@ -454,9 +455,10 @@ a {
 
 /* A notice is a soft yellow card with a thin edge all round: a thick edge on one side reads as a quote bar and pulls the eye. */
 .rs-notice {
+  position: relative;
   margin: 0.6em 0;
   padding: 0.4em 0.8em;
-  border: 1.5px solid #eadfb8;
+  border: 1.5px solid transparent;
   border-radius: 12px;
   background: #fbf6e8;
   font-size: 0.85em;
@@ -526,6 +528,18 @@ a {
   pointer-events: none;
 }
 
+/* The same outline drawn inside a box that does not scroll (SketchFrame: a notice, a Compare panel), over its transparent border. Before it
+   is measured it has no size, so an svg's default 300 × 150 never spills out of a small box. */
+.rs-frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
 /* The fade starts at 85 %: keep it equal to FADE_FROM in components/overflow.ts, which counts a row in the fade as hidden. */
 .rs-code[data-scrolls='true'],
 .rs-output pre[data-scrolls='true'] {
@@ -562,8 +576,9 @@ a {
   user-select: none;
 }
 
+/* A highlighted line is a stroke of a highlighter pen: a band with uneven ends and edges, stretched to the row. */
 .rs-hl {
-  background: linear-gradient(transparent 12%, #fff2a8 12%, #fff2a8 88%, transparent 88%);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 20' preserveAspectRatio='none'%3E%3Cpath d='M3 4.5 C80 2.5 160 3.8 240 2.8 S360 3.6 397 3.4 L399.5 9.5 L397.5 16.4 C320 17.6 240 16.4 160 17.4 S50 16.6 3 17 L0.6 10.8 Z' fill='%23fff0a0'/%3E%3C/svg%3E") no-repeat center / 100% 100%;
 }
 
 .rs-gap {
@@ -992,7 +1007,9 @@ a {
   place-items: center;
   min-width: 1.4em;
   height: 1.4em;
-  border-radius: 999px;
+  /* Uneven radii and a slight turn: a dot drawn by hand, like the rest of the slide. */
+  border-radius: 52% 46% 55% 44% / 47% 56% 44% 53%;
+  rotate: -6deg;
   background: var(--rs-piece, var(--rs-accent));
   color: var(--rs-paper);
   font-family: var(--rs-font);
@@ -1029,7 +1046,8 @@ a {
   place-items: center;
   min-width: 1.5em;
   height: 1.5em;
-  border-radius: 999px;
+  border-radius: 52% 46% 55% 44% / 47% 56% 44% 53%;
+  rotate: -6deg;
   background: var(--rs-piece, var(--rs-accent));
   color: var(--rs-paper);
   font-size: 0.8em;

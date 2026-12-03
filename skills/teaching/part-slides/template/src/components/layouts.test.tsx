@@ -447,3 +447,24 @@ test('an Anatomy piece with a number is outlined by hand in its colour, a plain 
     height.mockRestore();
   }
 });
+
+test('a notice and the two panels of a Compare are framed by hand, and their text stays the same', () => {
+  const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(300);
+  const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(60);
+  try {
+    const { container } = render(
+      <DeckFixture topics={fixtureTopics}>
+        <Compare {...inTopic('1-040', 'parts')} title={<>t</>} left={<>ซ้าย</>} right={<>ขวา</>} takeaway={<>สรุป</>} />
+        <Anatomy {...inTopic('1-041', 'parts')} title={<>t</>} pieces={[{ text: 'x', n: 1 }]} items={[<>หนึ่ง</>]} notice={<>ยังไม่ได้ทดสอบ</>} />
+      </DeckFixture>,
+    );
+    expect(container.querySelectorAll('.rs-panel > .rs-frame path').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('.rs-panel > .rs-frame')).toHaveLength(2);
+    const notice = container.querySelector('[data-field="notice"]')!;
+    expect(notice.querySelector(':scope > .rs-frame path')).not.toBeNull();
+    expect(notice).toHaveTextContent('ยังไม่ได้ทดสอบ');
+  } finally {
+    width.mockRestore();
+    height.mockRestore();
+  }
+});
