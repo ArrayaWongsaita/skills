@@ -1,5 +1,5 @@
 // Hand-drawn primitives on rough.js. The seed comes from `seedKey`, so an element looks the same on every slide.
-import { useMemo } from 'react';
+import { type RefObject, useLayoutEffect, useMemo, useState } from 'react';
 import rough from 'roughjs';
 import type { Drawable, Options } from 'roughjs/bin/core';
 import { seedOf } from './seed';
@@ -110,4 +110,35 @@ export function SketchArrow(props: SketchStyle & { x1: number; y1: number; x2: n
     return [generator.line(x1, y1, x2, y2, o), generator.linearPath([wing(1), [x2, y2], wing(-1)], { ...o, seed: o.seed! + 1 })];
   }, [x1, y1, x2, y2, head, JSON.stringify(o)]);
   return <Paths drawables={drawables} style={props} />;
+}
+
+type Box = { x: number; y: number; w: number; h: number };
+
+/**
+ * A hand-drawn outline around an element, in the style of the drawings: one rough rounded rectangle over the element's edge, sized from
+ * the element and redrawn when it changes size. It sits beside the element in the same positioned parent, so the element (a `pre` the
+ * check page measures, a button) keeps its own structure, and the outline is not cut by a box's scroll fade.
+ */
+export function SketchOutline({ target, seedKey, stroke, strokeWidth = 1.5 }: { target: RefObject<HTMLElement | null>; seedKey: string; stroke: string; strokeWidth?: number }) {
+  const [box, setBox] = useState<Box | null>(null);
+  useLayoutEffect(() => {
+    const element = target.current;
+    if (!element) return;
+    const measure = () => {
+      const next = { x: element.offsetLeft, y: element.offsetTop, w: element.offsetWidth, h: element.offsetHeight };
+      setBox((previous) => (previous && previous.x === next.x && previous.y === next.y && previous.w === next.w && previous.h === next.h ? previous : next));
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(element);
+    if (element.offsetParent) observer?.observe(element.offsetParent);
+    return () => observer?.disconnect();
+  }, [target]);
+  if (!box || box.w < 8 || box.h < 8) return null;
+  const inset = strokeWidth;
+  return (
+    <svg className="rs-outline" aria-hidden="true" viewBox={`0 0 ${box.w} ${box.h}`} style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
+      <SketchRect seedKey={seedKey} x={inset} y={inset} w={box.w - 2 * inset} h={box.h - 2 * inset} rounded stroke={stroke} strokeWidth={strokeWidth} roughness={0.9} />
+    </svg>
+  );
 }

@@ -957,6 +957,7 @@ a {
 }
 
 .rs-anatomy-strip {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -970,9 +971,11 @@ a {
 .rs-piece {
   position: relative;
   padding: 0.15em 0.5em;
-  border: 2px solid var(--rs-piece, var(--rs-accent));
+  /* The hand-drawn outline (SketchOutline) lies under the piece, so the number badge stays on top of it; the border keeps its width. */
+  z-index: 1;
+  border: 2px solid transparent;
   border-radius: 10px;
-  background: var(--rs-paper);
+  background: transparent;
   /* A piece wider than the strip wraps inside its own box, even with no space to break at, so it never runs off a phone. */
   white-space: pre-wrap;
   overflow-wrap: anywhere;

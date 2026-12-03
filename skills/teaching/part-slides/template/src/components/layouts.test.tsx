@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { DeckFixture, fixtureTopics } from '../__fixtures__/DeckFixture';
 import {
   A, Answer, Anatomy, Assemble, C, Code, Compare, Cover, Error as ErrorSlide, Example, Explain, Focus, MapSlide, Objectives, Output, Practice, Question, Setup,
@@ -428,4 +428,22 @@ test('a Steps slide that continues another starts its numbers where the first st
     </DeckFixture>,
   );
   expect(container.querySelector('ol')?.getAttribute('start')).toBe('3');
+});
+
+test('an Anatomy piece with a number is outlined by hand in its colour, a plain piece is not, and the strip keeps exactly the line as its text', () => {
+  const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(120);
+  const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40);
+  try {
+    const { container } = render(
+      <DeckFixture topics={fixtureTopics}>
+        <Anatomy {...inTopic('1-040', 'parts')} title={<>t</>} pieces={[{ text: 'price', n: 1 }, { text: ' = ' }, { text: 'size', n: 2 }]} items={[<>a</>, <>b</>]} />
+      </DeckFixture>,
+    );
+    const strip = container.querySelector('.rs-anatomy-strip')!;
+    expect(strip.querySelectorAll(':scope > .rs-outline')).toHaveLength(2);
+    expect(strip.textContent).toBe('price = size');
+  } finally {
+    width.mockRestore();
+    height.mockRestore();
+  }
 });

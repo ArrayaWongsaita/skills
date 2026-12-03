@@ -1,10 +1,11 @@
 // One component per deck layout. Props are named after the deck's fields: required fields are required props.
 // The component API is additive within a major template version: props may be added, never renamed or removed.
-import { type ReactNode, useContext } from 'react';
+import { type ReactNode, useContext, useRef } from 'react';
 import { formatRoute } from '../router';
 import { slideNumber, t } from '../strings';
 import { BlockList, CodeBlock, OutputBlock } from './code';
 import { DeckModeContext, useDeck } from './Deck';
+import { SketchOutline } from './sketch';
 import { SlideFrame } from './SlideFrame';
 import { roleColour } from '../theme/roles';
 import { topicPosition, topicTitle } from './topics';
@@ -138,6 +139,19 @@ export function Example(props: Base & { title: Rich; body: Rich; notice?: Rich; 
   );
 }
 
+/** A numbered piece of an Anatomy strip, outlined by hand in its number's colour like a box of a drawing. */
+function NumberedPiece({ index, n, text }: { index: number; n: number; text: string }) {
+  const piece = useRef<HTMLSpanElement>(null);
+  return (
+    <>
+      <span ref={piece} className="rs-piece" data-piece-n={n} style={{ ['--rs-piece' as string]: pieceColour(n) }}>
+        {text}
+      </span>
+      <SketchOutline target={piece} seedKey={`piece:${index}:${text}`} stroke={pieceColour(n)} strokeWidth={2} />
+    </>
+  );
+}
+
 /** One line of code or one formula cut into numbered pieces, with a legend. The markers are drawn by CSS, so the strip's text is exactly the line. */
 export function Anatomy(props: Base & { title: Rich; items: Rich[]; body?: Rich; notice?: Rich; pieces: Piece[] }) {
   return (
@@ -151,9 +165,7 @@ export function Anatomy(props: Base & { title: Rich; items: Rich[]; body?: Rich;
       <div className="rs-anatomy-strip" translate="no">
         {props.pieces.map((piece, index) =>
           piece.n !== undefined ? (
-            <span key={index} className="rs-piece" data-piece-n={piece.n} style={{ ['--rs-piece' as string]: pieceColour(piece.n) }}>
-              {piece.text}
-            </span>
+            <NumberedPiece key={index} index={index} n={piece.n} text={piece.text} />
           ) : (
             <span key={index} className="rs-piece rs-piece-plain">
               {piece.text}
