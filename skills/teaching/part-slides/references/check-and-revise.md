@@ -44,7 +44,7 @@ Look for: labels that collide or run off the picture, a highlight on the wrong t
 
 ### Read the pictures in order
 
-The check page and a look at each drawing alone miss what a learner sees: one picture after another. For each topic, put its picture slides side by side in the order they run (a contact sheet of the desktop screenshots: 2 across, at least 720 px wide each), read each slide's title and text, and ask of every picture:
+The check page and a look at each drawing alone miss what a learner sees: one picture after another. For each topic, put its picture slides side by side in the order they run (a contact sheet of the desktop screenshots: 2 across, 720 px wide each, at most 8 slides a sheet; it shows what changes from slide to slide, and a label too small to read on it is read on the full-size screenshot), read each slide's title and text, and ask of every picture:
 1. **Does it show what the text says?** Every claim the text makes about the picture is visible in it: "above the line is +, below is −" needs a gap of each kind, labelled; "the 8 sizes" needs those 8 values marked, not the axis numbers next to them. When the thing is too small to see at its true scale, draw a magnified inset of it.
 2. **Is it different from the slide before?** When it looks the same, the slide adds nothing the learner can see: draw the step the plan row names (the arrow, the new element, the highlight), or tell the user why the row was dropped.
 3. **Is the highlight on the thing the slide names,** and on nothing else?
