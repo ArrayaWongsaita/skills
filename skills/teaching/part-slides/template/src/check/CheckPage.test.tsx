@@ -3,7 +3,7 @@ import { expect, test, vi } from 'vitest';
 import { MiniPart, miniMeta } from '../__fixtures__/MiniPart';
 import { TopicPart, topicMeta } from '../__fixtures__/TopicPart';
 import { Deck } from '../components/Deck';
-import { Anatomy, Code, Compare, Error as ErrorSlide, Explain, Output, Sources, Topic } from '../components/layouts';
+import { Anatomy, Code, Compare, Error as ErrorSlide, Example, Explain, Output, Sources, Topic } from '../components/layouts';
 import { A } from '../components/text';
 import type { PartMeta } from '../components/types';
 import { CheckPage } from './CheckPage';
@@ -332,4 +332,24 @@ test('the text count of a Sources slide is its title only, so labels that name e
   await vi.waitFor(() => expect(window.__reactSlidesCheck?.done).toBe(true), { timeout: 6000 });
   expect(window.__reactSlidesCheck!.slides[0].chars).toBe('แหล่งอ้างอิง'.length);
   expect(window.__reactSlidesCheck!.findings.filter((f) => f.kind === 'budget')).toEqual([]);
+});
+
+// An excerpt that leaves out the lines that print, over the output they print: the learner sees numbers come out of code that prints nothing.
+const hiddenMeta: PartMeta = { course: 'c', part: 1, slug: 'out', title: 'Out', language: 'th', slideCount: 2 };
+const fitListing = { lang: 'python', status: 'verified' as const, reason: '', code: 'a = 2\nb = a * 3\nprint(b)' };
+function HiddenPrint() {
+  return (
+    <Deck meta={hiddenMeta} diagrams={{}} listings={{ fit: fitListing }} outputs={{ fit: { lang: 'text', info: 'text', text: '6' } }}>
+      <Example id="1-001" section="Opening" title={<>ซ่อน</>} body={<>b</>} snippet="fit" lines={[[1, 2]]} />
+      <Example id="1-002" section="Opening" title={<>เห็น</>} body={<>b</>} snippet="fit" lines={[[1, 3]]} />
+    </Deck>
+  );
+}
+
+test('the page notes an Example whose excerpt leaves out every line that prints its output, and only that slide', async () => {
+  const entry = { meta: hiddenMeta, load: () => Promise.resolve({ default: HiddenPrint }) };
+  render(<CheckPage entry={entry} />);
+  await vi.waitFor(() => expect(window.__reactSlidesCheck?.done).toBe(true), { timeout: 6000 });
+  const found = window.__reactSlidesCheck!.findings.filter((f) => f.kind === 'hidden-output');
+  expect(found).toEqual([expect.objectContaining({ slide: '1-001', level: 'note' })]);
 });
