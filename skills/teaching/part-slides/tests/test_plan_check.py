@@ -90,3 +90,37 @@ def test_main_exits_one_and_prints_each_problem(tmp_path, capsys):
     path.write_text(PLAN.replace("| only text passes | 1-002 |", "| only text passes | |"), encoding="utf-8")
     assert plan_check.main([str(path)]) == 1
     assert "problem" in capsys.readouterr().out
+
+
+def _with_rows(rows: str, language: str = "th") -> str:
+    return PLAN.replace("Status: draft", f"Status: draft\nLearner: … · Language: {language}").replace(
+        "| 1-002 | know | Explain | A | text | flow |\n| 1-003 | know | Explain | B | text | flow |", rows)
+
+
+def test_a_phase_before_an_earlier_one_in_a_topic_is_a_problem():
+    text = _with_rows("| 1-002 | parts | Explain | A | text | flow |\n| 1-003 | know | Explain | B | text | flow |")
+    assert check(text) == ["slide 1-003: phase know comes after parts; the order is know, parts, example, watchout, check"]
+
+
+def test_rows_without_a_phase_do_not_break_the_order():
+    text = _with_rows("| 1-002 | — | Topic | A | tagline | flow |\n| 1-003 | know | Explain | B | text | flow |")
+    assert check(text) == []
+
+
+def test_a_row_whose_title_and_text_are_over_the_budget_gets_a_note_not_a_problem():
+    long_text = "ก" * 160
+    text = _with_rows(f"| 1-002 | know | Explain | A | text | flow |\n| 1-003 | know | Explain | หัว | {long_text} | flow |")
+    assert check(text) == []
+    assert plan_check.notes(text) == ["slide 1-003: the title and text are 164 characters, over the 160 a th slide may hold; if the slide says this much, plan two slides"]
+
+
+def test_the_budget_is_larger_outside_thai():
+    text = _with_rows("| 1-002 | know | Explain | A | text | flow |\n| 1-003 | know | Explain | B | " + "x" * 200 + " | flow |", language="en")
+    assert plan_check.notes(text) == []
+
+
+def test_the_budgets_are_the_check_pages(skill_dir):
+    import re
+    constants = dict(re.findall(r"^export const (\w+) = (\d+);", (skill_dir / "template/src/check/budgets.ts").read_text(), re.M))
+    assert plan_check.PROSE_MAX_THAI == int(constants["PROSE_MAX_THAI"])
+    assert plan_check.PROSE_MAX_OTHER == int(constants["PROSE_MAX_OTHER"])
