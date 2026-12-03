@@ -52,3 +52,12 @@ test('a hand-drawn frame has no size until it is measured, so an svg default siz
   expect(rule('.rs-notice')).toContain('position: relative');
   expect(rule('.rs-panel')).toContain('position: relative');
 });
+
+test('the mono font falls back to the text font, so Thai in code or an Anatomy strip is drawn in Mali, not in a system monospace face', () => {
+  // JetBrains Mono has no Thai glyphs: each Thai character takes the next family in the stack that has it.
+  const mono = css.match(/--rs-mono:\s*([^;]+);/)?.[1] ?? '';
+  const families = mono.split(',').map((family) => family.trim());
+  expect(families[0]).toBe("'JetBrains Mono'");
+  expect(families.indexOf("'Mali'")).toBeGreaterThan(0);
+  expect(families.indexOf("'Mali'")).toBeLessThan(families.indexOf('ui-monospace'));
+});

@@ -9,7 +9,8 @@
   --rs-line: #d8d8d8;
   --rs-accent: #4a86c5;
   --rs-font: 'Mali', system-ui, sans-serif;
-  --rs-mono: 'JetBrains Mono', ui-monospace, monospace;
+  /* Thai has no glyphs in JetBrains Mono: each Thai character falls back to Mali, the text font, not to a system monospace face. */
+  --rs-mono: 'JetBrains Mono', 'Mali', ui-monospace, monospace;
   color-scheme: light;
 }
 
