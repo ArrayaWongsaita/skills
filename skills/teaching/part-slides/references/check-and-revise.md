@@ -2,6 +2,16 @@
 
 Read this after the slides are written, and again each time the user asks for a change.
 
+## Handing the build to a worker
+
+Writing, building and checking a Part of about 45 slides took a worker on a cheaper model more than an hour, and a turn with a one-hour limit stopped in the middle of its fixes twice. When a worker does this step for you, give it one turn per stage, each ending at a file you can check yourself, and start the next turn only when the file is there:
+1. The slides are written and build: `part-NN.tsx`, its data file and its drawings, and `pnpm run build` passes.
+2. The check page has no `problem`, and the screenshots are taken.
+3. The pictures are read: `<work>/picture-read.md`, and the slides that failed are fixed.
+4. The newcomer read is done: `<work>/newcomer-read.md`, and what it names is fixed.
+
+A turn that runs out of time has done part of its stage: read its files, and send the rest of that stage in the next turn, not the whole step again.
+
 ## Build
 
 ```bash
@@ -57,7 +67,7 @@ Fix each slide that fails, rebuild, and read the topic again.
 
 ## Read it as a newcomer
 
-After the check page is clean, a reader that has not seen the subject, the research or the plan reads the Part's slides in order, assuming only what `brief.md` says the learner knows, and writes five lists: (a) a word used before it is explained, (b) a jump, a step the previous slide did not prepare, (c) a slide after which the reader cannot say what it learned, (d) a stuck point of the plan's story that no slide answers, (e) a line that a later slide contradicts, or that is false for what the learner has seen for themselves. Fix what the lists name and run the check page again. Do it every time, even if the check page is clean.
+After the check page is clean, a reader that has not seen the subject, the research or the plan reads the Part's slides in order, assuming only what `brief.md` says the learner knows, and writes five lists in `<work>/newcomer-read.md`: (a) a word used before it is explained, (b) a jump, a step the previous slide did not prepare, (c) a slide after which the reader cannot say what it learned, (d) a stuck point of the plan's story that no slide answers, (e) a line that a later slide contradicts, or that is false for what the learner has seen for themselves. Fix what the lists name and run the check page again. Do it every time, even if the check page is clean.
 
 The reader is a subagent, on a model other than yours when you can choose a model (a subagent on the same model still reads with fresh eyes); give it only the slide text (`part-NN.tsx` text, no plan, no research, no code listings) and, for (d), the plan's list of where the learner gets stuck written as the questions a newcomer asks (not the slides that answer them): it says which of those questions the slides leave open. With no subagent, read the slides once more yourself with only the slide text open and write the same five lists.
 
