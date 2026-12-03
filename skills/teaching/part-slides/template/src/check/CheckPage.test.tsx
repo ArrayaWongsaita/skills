@@ -3,7 +3,8 @@ import { expect, test, vi } from 'vitest';
 import { MiniPart, miniMeta } from '../__fixtures__/MiniPart';
 import { TopicPart, topicMeta } from '../__fixtures__/TopicPart';
 import { Deck } from '../components/Deck';
-import { Anatomy, Code, Compare, Error as ErrorSlide, Explain, Output, Topic } from '../components/layouts';
+import { Anatomy, Code, Compare, Error as ErrorSlide, Explain, Output, Sources, Topic } from '../components/layouts';
+import { A } from '../components/text';
 import type { PartMeta } from '../components/types';
 import { CheckPage } from './CheckPage';
 
@@ -312,4 +313,23 @@ test('the findings table can be found by a data-findings attribute, as the slide
   const { container } = render(<CheckPage entry={entry} />);
   await vi.waitFor(() => expect(container.querySelector('.rs-check')?.getAttribute('data-done')).toBe('true'), { timeout: 6000 });
   expect(container.querySelectorAll('table[data-findings]')).toHaveLength(1);
+});
+
+// A Sources slide is a list of links to follow later, not prose to read: its labels may name each source in full.
+const srcMeta: PartMeta = { course: 'c', part: 1, slug: 'src', title: 'Sources', language: 'th', slideCount: 1 };
+const longLabel = 'ชื่อหน้าเอกสารที่ยาวพอสมควร — ชื่อเว็บไซต์';
+function LongSources() {
+  return (
+    <Deck meta={srcMeta} diagrams={{}} listings={{}} outputs={{}}>
+      <Sources id="1-001" section="Closing" title={<>แหล่งอ้างอิง</>} items={[1, 2, 3, 4, 5, 6].map((n) => <A href={`https://example.com/${n}`}>{longLabel}</A>)} />
+    </Deck>
+  );
+}
+
+test('the text count of a Sources slide is its title only, so labels that name each source never go over the budget', async () => {
+  const entry = { meta: srcMeta, load: () => Promise.resolve({ default: LongSources }) };
+  render(<CheckPage entry={entry} />);
+  await vi.waitFor(() => expect(window.__reactSlidesCheck?.done).toBe(true), { timeout: 6000 });
+  expect(window.__reactSlidesCheck!.slides[0].chars).toBe('แหล่งอ้างอิง'.length);
+  expect(window.__reactSlidesCheck!.findings.filter((f) => f.kind === 'budget')).toEqual([]);
 });
