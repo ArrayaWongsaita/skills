@@ -122,7 +122,7 @@ Choosing a layout:
 
 ## Presenting it
 
-0. Run `python3 <skill>/scripts/plan_check.py <work>/plan.md` before you show anything, and fix each `problem` it prints (a stuck point or a coverage row with no slide, a running comparison no row names, a repeated or missing slide number). Run it again after every edit.
+0. Run `python3 <skill>/scripts/plan_check.py <work>/plan.md` before you show anything, and fix each `problem` it prints (a stuck point or a coverage row with no slide, a running comparison no row names, a repeated or missing slide number, a phase before an earlier one in a topic). A `note` names a row whose title and text are already over a slide's budget: split it into two rows unless the slide will say less than the row. Run it again after every edit.
 1. Tell the user, in their language, the story in a few sentences, then show each topic's table (id, phase, title, what it says, picture), the coverage table, and the counts: slides per topic and in total.
 2. Name each phase once in plain words, so the user can read the tables.
 3. Ask what to change. Accept any edit: add, remove, merge, split, move, reword, a different picture, a different example. Apply each edit to `plan.md`, show only the rows that changed, and keep the coverage table true (an edit that drops an item from the plan is said out loud, and the user decides).

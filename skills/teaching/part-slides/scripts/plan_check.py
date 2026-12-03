@@ -7,10 +7,15 @@ It prints one `problem` line for each of these and exits 1, or prints `ok`:
 - a row of the coverage tables (`must understand`, `stuck point`) that names no slide, or a slide that is not in the plan;
 - a story that lists where the learner gets stuck but has no `stuck point` table;
 - a story with a running comparison but no coverage row for it (a story line `The running comparison: none…` needs none);
-- a slide id used twice, or a gap in the numbering of a Part's slides.
+- a slide id used twice, or a gap in the numbering of a Part's slides;
+- inside a topic, a row whose phase comes before the phase of an earlier row (know, parts, example, watchout, check).
 
-A plan with no `## Story` (an older one) is checked for its tables and numbering only. The text of the slides is not read:
-the check page does that.
+It also prints a `note` line, which does not fail the check, for a row whose title and "what the text says" are together over
+the characters a slide may hold (160 in Thai, 220 in other languages, from the plan's `Language:`): a plan row is a summary, so
+the slide may come out shorter, but a row that already says this much is most often two slides. A `Sources` row is not counted.
+The check page measures the real slides after the build.
+
+A plan with no `## Story` (an older one) is checked for its tables and numbering only.
 """
 
 from __future__ import annotations
@@ -20,6 +25,11 @@ import sys
 from pathlib import Path
 
 ID_RE = re.compile(r"\b(\d+)-(\d{3})\b")
+# The same numbers as the check page's template/src/check/budgets.ts (a test keeps them equal).
+PROSE_MAX_THAI = 160
+PROSE_MAX_OTHER = 220
+PHASES = ["know", "parts", "example", "watchout", "check"]
+NOT_TOPICS = {"Story", "Opening", "Closing", "Coverage"}
 
 
 def _sections(text: str) -> dict[str, list[str]]:
@@ -55,9 +65,49 @@ def _tables(lines: list[str]) -> list[list[list[str]]]:
     return tables
 
 
+def _slide_rows(lines: list[str]) -> list[dict[str, str]]:
+    """The rows of a section's slide tables (those whose header starts with `#`), each keyed by its header's column names."""
+    rows: list[dict[str, str]] = []
+    for table in _tables(lines):
+        header = [cell.lower() for cell in table[0]] if table else []
+        if header and header[0] == "#":
+            rows.extend(dict(zip(header, row)) for row in table[1:] if ID_RE.fullmatch(row[0] if row else ""))
+    return rows
+
+
+def notes(text: str) -> list[str]:
+    """The rows whose title and text are over the budget of a slide in the plan's language."""
+    language = re.search(r"\bLanguage:\s*([A-Za-z-]+)", text)
+    code = language.group(1).lower() if language else ""
+    most = PROSE_MAX_THAI if code == "th" else PROSE_MAX_OTHER
+    found: list[str] = []
+    for name, lines in _sections(text).items():
+        if name in ("Story", "Coverage"):
+            continue
+        for row in _slide_rows(lines):
+            if row.get("layout", "").strip("` ").lower() == "sources":
+                continue
+            prose = re.sub(r"\s+", " ", f"{row.get('title', '')} {row.get('what the text says', '')}").strip()
+            if len(prose) > most:
+                found.append(f"slide {row['#']}: the title and text are {len(prose)} characters, over the {most} a {code or 'non-Thai'} slide may hold; if the slide says this much, plan two slides")
+    return found
+
+
 def check(text: str) -> list[str]:
     sections = _sections(text)
     problems: list[str] = []
+
+    for name, lines in sections.items():
+        if name in NOT_TOPICS:
+            continue
+        before = ""
+        for row in _slide_rows(lines):
+            phase = row.get("phase", "").strip("` ").lower()
+            if phase not in PHASES:
+                continue
+            if before and PHASES.index(phase) < PHASES.index(before):
+                problems.append(f"slide {row['#']}: phase {phase} comes after {before}; the order is {', '.join(PHASES)}")
+            before = phase
 
     slides: list[tuple[int, int]] = []
     for name, lines in sections.items():
@@ -118,9 +168,12 @@ def main(argv: list[str]) -> int:
     if not path.is_file():
         print(f"error: {path} does not exist", file=sys.stderr)
         return 2
-    problems = check(path.read_text(encoding="utf-8"))
+    text = path.read_text(encoding="utf-8")
+    problems = check(text)
     for problem in problems:
         print(f"problem {problem}")
+    for note in notes(text):
+        print(f"note {note}")
     if not problems:
         print("ok")
     return 1 if problems else 0
