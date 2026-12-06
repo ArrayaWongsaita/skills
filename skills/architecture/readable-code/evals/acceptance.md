@@ -14,3 +14,7 @@ without the skill and none for the run with it.
 
 Result on 2026-12-06 (Sonnet and Haiku, 3 runs each with the skill, 4 refund runs and 2 booking runs without): no findings with the
 skill; without it, 1 to 21 findings per file (`!x`, null comparisons, and 11 to 18 comment lines from Haiku). After the wording fix (the negated form and whole-word names spelled out), a Haiku booking run and a Sonnet refund run had 0 findings and no abbreviations.
+
+Second harness, 2026-12-06 (DeepSeek V4.1 Flash through OpenCode and through Vibe, one run per task and harness with the skill and one without,
+8 runs): without the skill 3 to 31 findings per file (comments 2 to 29 lines, `!x`, null comparisons); with the skill 0 findings in all four,
+and both harnesses read `readable-code/SKILL.md`. One Vibe file wrote `order.isPaid === true`, a redundant comparison the checker does not report.
