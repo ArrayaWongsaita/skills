@@ -31,7 +31,15 @@ export const isPresent = <T>(value: T | null | undefined): value is T => isMissi
 
 ## A negated check gets its own name
 
-When a condition is a negation, name the opposite as a word and write that function: `isOutsideRefundWindow`, `isNotPaid`, `hasNoItems`. Write the positive function first and define the opposite from it, so the two cannot drift.
+When a condition is a negation, name the opposite as a word and write that function: `isOutsideRefundWindow`, `isNotPaid`, `hasNoItems`. Write the positive function first and define the opposite from it, so the two cannot drift:
+
+```typescript
+const isWithinRefundWindow = (paidAt: Date, today: Date): boolean => daysBetween(paidAt, today) <= REFUND_WINDOW_DAYS;
+
+const isOutsideRefundWindow = (paidAt: Date, today: Date): boolean => isWithinRefundWindow(paidAt, today) === false;
+```
+
+Names are whole words: `MILLISECONDS_PER_DAY`, not `MS_PER_DAY`.
 
 ## A comment is a sign to rename
 
