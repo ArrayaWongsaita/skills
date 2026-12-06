@@ -22,3 +22,36 @@ def tmp_contract(tmp_path) -> Path:
     path = tmp_path / "contract.md"
     path.write_text(CONTRACT_TEXT, encoding="utf-8")
     return path
+
+
+@pytest.fixture
+def skills_tree(tmp_path):
+    """A made-up skills folder with helpers to add skills and their reviewed-against.json records."""
+    import json
+
+    root = tmp_path / "skills"
+    root.mkdir()
+
+    class Tree:
+        path = root
+
+        @staticmethod
+        def skill(category: str, name: str, skill_md: str = "# skill\n", **files: str) -> Path:
+            folder = root / category / name
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "SKILL.md").write_text(skill_md, encoding="utf-8")
+            for rel, text in files.items():
+                target = folder / rel.replace("__", "/")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(text, encoding="utf-8")
+            return folder
+
+        @staticmethod
+        def record(category: str, name: str, data) -> Path:
+            folder = root / category / name
+            folder.mkdir(parents=True, exist_ok=True)
+            target = folder / "reviewed-against.json"
+            target.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
+            return target
+
+    return Tree
