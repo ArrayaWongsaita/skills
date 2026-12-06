@@ -1,0 +1,41 @@
+{
+ ".dependency-cruiser.cjs": [
+  "13e2067ea6357c7d0d3de0617e499c6fe2419f7e2a0ce814fd79092a2e3af3a4"
+ ],
+ ".gitignore": [
+  "c8015948b6eaefde5eaa3862f2fe5ce0245fcde4d6e66f7441dcdcbbed46e652"
+ ],
+ "contract.md": [
+  "b55572f027b0a5b5c6e17c969a1403c5ceeda1396f6cf1b15ed6aa7b9fbf7879"
+ ],
+ "package.json": [
+  "d62bbec85e0829be50ce5d7e490e6c466798db5e8c30c5e1e752c925c86c2b3c"
+ ],
+ "pnpm-lock.yaml": [
+  "918b2c5f0ee9de87f43b47a6cd2c4592ac833f41f064da58fdc40a3503eded82"
+ ],
+ "pnpm-workspace.yaml": [
+  "27b336209bd8b917cefb2a3f8c97fb893829ce96cd2ec58ddc952a26080b0672"
+ ],
+ "scripts/check-casts.mjs": [
+  "09e1428b7e92d3283a0cf97aebaa940e06dc8d617329e27f394275722e0cbb3a"
+ ],
+ "scripts/check-file-names.mjs": [
+  "b2ef9abb3719a7f985d7ae2dc018c7cef9ca7fbaf0d8e9e4fa52af8ffde4702f"
+ ],
+ "src/shared/predicates/is-missing.predicate.spec.ts": [
+  "7d455ba83dcbd99e6a1f2d470844a54ecb056649437dde3481a45c06912a2ea9"
+ ],
+ "src/shared/predicates/is-missing.predicate.ts": [
+  "719553d4bd89ec4889892df3bdf9698aa2c2f4406ae86e58977ce986318bf1e7"
+ ],
+ "src/shared/results/result.type.spec.ts": [
+  "03a3b35c2289ca176e6277e6c12701611fbbd19c88c4f054adca67774992a9f0"
+ ],
+ "src/shared/results/result.type.ts": [
+  "7023ce8d1fca6142bcf1d9438f8e06a238d06468f23e28d429ad749d59537f6d"
+ ],
+ "tsconfig.json": [
+  "7c86aa4554e493a6b32a407340e365547e80d2d9e0075d5980175b9cdcb2ac18"
+ ]
+}

@@ -99,3 +99,18 @@ def test_a_planted_violation_fails_the_right_check(project, case):
 def test_a_cast_inside_a_value_object_is_allowed(project):
     assert run(project, "casts")[0] == 0
     assert "as Code" in (project / f"{MODULE}/domain/value-objects/code.vo.ts").read_text(encoding="utf-8")
+
+
+def test_a_scaffolded_project_passes_its_own_check(tmp_path):
+    import scaffold
+
+    if shutil.which("pnpm") is None or not (TEMPLATE / "node_modules").is_dir():
+        pytest.fail("run pnpm --dir skills/architecture/arch-core/template install --frozen-lockfile first")
+    root = tmp_path / "scaffolded"
+    root.mkdir()
+    scaffold.scaffold(root, skip_install=True)
+    (root / "node_modules").symlink_to(TEMPLATE / "node_modules")
+    write(root, CLEAN)
+    code, output = run(root, "check")
+    assert code == 0, output
+    assert (root / "docs/architecture/contract.md").is_file()
