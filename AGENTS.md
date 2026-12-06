@@ -12,6 +12,7 @@ Each skill lives in `skills/<category>/<name>/`:
 - `template/` (part-slides): the React app the skill copies into a course, with its own vitest tests.
 - `template-versions.json` (part-slides): every version of each template file, so `scaffold.py` can bring a course's unchanged copy up to date. After you change a file in `template/`, run `python3 skills/teaching/part-slides/scripts/record_template_versions.py` and commit the JSON with the change. A test fails until you do.
 - `evals/acceptance.md`: the acceptance checks.
+- `skills/architecture/`: the architecture skill family. `arch-core/template/contract.md` is the versioned contract, `contract-versions.json` records each version, a skill that relies on the contract or on another skill carries `reviewed-against.json`, and `scripts/` and `tests/` check them.
 
 Designs and implementation plans are in `docs/superpowers/specs/` and `docs/superpowers/plans/`.
 
@@ -35,6 +36,8 @@ uv run --no-project --python 3.12 --with pytest pytest skills/teaching/course-bu
 # part-slides (pnpm): run the pnpm lines first; its end-to-end pytest needs the template's node_modules
 pnpm --dir skills/teaching/part-slides/template install --frozen-lockfile && pnpm --dir skills/teaching/part-slides/template test && pnpm --dir skills/teaching/part-slides/template run build
 uv run --no-project --python 3.12 --with pytest pytest skills/teaching/part-slides/tests -q
+# architecture
+uv run --no-project --python 3.12 --with pytest pytest skills/architecture/tests -q
 ```
 
 Tests never call GitHub or a model provider.
@@ -61,6 +64,15 @@ A subagent's `Skill problem:` line goes in too. On resume, read the file first. 
 Each subagent brief asks for a `Skill problem: <what got in the way, and where>` line in its reply, when something in the brief, a script or a template got in the subagent's way.
 
 `skills/meta/report-skill-issue/tests/test_repo_hooks.py` checks that every `SKILL.md` has the section.
+
+## Changing the architecture contract or a skill others rely on
+
+1. Edit `skills/architecture/arch-core/template/contract.md` and bump its `Contract version:` line: MAJOR for a breaking change of layout, suffix list or dependency rule, MINOR for an addition.
+2. Run `python3 skills/architecture/scripts/record_contract_versions.py --note "<why>"` and commit `contract-versions.json` with the change.
+3. Run `python3 skills/architecture/scripts/impact.py contract`, review every skill it lists, then set the `contract` value in that skill's `reviewed-against.json` to the new version.
+4. Before you rename or remove a heading or file that another skill links, run `python3 skills/architecture/scripts/impact.py <skill-name>`.
+
+The test fails until each review is recorded. It proves a review was recorded and a linked heading still exists, not that the review was right.
 
 ## Fixing an issue from `skills-issues`
 
