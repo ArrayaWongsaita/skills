@@ -1,4 +1,5 @@
 const FRAMEWORKS = "node_modules/(express|@nestjs|next|react|@prisma|prisma|commander|reflect-metadata|rxjs)(/|$)";
+const PACKAGES = ["npm", "npm-dev", "npm-peer", "npm-optional", "npm-bundled", "npm-no-pkg", "npm-unknown"];
 const MODULE = "^src/modules/[^/]+";
 
 module.exports = {
@@ -10,6 +11,10 @@ module.exports = {
     { name: "application-is-framework-free", severity: "error",
       from: { path: `${MODULE}/application`, pathNot: "\\.spec\\.ts$" },
       to: { path: [`${MODULE}/(infrastructure|presentation|composition)`, "^src/shared/(adapters|fakes)", FRAMEWORKS] } },
+    { name: "domain-uses-no-packages", severity: "error",
+      from: { path: `${MODULE}/domain`, pathNot: "\\.(spec|contract)\\.ts$" }, to: { dependencyTypes: PACKAGES } },
+    { name: "application-uses-no-packages", severity: "error",
+      from: { path: `${MODULE}/application`, pathNot: "\\.spec\\.ts$" }, to: { dependencyTypes: PACKAGES } },
     { name: "core-uses-no-node-builtins", severity: "error",
       from: { path: `${MODULE}/(domain|application)`, pathNot: "\\.(spec|contract)\\.ts$" },
       to: { dependencyTypes: ["core"] } },

@@ -51,6 +51,30 @@ VIOLATIONS = {
         },
         "arch", "no-circular",
     ),
+    "package-in-domain": (
+        {f"{MODULE}/domain/rules/zod.rule.ts": 'import { z } from "vitest";\nexport const schema = z;\n'},
+        "arch", "domain-uses-no-packages",
+    ),
+    "package-in-application": (
+        {f"{MODULE}/application/use-cases/pkg.use-case.ts": 'import { vi } from "vitest";\nexport const pkg = vi;\n'},
+        "arch", "application-uses-no-packages",
+    ),
+    "cast-readonly": (
+        {f"{MODULE}/application/use-cases/c.use-case.ts": 'export const a = (v: string) => v as readonly Email[];\n'},
+        "casts", "c.use-case.ts",
+    ),
+    "cast-paren": (
+        {f"{MODULE}/application/use-cases/c.use-case.ts": 'export const a = (v: string) => v as (Email);\n'},
+        "casts", "c.use-case.ts",
+    ),
+    "cast-template": (
+        {f"{MODULE}/application/use-cases/c.use-case.ts": 'export const a = (v: string) => `${v as Email}`;\n'},
+        "casts", "c.use-case.ts",
+    ),
+    "cast-split": (
+        {f"{MODULE}/application/use-cases/c.use-case.ts": 'export const a = (v: string) => v as\n  Email;\n'},
+        "casts", "c.use-case.ts",
+    ),
     "misnamed-file": ({f"{MODULE}/domain/rules/helpers.ts": "export const h = 1;\n"}, "names", "helpers.ts"),
     "cast-in-application": (
         {f"{MODULE}/application/use-cases/cast.use-case.ts": 'export const code = "a" as Email;\n'},
@@ -114,3 +138,14 @@ def test_a_scaffolded_project_passes_its_own_check(tmp_path):
     code, output = run(root, "check")
     assert code == 0, output
     assert (root / "docs/architecture/contract.md").is_file()
+
+
+def test_harmless_as_text_is_not_a_cast(project):
+    write(project, {
+        f"{MODULE}/application/use-cases/ok.use-case.ts": (
+            "import {\n  double as twice,\n} from \"../../domain/rules/double.rule\";\n"
+            "// stored as Email\nexport const ok = twice(1);\nexport const k = [1] as const;\n"
+        )
+    })
+    code, output = run(project, "casts")
+    assert code == 0, output

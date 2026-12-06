@@ -13,14 +13,14 @@ The shared base of the architecture skills: the contract (layout, file suffixes,
 python3 <skill>/scripts/scaffold.py <project-folder>
 ```
 
-It creates what is missing and prints a JSON report: `created`, `updated`, `kept`, `unchanged`, `installed`. A file the project changed is never overwritten (it is under `kept`); an unchanged older copy is replaced. Run it again after the skill is updated. It runs `pnpm install` when a package file was created or updated; `--skip-install` leaves that to you.
+It creates what is missing and prints a JSON report: `created`, `updated`, `kept`, `unchanged`, `installed`. A file the project changed is never overwritten (it is under `kept`); an unchanged older copy is replaced. The contract is the exception: it is always replaced by the skill's version. Run it again after the skill is updated. It runs `pnpm install` when a package file was created or updated, or when `node_modules` is missing; `--skip-install` leaves that to you.
 
 If it stops because the contract's MAJOR version differs, read the new `contract.md` in the skill's `template/`, bring the project's code in line with it, then run it again with `--upgrade-major`. If the project is ahead of the skill, update the skill.
 
 ## What the project gets
 
 - `docs/architecture/contract.md`: the rules. Read it before you write or move a file.
-- `pnpm check` runs, in order: `typecheck`, `names` (each folder holds one kind of file, and every file name ends with that kind, such as `.entity.ts` or `.use-case.ts`), `casts` (no `value as Email` in `domain/` or `application/`; value object files may apply a brand), `arch` (dependency rules and no circular imports, by `dependency-cruiser`), `test`.
+- `pnpm check` runs, in order: `typecheck`, `names` (each folder holds one kind of file, and every file name ends with that kind, such as `.entity.ts` or `.use-case.ts`), `casts` (no `value as Email` in `domain/` or `application/`; value object files may apply a brand), `arch` (dependency rules, no circular imports and no npm package in `domain/` or `application/`, by `dependency-cruiser`), `test`.
 - `src/shared/results/result.type.ts` (`Result`, `accept`, `reject`, `isAccepted`, `isRejected`) and `src/shared/predicates/is-missing.predicate.ts` (`isMissing`, `isPresent`), each with a test.
 
 Run `pnpm check` after every change that adds, moves or renames a file, and read each failure: the message names the rule and the file.
@@ -32,7 +32,8 @@ Domain, application, infrastructure and presentation work each have their own sk
 ## Limits
 
 - The checkers read imports and file names, not meaning: a use case in the wrong module passes if its imports are legal.
-- `casts` reads lines, so it can report a harmless match; leave it and say why.
+- `casts` reads lines, so it can report a harmless match or miss an unusual cast such as `<Email>value`; leave a harmless match and say why.
+- A project that edits `package.json` keeps its copy, so a new template dependency does not arrive by itself: compare with the skill's `template/package.json`.
 - The contract does not solve a crash between charging and saving, concurrent stock reservation, or a unit of work across aggregates. When your design meets one, say so and choose a handling; do not copy a pattern that ignores it.
 - The dependency rules assume the folder layout of the contract. A project that uses another layout needs its own rules.
 

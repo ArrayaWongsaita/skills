@@ -106,7 +106,7 @@ def test_a_project_ahead_of_the_skill_is_an_error_even_with_the_flag(template, p
 
 def test_install_runs_only_when_package_files_changed(template, project, monkeypatch):
     calls = []
-    monkeypatch.setattr(scaffold, "_run_install", lambda root: calls.append(root))
+    monkeypatch.setattr(scaffold, "_run_install", lambda root: (calls.append(root), (root / "node_modules").mkdir()))
     assert scaffold.scaffold(project, template)["installed"] is True
     assert calls == [project]
     assert scaffold.scaffold(project, template)["installed"] is False
@@ -134,3 +134,35 @@ def test_every_shipped_template_file_version_is_recorded():
     missing = [rel for rel, text in scaffold.template_files(scaffold.TEMPLATE_DIR).items()
                if scaffold.text_hash(text) not in versions.get(rel, [])]
     assert missing == [], "run python3 skills/architecture/arch-core/scripts/record_template_versions.py, then commit template-versions.json"
+
+
+def test_a_rerun_installs_when_node_modules_is_missing(template, project, monkeypatch):
+    calls = []
+    monkeypatch.setattr(scaffold, "_run_install", lambda root: calls.append(root))
+    scaffold.scaffold(project, template)
+    assert scaffold.scaffold(project, template)["installed"] is True
+    (project / "node_modules").mkdir()
+    assert scaffold.scaffold(project, template)["installed"] is False
+
+
+def test_a_blocked_path_is_a_clear_error(template, project, no_install):
+    (project / "src").write_text("a file where a folder must go\n", encoding="utf-8")
+    with pytest.raises(ScaffoldError, match="src"):
+        scaffold.scaffold(project, template)
+
+
+def test_a_version_line_with_trailing_text_still_gates(template, project, no_install):
+    scaffold.scaffold(project, template)
+    (project / "docs/architecture/contract.md").write_text(CONTRACT_1.replace("1.2.0", "1.2.0 (notes)"), encoding="utf-8")
+    set_file(template, "contract.md", CONTRACT_2)
+    with pytest.raises(ScaffoldError, match="--upgrade-major"):
+        scaffold.scaffold(project, template)
+
+
+def test_the_contract_is_always_replaced_so_the_gate_closes_after_an_upgrade(template, project, no_install):
+    scaffold.scaffold(project, template)
+    (project / "docs/architecture/contract.md").write_text(CONTRACT_1 + "my note\n", encoding="utf-8")
+    set_file(template, "contract.md", CONTRACT_2)
+    scaffold.scaffold(project, template, upgrade_major=True)
+    assert (project / "docs/architecture/contract.md").read_text(encoding="utf-8") == CONTRACT_2
+    assert scaffold.scaffold(project, template)["kept"] == []

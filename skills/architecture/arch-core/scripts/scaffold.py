@@ -3,7 +3,7 @@
 
     scaffold.py <project_dir> [--skip-install] [--upgrade-major]
 
-It creates what is missing and brings the project's copy of the template up to date: a file the project has not
+It creates what is missing and brings the project's copy of the template up to date: the contract is always replaced; a file the project has not
 changed (it matches a version in template-versions.json) is replaced by the current version; a file the project
 changed is never overwritten and is listed under `kept`. The contract goes to docs/architecture/contract.md.
 When the contract's MAJOR version differs from the project's, nothing is touched: bring the code in line with the
@@ -28,7 +28,7 @@ SKIP_NAMES = (".DS_Store",)
 DESTINATIONS = {"contract.md": "docs/architecture/contract.md"}  # template path -> project path, when they differ
 CONTRACT = "contract.md"
 PACKAGE_FILES = ("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml")  # a new or updated one needs an install
-VERSION_LINE = re.compile(r"^Contract version: (\d+)\.\d+\.\d+$", re.MULTILINE)
+VERSION_LINE = re.compile(r"^Contract version:\s*(\d+)\.\d+\.\d+", re.MULTILINE)
 PNPM_MISSING = "pnpm is needed to install the checkers: install Node.js 20 or later from https://nodejs.org and pnpm from https://pnpm.io/installation"
 
 
@@ -84,33 +84,41 @@ def _run_install(root: Path) -> None:
         raise ScaffoldError(f"pnpm install failed:\n{done.stdout}")
 
 
+def _sync(path: Path, rel: str, destination: str, text: str, versions: dict, report: dict) -> bool:
+    """Create, update or keep one file; true when it is a package file that was created or updated."""
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        report["created"].append(destination)
+        return rel in PACKAGE_FILES
+    try:
+        current = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        current = None
+    if current == text:
+        report["unchanged"].append(destination)
+        return False
+    if rel == CONTRACT or (current is not None and text_hash(current) in versions.get(rel, [])):
+        path.write_text(text, encoding="utf-8")
+        report["updated"].append(destination)
+        return rel in PACKAGE_FILES
+    report["kept"].append(destination)
+    return False
+
+
 def scaffold(project: Path, template_dir: Path = TEMPLATE_DIR, skip_install: bool = False, upgrade_major: bool = False) -> dict:
     files = template_files(template_dir)
     versions = load_versions(template_dir)
     _check_major(project / DESTINATIONS[CONTRACT], files[CONTRACT], upgrade_major)
     report = {"created": [], "updated": [], "kept": [], "unchanged": [], "installed": False}
-    needs_install = False
+    needs_install = (project / "package.json").exists() and not (project / "node_modules").exists()
     for rel, text in files.items():
         destination = DESTINATIONS.get(rel, rel)
         path = project / destination
-        if not path.exists():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
-            report["created"].append(destination)
-            needs_install |= rel in PACKAGE_FILES
-            continue
         try:
-            current = path.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
-            current = None
-        if current == text:
-            report["unchanged"].append(destination)
-        elif current is not None and text_hash(current) in versions.get(rel, []):
-            path.write_text(text, encoding="utf-8")
-            report["updated"].append(destination)
-            needs_install |= rel in PACKAGE_FILES
-        else:
-            report["kept"].append(destination)
+            needs_install |= _sync(path, rel, destination, text, versions, report)
+        except OSError as error:
+            raise ScaffoldError(f"cannot write {destination}: {error.strerror or error}. Nothing after it was written; fix the path and run again.") from error
     if needs_install and not skip_install:
         if shutil.which("pnpm") is None:
             raise ScaffoldError(PNPM_MISSING)
