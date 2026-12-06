@@ -103,3 +103,36 @@ def test_malformed_versions_json_names_the_file(tmp_path):
 
 def test_the_shipped_contract_is_recorded():
     assert check_versions(CONTRACT_PATH, VERSIONS_PATH) == []
+
+
+def test_heading_inside_a_tilde_fence_is_not_a_section():
+    assert contract_sections("## A\n~~~\n## Fake\n~~~\n## B\n") == ["A", "B"]
+
+
+def test_an_inner_triple_backtick_line_does_not_close_a_four_backtick_fence():
+    text = "## A\n````\n```\n## Fake\n```\n````\n## B\n"
+    assert contract_sections(text) == ["A", "B"]
+
+
+def test_a_fence_may_be_indented_up_to_three_spaces():
+    assert contract_sections("## A\n   ```\n## Fake\n   ```\n## B\n") == ["A", "B"]
+
+
+def test_a_version_with_leading_zeros_is_not_a_version():
+    with pytest.raises(ContractError):
+        contract_version("Contract version: 01.0.0\n")
+
+
+def test_versions_file_of_the_wrong_shape_is_an_error_naming_the_file(tmp_path):
+    for body in ('{"versions": {"a": 1}}', '{"versions": [{"version": "1.0.0"}]}', '{"versions": ["x"]}'):
+        path = tmp_path / "shape-versions.json"
+        path.write_text(body, encoding="utf-8")
+        with pytest.raises(ContractError, match="shape-versions.json"):
+            load_versions(path)
+
+
+def test_versions_file_that_is_not_utf8_is_an_error_naming_the_file(tmp_path):
+    path = tmp_path / "binary-versions.json"
+    path.write_bytes(b"\xff\xfe")
+    with pytest.raises(ContractError, match="binary-versions.json"):
+        load_versions(path)

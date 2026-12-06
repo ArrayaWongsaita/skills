@@ -14,7 +14,8 @@ SKILLS_ROOT = ARCH_DIR.parent
 CONTRACT_PATH = ARCH_DIR / "arch-core" / "template" / "contract.md"
 VERSIONS_PATH = ARCH_DIR / "contract-versions.json"
 
-VERSION_LINE = re.compile(r"^Contract version: (\d+\.\d+\.\d+)$")
+VERSION_LINE = re.compile(r"^Contract version: ((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$")
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 RECORD_COMMAND = "python3 skills/architecture/scripts/record_contract_versions.py"
 
 
@@ -35,12 +36,17 @@ def contract_version(text: str) -> str:
 
 
 def _lines_outside_fences(text: str):
-    inside = False
+    """Lines outside fenced code blocks. A fence closes on a line of the same character, at least as long."""
+    opener = None
     for line in text.splitlines():
-        if line.lstrip().startswith("```"):
-            inside = not inside
-        elif not inside:
-            yield line
+        fence = FENCE.match(line)
+        if opener is None:
+            if fence:
+                opener = fence.group(1)
+            else:
+                yield line
+        elif fence and fence.group(1)[0] == opener[0] and len(fence.group(1)) >= len(opener) and line.strip() == fence.group(1):
+            opener = None
 
 
 def contract_sections(text: str) -> list[str]:
@@ -56,8 +62,14 @@ def load_versions(path: Path) -> list[dict]:
         return []
     try:
         versions = json.loads(path.read_text(encoding="utf-8"))["versions"]
-    except (json.JSONDecodeError, KeyError, TypeError) as error:
+    except (json.JSONDecodeError, UnicodeDecodeError, KeyError, TypeError) as error:
         raise ContractError(f"{path.name} is not a valid versions file: {error}") from error
+    well_formed = isinstance(versions, list) and all(
+        isinstance(entry, dict) and isinstance(entry.get("version"), str) and isinstance(entry.get("hash"), str)
+        for entry in versions
+    )
+    if not well_formed:
+        raise ContractError(f"{path.name} is not a valid versions file: 'versions' must be a list of entries with a version and a hash")
     return versions
 
 
@@ -113,7 +125,7 @@ def find_records(skills_root: Path) -> list[Path]:
 def load_record(path: Path) -> dict:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as error:
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
         raise ContractError(f"{path} is not valid JSON: {error}") from error
     if not isinstance(data, dict):
         raise ContractError(f"{path} must hold a JSON object")
@@ -167,13 +179,16 @@ def check_record(path: Path, skills_root: Path, contract_text: str) -> list[str]
     except ContractError as error:
         return [str(error)]
     found: list[str] = []
-    current = contract_version(contract_text)
+    try:
+        current = contract_version(contract_text)
+        known = contract_sections(contract_text)
+    except ContractError as error:
+        return [str(error)]
     if record_data["contract"] is not None and record_data["contract"] != current:
         found.append(
             f"it relies on contract {record_data['contract']} but the contract is {current}: "
             f"review the skill, then update its reviewed-against.json"
         )
-    known = contract_sections(contract_text)
     found += [f"it relies on contract section '{name}', which does not exist" for name in record_data["sections"] if name not in known]
     found += [message for link in record_data["skills"] if (message := _check_link(skills_root, link))]
     return found

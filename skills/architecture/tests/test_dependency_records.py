@@ -51,9 +51,9 @@ def test_link_to_a_file_heading(skills_tree):
     link = {"skill": "c", "file": "references/x.md", "heading": "Steps"}
     skills_tree.skill("meta", "b")
     skills_tree.record("meta", "b", {"skills": [link]})
-    skills_tree.skill("teaching", "c", references__x_md="# x\n")
+    skills_tree.skill("teaching", "c", **{"references__x.md": "# x\n"})
     [message] = problems(skills_tree, "meta", "b")
-    assert "Steps" in message or "x.md" in message
+    assert "Steps" in message
     skills_tree.skill("teaching", "c", **{"references__x.md": "# x\n\n## Steps\n"})
     assert problems(skills_tree, "meta", "b") == []
     skills_tree.record("meta", "b", {"skills": [{"skill": "c", "file": "references/missing.md"}]})
@@ -115,3 +115,25 @@ def test_check_all_collects_every_record_and_prefixes_the_path(skills_tree, tmp_
 def test_the_real_repo_records_are_current():
     found = check_all(SKILLS_ROOT, CONTRACT_PATH)
     assert found == [], "review the skill, then update its reviewed-against.json"
+
+
+def test_heading_inside_a_tilde_fence_does_not_count_as_a_link_target(skills_tree):
+    skills_tree.skill("meta", "b")
+    skills_tree.record("meta", "b", {"skills": [{"skill": "c", "heading": "Fake"}]})
+    skills_tree.skill("teaching", "c", "# c\n~~~\n## Fake\n~~~\n")
+    assert len(problems(skills_tree, "meta", "b")) == 1
+
+
+def test_a_contract_that_cannot_be_parsed_is_a_problem_not_a_traceback(skills_tree):
+    skills_tree.skill("meta", "a")
+    path = skills_tree.record("meta", "a", GOOD)
+    [message] = check_record(path, skills_tree.path, "no version line here\n")
+    assert "Contract version" in message
+
+
+def test_a_record_that_is_not_utf8_names_the_file(skills_tree):
+    skills_tree.skill("meta", "a")
+    path = skills_tree.record("meta", "a", GOOD)
+    path.write_bytes(b"\xff\xfe{}")
+    [message] = problems(skills_tree)
+    assert "reviewed-against.json" in message
