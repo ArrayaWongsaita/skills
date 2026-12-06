@@ -1,0 +1,31 @@
+import re
+
+import pytest
+
+from conftest import ARCH_DIR
+from contract_lib import CONTRACT_PATH, check_record
+
+SKILL_FILES = sorted(ARCH_DIR.glob("*/SKILL.md"))
+
+
+def test_the_architecture_family_has_skills():
+    assert SKILL_FILES
+
+
+@pytest.mark.parametrize("skill_md", SKILL_FILES, ids=lambda p: p.parent.name)
+def test_skill_files_follow_the_rules(skill_md):
+    text = skill_md.read_text(encoding="utf-8")
+    name = re.search(r"^name: (.+)$", text, re.MULTILINE).group(1)
+    assert name == skill_md.parent.name
+    assert len(name) <= 64
+    description = re.search(r"^description: (.+)$", text, re.MULTILINE).group(1)
+    assert description.startswith("Use when") and len(description) <= 1024
+    assert len(text.splitlines()) < 500
+    assert "## Reporting problems with this skill" in text
+
+
+@pytest.mark.parametrize("skill_md", SKILL_FILES, ids=lambda p: p.parent.name)
+def test_each_skill_records_what_it_relies_on(skill_md):
+    record = skill_md.parent / "reviewed-against.json"
+    assert record.is_file()
+    assert check_record(record, ARCH_DIR.parent, CONTRACT_PATH.read_text(encoding="utf-8")) == []
