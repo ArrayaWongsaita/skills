@@ -5,8 +5,10 @@ import pytest
 
 ARCH_DIR = Path(__file__).resolve().parents[1]
 SCRIPTS = ARCH_DIR / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+READABLE_SCRIPTS = ARCH_DIR / "readable-code" / "scripts"
+for folder in (SCRIPTS, READABLE_SCRIPTS):
+    if str(folder) not in sys.path:
+        sys.path.insert(0, str(folder))
 
 CONTRACT_TEXT = "# Contract\n\nContract version: 1.0.0\n\n## Layout\nfolders\n\n## Rules\nrules\n"
 
