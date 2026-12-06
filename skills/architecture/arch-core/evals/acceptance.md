@@ -12,3 +12,10 @@ and a public API file in the right folders, and get `pnpm check` to pass. Then p
 6. Two rule files import each other (`arch`: no-circular).
 
 The pytest suite plants the same six; this file is for the run with an agent.
+
+Result on 2026-12-06 (DeepSeek V4.1 Flash, through OpenCode and through Vibe, one scaffold run and one fix run each, 4 runs): all four
+read `arch-core/SKILL.md`. Both scaffold runs used `scaffold.py`, put `double.rule.ts` and the public API in the right folders, left the
+config, scripts and contract unchanged, and ended with a passing `pnpm check`. In both fix runs a seeded project failed `names` and
+`arch` (a misnamed file, an application file importing an adapter); the agents removed the misnamed file and the import and kept
+`run(n) = double(n) + 1`, with the config untouched and `pnpm check` passing. One OpenCode run started with a shared session id and wrote
+into the wrong folder; the harness, not the skill, was at fault, and a rerun with separate sessions passed.
