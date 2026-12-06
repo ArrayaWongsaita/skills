@@ -186,3 +186,26 @@ def check_all(skills_root: Path, contract_path: Path) -> list[str]:
         label = path.relative_to(skills_root)
         found += [f"{label}: {message}" for message in check_record(path, skills_root, text)]
     return found
+
+
+def dependents(skills_root: Path, contract_text: str, target: str) -> list[tuple[str, str]]:
+    """Skills that rely on `target`: the word `contract`, a contract section, or a skill name."""
+    is_contract = target == "contract"
+    is_section = target in contract_sections(contract_text)
+    is_skill = bool(find_skill_dirs(skills_root, target))
+    if not (is_contract or is_section or is_skill):
+        raise ContractError(f"'{target}' is not 'contract', a contract section or a skill")
+    found = []
+    for path in find_records(skills_root):
+        skill = str(path.parent.relative_to(skills_root))
+        data = load_record(path)
+        if is_contract and data["contract"] is not None:
+            found.append((skill, f"contract {data['contract']}"))
+        if is_section and target in data["sections"]:
+            found.append((skill, f"contract section '{target}'"))
+        if is_skill:
+            for link in data["skills"]:
+                if link["skill"] == target:
+                    what = " ".join(f"{key} '{link[key]}'" for key in ("file", "heading") if key in link)
+                    found.append((skill, f"{target}: {what}"))
+    return sorted(found)
