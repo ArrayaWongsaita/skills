@@ -1,0 +1,19 @@
+{
+  "name": "architecture-project",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "names": "node scripts/check-file-names.mjs",
+    "casts": "node scripts/check-casts.mjs",
+    "arch": "depcruise src --config .dependency-cruiser.cjs",
+    "check": "pnpm run typecheck && pnpm run names && pnpm run casts && pnpm run arch && pnpm run test"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "dependency-cruiser": "^18.9.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
