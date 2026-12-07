@@ -28,7 +28,7 @@ export default function Part01() {
 }
 ```
 
-Every slide has `id` (`<part>-<nnn>`, in order), `section` (`"Opening"`, `"Closing"`, or the topic's name: it is named in the small muted line at the top of the slide and is how the check page groups slides) and, inside a topic, `phase` (`know`, `parts`, `example`, `watchout`, `check`: it is shown under the place line, with `n/m` when the phase has several slides). Text is JSX: `<>…</>`, with `<B>` for bold, `<I>`, `<C>` for inline code and `<A href>`; use `<P>`, `<Ul>`, `<Ol>`, `<Li>` for blocks. After adding or removing slides run `scaffold.py <course_dir> --sync-count N`, which keeps `meta.slideCount` equal to the number of slides: the check page waits for that many.
+Every slide has `id` (`<part>-<nnn>`, in order), `section` (`"Opening"`, `"Closing"`, or the topic's name: it is named in the small muted line at the top of the slide and is how the check page groups slides) and, inside a topic, `phase` (`know`, `parts`, `example`, `check`: it is shown under the place line, with `n/m` when the phase has several slides). Text is JSX: `<>…</>`, with `<B>` for bold, `<I>`, `<C>` for inline code and `<A href>`; use `<P>`, `<Ul>`, `<Ol>`, `<Li>` for blocks. After adding or removing slides run `scaffold.py <course_dir> --sync-count N`, which keeps `meta.slideCount` equal to the number of slides: the check page waits for that many.
 
 ## The layouts
 
@@ -91,13 +91,14 @@ Otherwise:
 2. **Run it** with the real interpreter (Bash). Put exactly what it printed in `outputs.<name> = { lang: 'text', info: 'text', text: '…' }`.
 3. When you cannot run it, set `status: 'unverified'`, give a `reason`, mark the output `info: 'text illustrative'` and put a `notice` on the slide that says so. Tell the user.
 4. `<Example snippet="name" highlight={[[2, 3]]} …/>` shows the lines; `lines` picks an excerpt (whole listing by default). An `Example`'s excerpt keeps the lines that print what its output shows, joined to the rest with `⋯` (`lines={[[4, 5], [8, 9]]}`): output under code that prints nothing reads as numbers from nowhere, and the check page notes it as `hidden-output`. The one copy button copies exactly what the slide shows.
-5. **Room on an `Example` slide:** as a starting point, with a body and a notice it holds about 5 rows of code and 3 rows of output at 1280 × 720, and each `⋯` marker between two ranges of `lines` takes a row. A line longer than about 100 characters does not fit across at 1280 (about 37 on a phone). The check page measures each box and is the judge: `clipped-code` names the rows cut off at the bottom (and a highlighted line among them), `wide-line` the line wider than the box. Show fewer lines with `lines`, shorten the output, drop the body, or break a long line in the program.
+5. **Room on an `Example` slide:** as a starting point, with a body of two or three lines it holds about 11 rows of code and output together at 1280 × 720 (a notice takes two of them), and each `⋯` marker between two ranges of `lines` takes a row. A line longer than about 100 characters does not fit across at 1280 (about 37 on a phone). The check page measures each box and is the judge: `clipped-code` names the rows cut off at the bottom (and a highlighted line among them), `wide-line` the line wider than the box. Show fewer lines with `lines`, shorten the output, drop the body, or break a long line in the program.
 6. **Highlight only the one place the learner must look at** (a line or two). When most of the lines matter, highlight none: a highlight on everything points at nothing. The check page reports a highlight on more than half of the shown lines.
 
 ## Writing the text
 
 - Write in the learner's language, in short sentences, as you would explain it to the person across the table. No source voice ("X states that…"), no names of institutions or papers, no term the learner has not met.
-- One new idea per slide, at most 160 characters of text in Thai (220 elsewhere). When it will not fit, make two slides: do not shrink the text.
+- One new idea per slide, explained in full sentences: at most 320 characters of text in Thai (440 elsewhere). When it will not fit, make two slides: do not shrink the text.
+- Name things as the code does, and use no analogy in place of them.
 - A title says what the slide is about in the learner's words ("Why a list has a first position 0"), not a label ("Indexing").
 - The `parts` slide of a component says what it is, what it does here, and shows it in the picture or the code line.
 - Facts come from `research.md`. When you need one that is not there, research it first and add it.

@@ -6,14 +6,14 @@ Research serves the learner's questions. It is not a survey of the field: you lo
 
 ## What to find, per topic
 
-A **topic** is one thing the learner must be able to tell apart and explain: a method, a concept in a chain (data, model, training), a step. A Part has 3 to 5 topics, and never more than 6; more than that is two Parts, so say so. Choose and order topics by the learner's starting point: the first topic is the one they can reach from what they already know, and each topic uses only earlier ones.
+A **topic** is one thing the learner must be able to tell apart and explain: a method, a concept in a chain (data, model, training), a step. A Part has one topic by default (`plan-list.md`, A small Part), several only when they cannot be told apart, and never more than 6; pieces that work alone are separate Parts, so say so. Choose and order topics by the learner's starting point: the first topic is the one they can reach from what they already know, and each topic uses only earlier ones.
 
 For each topic find:
 - its **parts**: the separable pieces the learner must tell apart (the arguments of a call, the stages of a process). A topic with no real parts has none, and gets no `parts` slides. Never invent parts to fill a slot.
 - a **definition in beginner words**: one sentence with no term the learner does not know yet.
-- one **analogy**, and where it stops being true.
+- the **words it leans on**: the terms and commands the learner needs before this topic, one line each.
 - one **worked example**, small enough for one slide. For code, the program, which you will run in the build step.
-- the **mistakes beginners really make**, only the real ones.
+- **how it behaves** when an argument or step is left out or given something else, checked by running it.
 - the **sources** you read.
 
 ## How to research
@@ -37,14 +37,14 @@ For each topic find:
 ## <topic>
 - Parts: <name> (what it is), <name> (what it is)
 - In beginner words: …
-- Analogy: … (it stops being true when …)
+- Words it leans on: <term> (one line), …
 - Example: … (code: the program and the output you expect, to be run later)
-- Beginner mistakes: …
+- Behaviour checked: <the claim> → <the program run> → <what it printed>
 - Sources: <url>, <url>
 - Unverified: <facts you could not check, or "none">
 
 ## Must understand
-- <what the learner needs to understand to use this topic: what it is, each part, each option they will meet, the usual mistakes, one line each>
+- <what the learner needs to understand to use this topic: what it is, each part, each option they will meet, what happens when one is left out or wrong, one line each>
 ```
 
 Every number, name and claim that appears on a slide must be in this file. The **Must understand** list is the Part's coverage: `plan.md` gives every item a slide (`plan-list.md`, Coverage), so write it in full and leave out nothing the learner needs, whatever the length: the plan decides how many slides it takes, and the research does not shorten it. When the list holds two things that work alone, say so: `plan-list.md`, Split first, makes them two Parts.

@@ -7,7 +7,6 @@ Status: draft
 Start: they use a chat tool.
 Where they get stuck:
 - "where does the answer come from"
-The running comparison: a phone keyboard that suggests the next word; it stops fitting on paragraphs.
 
 ## Opening
 | # | phase | layout | title | what the text says | picture |
@@ -24,7 +23,6 @@ The running comparison: a phone keyboard that suggests the next word; it stops f
 | must understand | slide |
 |---|---|
 | only text passes | 1-002 |
-| the running comparison and where it stops fitting | 1-003 |
 
 | stuck point | slide that answers it |
 |---|---|
@@ -50,17 +48,6 @@ def test_a_row_naming_a_slide_that_is_not_in_the_plan_is_a_problem():
     assert len(problems) == 1 and "1-009" in problems[0]
 
 
-def test_a_story_with_a_running_comparison_needs_a_coverage_row_for_it():
-    problems = check(PLAN.replace("| the running comparison and where it stops fitting | 1-003 |\n", ""))
-    assert len(problems) == 1 and "running comparison" in problems[0]
-
-
-def test_a_story_that_says_there_is_no_running_comparison_needs_no_row():
-    text = PLAN.replace("The running comparison: a phone keyboard that suggests the next word; it stops fitting on paragraphs.", "The running comparison: none, the Part is one picture.")
-    text = text.replace("| the running comparison and where it stops fitting | 1-003 |\n", "")
-    assert check(text) == []
-
-
 def test_a_story_with_a_stuck_list_needs_the_stuck_table():
     text = PLAN.split("| stuck point")[0]
     problems = check(text)
@@ -70,12 +57,6 @@ def test_a_story_with_a_stuck_list_needs_the_stuck_table():
 def test_a_duplicate_or_a_gap_in_the_slide_ids_is_a_problem():
     assert any("1-002" in p and "twice" in p for p in check(PLAN.replace("| 1-003 | know", "| 1-002 | know")))
     assert any("1-004" in p and "gap" in p for p in check(PLAN.replace("| 1-003 | know", "| 1-004 | know").replace("| 1-003 |\n", "| 1-004 |\n")))
-
-
-def test_an_old_plan_with_no_story_is_checked_for_its_tables_only():
-    text = PLAN.split("## Opening", 1)[1]
-    text = "# Plan\n\n## Opening" + text.replace("| the running comparison and where it stops fitting | 1-003 |\n", "")
-    assert check(text) == []
 
 
 def test_main_prints_ok_and_exits_zero_for_a_clean_plan(tmp_path, capsys):
@@ -99,7 +80,7 @@ def _with_rows(rows: str, language: str = "th") -> str:
 
 def test_a_phase_before_an_earlier_one_in_a_topic_is_a_problem():
     text = _with_rows("| 1-002 | parts | Explain | A | text | flow |\n| 1-003 | know | Explain | B | text | flow |")
-    assert check(text) == ["slide 1-003: phase know comes after parts; the order is know, parts, example, watchout, check"]
+    assert check(text) == ["slide 1-003: phase know comes after parts; the order is know, parts, example, check"]
 
 
 def test_rows_without_a_phase_do_not_break_the_order():
@@ -108,10 +89,10 @@ def test_rows_without_a_phase_do_not_break_the_order():
 
 
 def test_a_row_whose_title_and_text_are_over_the_budget_gets_a_note_not_a_problem():
-    long_text = "ก" * 160
+    long_text = "ก" * 320
     text = _with_rows(f"| 1-002 | know | Explain | A | text | flow |\n| 1-003 | know | Explain | หัว | {long_text} | flow |")
     assert check(text) == []
-    assert plan_check.notes(text) == ["slide 1-003: the title and text are 164 characters, over the 160 a th slide may hold; if the slide says this much, plan two slides"]
+    assert plan_check.notes(text) == ["slide 1-003: the title and text are 324 characters, over the 320 a th slide may hold; if the slide says this much, plan two slides"]
 
 
 def test_the_budget_is_larger_outside_thai():
@@ -124,3 +105,35 @@ def test_the_budgets_are_the_check_pages(skill_dir):
     constants = dict(re.findall(r"^export const (\w+) = (\d+);", (skill_dir / "template/src/check/budgets.ts").read_text(), re.M))
     assert plan_check.PROSE_MAX_THAI == int(constants["PROSE_MAX_THAI"])
     assert plan_check.PROSE_MAX_OTHER == int(constants["PROSE_MAX_OTHER"])
+
+
+def test_a_watchout_row_is_a_problem_because_there_is_no_warnings_section():
+    text = _with_rows("| 1-002 | know | Explain | A | text | flow |\n| 1-003 | watchout | Error | B | text | flow |")
+    assert check(text) == ["slide 1-003: there is no watchout phase; explain the behaviour (what happens when it is left out or misused) in a parts slide"]
+
+
+def test_an_approved_plan_from_an_earlier_version_keeps_its_watchout_rows():
+    text = _with_rows("| 1-002 | know | Explain | A | text | flow |\n| 1-003 | watchout | Error | B | text | flow |")
+    assert check(text.replace("Status: draft", "Status: approved")) == []
+
+
+CODE_TOPIC = _with_rows("""| 1-002 | know | Explain | A | text | flow |
+| 1-003 | parts | Explain | B | text | flow |
+| 1-004 | example | `Example` | C | text | the code |""")
+
+
+def test_a_code_topic_whose_parts_show_no_code_is_a_problem():
+    problems = [p for p in check(CODE_TOPIC) if "parts" in p]
+    assert len(problems) == 1 and "Topic" in problems[0] and "Example" in problems[0]
+
+
+def test_one_parts_slide_with_code_is_enough():
+    assert not [p for p in check(CODE_TOPIC.replace("| parts | Explain |", "| parts | Example |")) if "parts" in p]
+
+
+def test_a_topic_with_no_code_needs_none_in_its_parts():
+    assert not [p for p in check(CODE_TOPIC.replace("| `Example` |", "| Explain |")) if "parts" in p]
+
+
+def test_an_approved_plan_keeps_its_picture_only_parts():
+    assert not [p for p in check(CODE_TOPIC.replace("Status: draft", "Status: approved")) if "parts" in p]

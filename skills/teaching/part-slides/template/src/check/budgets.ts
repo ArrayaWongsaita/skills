@@ -8,13 +8,22 @@ import type { Finding, SlideInfo } from './findings';
  *  There is no limit on how many slides a topic, the Opening or a Part may have: a limit made agents squeeze a topic or skip an
  *  explanation to pass the check. A topic past TOPIC_NOTE_FROM only gets a note asking whether it holds two topics. */
 export const TOPIC_NOTE_FROM = 12;
-export const PROSE_MAX_THAI = 160;
-export const PROSE_MAX_OTHER = 220;
+export const PROSE_MAX_THAI = 320;
+export const PROSE_MAX_OTHER = 440;
 
 const PHASES: Phase[] = ['know', 'parts', 'example', 'watchout', 'check'];
 const NOT_TOPICS = ['Opening', 'Closing'];
 
 const problem = (slide: string, detail: string): Finding => ({ slide, frame: '', kind: 'budget', level: 'problem', detail });
+
+/** A slide's text that names a slide by its id: the learner sees only a page number, so the id points nowhere. */
+function slideIds(slides: SlideInfo[]): Finding[] {
+  const ids = new Set(slides.map((s) => s.id));
+  return slides.flatMap((s) => {
+    const named = (s.idRefs ?? []).filter((id) => ids.has(id));
+    return named.length === 0 ? [] : [{ slide: s.id, frame: '', kind: 'slide-id' as const, level: 'problem' as const, detail: `the text names slide ${named.join(', ')}: the learner cannot see ids; say what it is, or show it again` }];
+  });
+}
 
 export function budgets(slides: SlideInfo[], language: string): Finding[] {
   const found: Finding[] = [];
@@ -43,7 +52,7 @@ export function budgets(slides: SlideInfo[], language: string): Finding[] {
     }
   }
 
-  return found;
+  return [...found, ...slideIds(slides)];
 }
 
 const idProblem = (slide: string, detail: string): Finding => ({ slide, frame: '', kind: 'id-order', level: 'problem', detail });

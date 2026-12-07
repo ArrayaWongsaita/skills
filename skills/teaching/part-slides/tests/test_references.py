@@ -154,7 +154,7 @@ def test_the_check_reference_names_the_slides_table_and_the_done_marker_and_the_
 
 def test_plan_list_md_plans_the_story_before_the_slides(skill_dir):
     text = _read(skill_dir, "references/plan-list.md")
-    for needle in ("Where they get stuck", "running comparison", "stuck point", "Start:", "Order:", "route of each hard idea"):
+    for needle in ("Where they get stuck", "stuck point", "Start:", "Order:", "route of each hard idea"):
         assert needle in text, needle
 
 
@@ -173,8 +173,9 @@ def test_plan_list_md_asks_for_real_situations_and_real_misunderstandings(skill_
         assert needle in text, needle
 
 
-def test_the_interview_asks_for_the_learners_world(skill_dir):
-    assert "learner's world" in _read(skill_dir, "references/interview.md")
+def test_the_interview_asks_what_the_learner_has_met_before(skill_dir):
+    text = _read(skill_dir, "references/interview.md")
+    assert "have met before" in text and "running comparison" not in text
 
 
 def test_check_and_revise_reads_the_part_as_a_newcomer_with_four_lists(skill_dir):
@@ -182,7 +183,7 @@ def test_check_and_revise_reads_the_part_as_a_newcomer_with_four_lists(skill_dir
     assert "newcomer" in text and "no subagent" in text.lower()
     for letter in ("(a)", "(b)", "(c)", "(d)"):
         assert letter in text, letter
-    assert "running comparison" in text
+    assert "running comparison" not in text and "declared" in text
 
 
 def test_the_newcomer_reader_gets_the_stuck_questions_and_also_hunts_contradictions(skill_dir):
@@ -229,10 +230,31 @@ def test_the_skill_md_turns_check_on_for_a_concept_chapter(skill_dir):
     assert "or the chapter is a `concept` chapter of a course, `check`" in _read(skill_dir, "SKILL.md")
 
 
-def test_the_plan_lists_the_running_comparison_in_the_coverage_table_and_how_to_split_a_how_to(skill_dir):
+def test_the_plan_splits_a_how_to_over_two_slides(skill_dir):
     text = _read(skill_dir, "references/plan-list.md")
-    assert "running comparison | " in text or "| the running comparison" in text
     assert "(1/2)" in text and "Example" in text.split("parts", 1)[1]
+
+
+def test_slides_name_things_by_their_real_terms_and_use_no_analogy(skill_dir):
+    plan = _read(skill_dir, "references/plan-list.md")
+    assert "**Real names.**" in plan and "no analogy" in plan
+    for name in ("references/plan-list.md", "references/research.md", "references/interview.md", "references/check-and-revise.md", "SKILL.md"):
+        assert "running comparison" not in _read(skill_dir, name), name
+    assert "- Analogy:" not in _read(skill_dir, "references/research.md")
+
+
+def test_there_is_no_warnings_section_and_behaviour_is_explained_where_it_belongs(skill_dir):
+    plan = _read(skill_dir, "references/plan-list.md")
+    assert "**No warnings section.**" in plan and "left out" in plan
+    shape = plan[plan.index("## What a Part looks like"):plan.index("## The budgets")]
+    assert "**watchout**" not in shape and "ต่อไป:" not in shape
+    assert "watchout" not in _read(skill_dir, "SKILL.md")
+
+
+def test_the_plan_shows_real_code_early_declares_every_name_and_runs_every_claim(skill_dir):
+    plan = _read(skill_dir, "references/plan-list.md")
+    for phrase in ("**Words first.**", "**Real code early.**", "**Nothing from nowhere.**", "**Run every claim.**", "whole program"):
+        assert phrase in plan, phrase
 
 
 def test_the_scaffold_report_is_read_for_warnings(skill_dir):
@@ -254,3 +276,55 @@ def test_check_and_revise_md_splits_a_delegated_build_into_turns_by_the_file_tha
     section = text[text.index("## Handing the build to a worker"):text.index("## Build")]
     for mark in ("part-NN.tsx", "`problem`", "picture-read.md", "newcomer-read.md", "one turn per stage"):
         assert mark in section, mark
+
+
+def test_research_md_does_not_ask_for_more_topics_than_the_plan_does(skill_dir):
+    research = _read(skill_dir, "references/research.md")
+    assert "3 to 5 topics" not in research and "one topic" in research
+    assert "3 to 5 topics" not in _read(skill_dir, "references/interview.md")
+
+
+def test_a_program_on_the_slides_runs_as_shown_and_no_slide_talks_about_slides(skill_dir):
+    plan = _read(skill_dir, "references/plan-list.md")
+    for phrase in ("copy, run", "every input it reads", "**For the reader, not the author.**", "take no `visual`"):
+        assert phrase in plan, phrase
+
+
+def test_the_newcomer_reader_sees_the_code_the_slides_show(skill_dir):
+    section = _read(skill_dir, "references/check-and-revise.md").split("## Read it as a newcomer", 1)[1].split("## Give the user", 1)[0]
+    assert "no code listings" not in section and "the code and output each slide shows" in section
+    assert "`slide-id`" in _read(skill_dir, "references/check-and-revise.md")
+
+
+def test_a_quoted_error_comes_with_the_code_that_printed_it_and_not_as_a_warnings_page(skill_dir):
+    plan = _read(skill_dir, "references/plan-list.md")
+    assert "shows the lines that produced it" in plan and "not the `Error` layout" in plan
+    assert "`Error` for a real error message" not in plan
+
+
+def test_a_short_program_is_one_slide_and_the_room_is_not_understated(skill_dir):
+    slides = _read(skill_dir, "references/slides.md")
+    assert "about 5 rows of code" not in slides and "about 11 rows of code and output together" in slides
+    assert "up to about 9 lines" in _read(skill_dir, "references/plan-list.md")
+
+
+def test_what_a_part_does_when_misused_is_shown_with_code_and_only_for_the_case_that_ran(skill_dir):
+    plan = _read(skill_dir, "references/plan-list.md")
+    parts = plan.split("**parts**", 1)[1].split("**example**", 1)[0]
+    assert "shown, not told" in parts and "`Example`" in parts
+    assert "the case you ran" in parts
+
+
+def test_the_check_page_lays_a_desktop_slide_out_at_the_size_the_deck_draws_it_in_a_720px_window(skill_dir):
+    css = _read(skill_dir, "template/src/theme/base.css")
+    chrome = int(re.search(r"\.rs-desktop \.rs-stage \{\s*width: min\(100%, calc\(\(100vh - (\d+)px\) \* 16 / 9\)\)", css)[1])
+    width, height = re.search(r"data-frame='desktop'\] \.rs-stage \{\s*width: (\d+)px;\s*height: (\d+)px;", css).groups()
+    assert (int(width), int(height)) == ((720 - chrome) * 16 // 9, 720 - chrome)
+
+
+def test_the_whole_program_repeats_its_helpers_and_shows_no_path_of_the_authors_machine(skill_dir):
+    plan = _read(skill_dir, "references/plan-list.md")
+    example = plan.split("**example**", 1)[1].split("**No warnings section.**", 1)[0]
+    assert "written out again" in example
+    assert "path of your machine" in plan
+    assert "after your last edit" in _read(skill_dir, "references/check-and-revise.md")

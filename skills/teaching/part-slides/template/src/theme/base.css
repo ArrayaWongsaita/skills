@@ -791,9 +791,10 @@ a {
   gap: 24px;
 }
 
+/* The stage a 1280 × 720 window draws (see .rs-desktop .rs-stage), the smallest laptop the deck is read on: a larger one hides cut rows. */
 .rs-check-frame[data-frame='desktop'] .rs-stage {
-  width: 1280px;
-  height: 720px;
+  width: 1109px;
+  height: 624px;
   aspect-ratio: auto;
   outline: 1px solid var(--rs-line);
 }
