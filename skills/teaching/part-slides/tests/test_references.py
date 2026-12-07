@@ -254,3 +254,10 @@ def test_check_and_revise_md_splits_a_delegated_build_into_turns_by_the_file_tha
     section = text[text.index("## Handing the build to a worker"):text.index("## Build")]
     for mark in ("part-NN.tsx", "`problem`", "picture-read.md", "newcomer-read.md", "one turn per stage"):
         assert mark in section, mark
+
+
+def test_the_check_page_lays_a_desktop_slide_out_at_the_size_the_deck_draws_it_in_a_720px_window(skill_dir):
+    css = _read(skill_dir, "template/src/theme/base.css")
+    chrome = int(re.search(r"\.rs-desktop \.rs-stage \{\s*width: min\(100%, calc\(\(100vh - (\d+)px\) \* 16 / 9\)\)", css)[1])
+    width, height = re.search(r"data-frame='desktop'\] \.rs-stage \{\s*width: (\d+)px;\s*height: (\d+)px;", css).groups()
+    assert (int(width), int(height)) == ((720 - chrome) * 16 // 9, 720 - chrome)
