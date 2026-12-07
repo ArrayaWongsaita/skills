@@ -39,12 +39,12 @@ A `concept` chapter skips steps 2 to 5 (it has no folder, no exercise, no wrong 
    ```
 
 6. Build the chapter's slides with `part-slides`, as Part N of the same course (`scaffold.py --part N`). It writes the brief from `course.md` instead of interviewing, and takes code from the playground with its `sync_listings.py` (its `references/slides.md`, Code). The slides explain what the exercises have the learner do, mostly with pictures; the code on a slide is the playground's code. Two rules every chapter's slides keep:
-   - **No slide shows an exercise's answer**, not even a watchout's fix line or an Anatomy strip. A listing from `solutions` that is an exercise's test or code gives the exercise away; show the worked example of the header, or a separate example file in the chapter folder, instead.
+   - **No slide shows an exercise's answer**, not even a line of an Anatomy strip. A listing from `solutions` that is an exercise's test or code gives the exercise away; show the worked example of the header, or a separate example file in the chapter folder, instead.
    - **The Closing leads on and does not teach the playground**: the summary, the bridge to the next Part and the sources. It holds no steps, no command and no run on `main` or `solutions`; the README says how to work in the playground. At most one line of the summary names the chapter's folder.
 
 ## The story section, before a chapter's slides
 
-Each chapter's slide plan starts with a story section (`part-slides`, `references/plan-list.md`): where the learner starts, where they get stuck, the order of the ideas, the running comparison and the route of each hard idea. In the pilot, show it to the user with the plan and let them correct it before the slides are written: the user knows where this learner gets stuck. A `concept` chapter is built the same way and has slides only (its unit is its Part).
+Each chapter's slide plan starts with a story section (`part-slides`, `references/plan-list.md`): where the learner starts, where they get stuck, the order of the ideas, the example data, the words the chapter leans on and the route of each hard idea. In the pilot, show it to the user with the plan and let them correct it before the slides are written: the user knows where this learner gets stuck. A `concept` chapter is built the same way and has slides only (its unit is its Part).
 
 ## The user's review, after each pilot chapter
 
