@@ -36,12 +36,12 @@ test('the Opening and the Part have no slide limit either', () => {
   expect(budgets(many, 'th')).toEqual([]);
 });
 
-test('prose over 160 characters is a problem in Thai, and fine in English up to 220', () => {
-  const long = slide('Opening', { chars: 161 });
+test('prose over 320 characters is a problem in Thai, and fine in English up to 440', () => {
+  const long = slide('Opening', { chars: 321 });
   expect(kinds(budgets([long], 'th'))).toEqual([`${long.id}|problem|budget`]);
-  expect(budgets([slide('Opening', { chars: 160 })], 'th')).toEqual([]);
-  expect(budgets([slide('Opening', { chars: 220 })], 'en')).toEqual([]);
-  expect(budgets([slide('Opening', { chars: 221 })], 'en')).toHaveLength(1);
+  expect(budgets([slide('Opening', { chars: 320 })], 'th')).toEqual([]);
+  expect(budgets([slide('Opening', { chars: 440 })], 'en')).toEqual([]);
+  expect(budgets([slide('Opening', { chars: 441 })], 'en')).toHaveLength(1);
 });
 
 test('phases out of order name only the slide that breaks the order', () => {
@@ -113,4 +113,14 @@ test('the detail names the slide before and says to renumber', () => {
 
 test('an empty Part has no findings', () => {
   expect(idOrder([], 1)).toEqual([]);
+});
+
+test('a slide that names another slide by its id is a problem, since the learner never sees ids', () => {
+  const first = slide('Opening');
+  const second = slide('Opening', { idRefs: [first.id] });
+  expect(kinds(budgets([first, second], 'th'))).toEqual([`${second.id}|problem|slide-id`]);
+});
+
+test('digits that look like an id but name no slide of the Part are not reported', () => {
+  expect(budgets([slide('Opening', { idRefs: ['1-900'] })], 'th')).toEqual([]);
 });

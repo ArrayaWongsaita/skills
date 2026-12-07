@@ -6,12 +6,13 @@
 It prints one `problem` line for each of these and exits 1, or prints `ok`:
 - a row of the coverage tables (`must understand`, `stuck point`) that names no slide, or a slide that is not in the plan;
 - a story that lists where the learner gets stuck but has no `stuck point` table;
-- a story with a running comparison but no coverage row for it (a story line `The running comparison: none…` needs none);
 - a slide id used twice, or a gap in the numbering of a Part's slides;
-- inside a topic, a row whose phase comes before the phase of an earlier row (know, parts, example, watchout, check).
+- inside a topic, a row whose phase comes before the phase of an earlier row (know, parts, example, check);
+- a `watchout` row in a plan that is not approved yet (a Part approved by an earlier version keeps its rows);
+- a topic with code (an `Example`, `Code` or `Output` row) whose `parts` rows are none of those, in a plan not approved yet.
 
 It also prints a `note` line, which does not fail the check, for a row whose title and "what the text says" are together over
-the characters a slide may hold (160 in Thai, 220 in other languages, from the plan's `Language:`): a plan row is a summary, so
+the characters a slide may hold (320 in Thai, 440 in other languages, from the plan's `Language:`): a plan row is a summary, so
 the slide may come out shorter, but a row that already says this much is most often two slides. A `Sources` row is not counted.
 The check page measures the real slides after the build.
 
@@ -26,10 +27,11 @@ from pathlib import Path
 
 ID_RE = re.compile(r"\b(\d+)-(\d{3})\b")
 # The same numbers as the check page's template/src/check/budgets.ts (a test keeps them equal).
-PROSE_MAX_THAI = 160
-PROSE_MAX_OTHER = 220
-PHASES = ["know", "parts", "example", "watchout", "check"]
+PROSE_MAX_THAI = 320
+PROSE_MAX_OTHER = 440
+PHASES = ["know", "parts", "example", "check"]
 NOT_TOPICS = {"Story", "Opening", "Closing", "Coverage"}
+CODE_LAYOUTS = {"example", "code", "output"}
 
 
 def _sections(text: str) -> dict[str, list[str]]:
@@ -96,6 +98,7 @@ def notes(text: str) -> list[str]:
 def check(text: str) -> list[str]:
     sections = _sections(text)
     problems: list[str] = []
+    approved = re.search(r"^Status:\s*approved", text, re.M | re.I) is not None
 
     for name, lines in sections.items():
         if name in NOT_TOPICS:
@@ -103,11 +106,18 @@ def check(text: str) -> list[str]:
         before = ""
         for row in _slide_rows(lines):
             phase = row.get("phase", "").strip("` ").lower()
+            if phase == "watchout" and not approved:
+                problems.append(f"slide {row['#']}: there is no watchout phase; explain the behaviour (what happens when it is left out or misused) in a parts slide")
+                continue
             if phase not in PHASES:
                 continue
             if before and PHASES.index(phase) < PHASES.index(before):
                 problems.append(f"slide {row['#']}: phase {phase} comes after {before}; the order is {', '.join(PHASES)}")
             before = phase
+        coded = [row for row in _slide_rows(lines) if row.get("layout", "").strip("` ").lower() in CODE_LAYOUTS]
+        parts = [row for row in _slide_rows(lines) if row.get("phase", "").strip("` ").lower() == "parts"]
+        if coded and parts and not approved and not any(row in coded for row in parts):
+            problems.append(f"topic {name!r}: none of its parts rows shows code; add `Example` rows, each the smallest program of one case (what a part does, or what happens when it is left out or wrong) with what it printed")
 
     slides: list[tuple[int, int]] = []
     for name, lines in sections.items():
@@ -151,12 +161,6 @@ def check(text: str) -> list[str]:
     if story.strip():
         if re.search(r"where they get stuck", story, re.I) and not rows_by_kind["stuck point"]:
             problems.append("the story lists where the learner gets stuck, but the Coverage has no `stuck point` table")
-        comparison = re.search(r"running comparison\s*:\s*(.*)", story, re.I)
-        said_none = comparison is not None and re.match(r"(none|no\b|ไม่มี)", comparison.group(1).strip(), re.I) is not None
-        if comparison and not said_none:
-            covered = any("running comparison" in " ".join(row).lower() for rows in rows_by_kind.values() for row in rows)
-            if not covered:
-                problems.append("the story has a running comparison, but no Coverage row names it with the slides that use it and the one where it stops fitting")
     return problems
 
 

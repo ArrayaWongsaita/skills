@@ -123,13 +123,13 @@ function measure(root: HTMLElement): Measurement[] {
  * code line of an Anatomy strip, the template's own field labels (an Error slide's "symptom", "cause", "fix"), and the
  * links of a Sources slide, a list to follow later that may name each source in full.
  */
-function proseChars(slide: HTMLElement): number {
+function proseText(slide: HTMLElement): string {
   const parts = [...slide.querySelectorAll<HTMLElement>('.rs-title, .rs-prose')].map((el) => {
     const copy = el.cloneNode(true) as HTMLElement;
     for (const skip of copy.querySelectorAll('pre, .rs-codeblock, .rs-output, .rs-block, .rs-anatomy-strip, .rs-label, .rs-source-list')) skip.remove();
     return copy.textContent ?? '';
   });
-  return parts.join(' ').replace(/\s+/g, ' ').trim().length;
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
 }
 
 /** One entry per slide, read from the desktop layout. */
@@ -145,7 +145,8 @@ function readSlides(root: HTMLElement): SlideInfo[] {
       ...(phase ? { phase: phase as SlideInfo['phase'] } : {}),
       divider: slide?.classList.contains('rs-divider') ?? false,
       title: slide?.querySelector('.rs-title')?.textContent?.trim() ?? '',
-      chars: slide ? proseChars(slide) : 0,
+      chars: slide ? proseText(slide).length : 0,
+      idRefs: slide ? (proseText(slide).match(/(?<![\d-])\d+-\d{3}(?![\d-])/g) ?? []) : [],
     };
   });
 }

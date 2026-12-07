@@ -28,10 +28,10 @@ export type Measurement = {
   /** An output shown under a code excerpt that leaves out every line that writes it. */
   hiddenOutput?: boolean;
 };
-export type FindingKind = 'prose-overflow' | 'out-of-canvas' | 'fallback' | 'font-missing' | 'console-error' | 'scrolling-block' | 'clipped-code' | 'wide-line' | 'highlight' | 'text-overlap' | 'budget' | 'id-order' | 'clipped-text' | 'clipped-drawing' | 'split-piece' | 'small-label' | 'hidden-output';
+export type FindingKind = 'prose-overflow' | 'out-of-canvas' | 'fallback' | 'font-missing' | 'console-error' | 'scrolling-block' | 'clipped-code' | 'wide-line' | 'highlight' | 'text-overlap' | 'budget' | 'id-order' | 'clipped-text' | 'clipped-drawing' | 'split-piece' | 'small-label' | 'hidden-output' | 'slide-id';
 export type Finding = { slide: string; frame: string; kind: FindingKind; level: 'problem' | 'note'; detail: string };
 /** What the check page knows about one slide, for the readability budgets and for the agent's slide list. */
-export type SlideInfo = { id: string; section: string; phase?: Phase; divider: boolean; title: string; chars: number };
+export type SlideInfo = { id: string; section: string; phase?: Phase; divider: boolean; title: string; chars: number; idRefs?: string[] };
 export type CheckResult = { course: string; part: number; done: boolean; findings: Finding[]; measurements: Measurement[]; slides: SlideInfo[] };
 
 declare global {

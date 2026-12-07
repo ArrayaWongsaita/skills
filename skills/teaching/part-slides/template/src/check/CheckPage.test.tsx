@@ -353,3 +353,22 @@ test('the page notes an Example whose excerpt leaves out every line that prints 
   const found = window.__reactSlidesCheck!.findings.filter((f) => f.kind === 'hidden-output');
   expect(found).toEqual([expect.objectContaining({ slide: '1-001', level: 'note' })]);
 });
+
+const refMeta: PartMeta = { course: 'c', part: 1, slug: 'ref', title: 'Ref', language: 'th', slideCount: 2 };
+function Referring() {
+  return (
+    <Deck meta={refMeta} diagrams={{}} listings={{}} outputs={{}}>
+      <Explain id="1-001" section="Opening" title={<>load</>} body={<>เนื้อหา</>} visual={<svg />} />
+      <Explain id="1-002" section="Opening" title={<>ใช้ต่อ</>} body={<>load จาก 1-001</>} visual={<svg />} />
+    </Deck>
+  );
+}
+
+test('the page reports a slide whose text names a slide id', async () => {
+  const entry = { meta: refMeta, load: () => Promise.resolve({ default: Referring }) };
+  render(<CheckPage entry={entry} />);
+  await vi.waitFor(() => expect(window.__reactSlidesCheck?.done).toBe(true), { timeout: 4000 });
+  const found = window.__reactSlidesCheck!.findings.filter((f) => f.kind === 'slide-id');
+  expect(found).toHaveLength(1);
+  expect(found[0]).toMatchObject({ slide: '1-002', level: 'problem' });
+});

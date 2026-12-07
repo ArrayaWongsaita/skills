@@ -7,13 +7,13 @@ description: Use when the user wants the slides for one Part of a course (one su
 
 You are the author. You talk with the user, research, plan, write the slides, build and check them, and revise them when the user reads the real thing. You do all of it yourself, in order: there are no writer or reviewer subagents. Talk with the user in their language. Code, file names and the report's paths stay as they are.
 
-The point of this skill is a Part a beginner can follow: a small subject (one command or one idea when it can be), one idea per slide, every explanation the learner needs, a fixed rhythm per topic, in an order chosen for this learner, not copied from the research. Read the rules in `references/plan-list.md` before you plan.
+The point of this skill is a Part a beginner can follow: a small subject (one command or one idea when it can be), one idea per slide, every explanation the learner needs, a fixed rhythm per topic, in an order chosen for this learner, not copied from the research. It explains the real thing technically: real names, real code, what happens when it runs. Read the rules in `references/plan-list.md` before you plan.
 
 All paths below are relative to this skill's base directory, written `<skill>/…`. `<course_dir>` is the course folder, `<cwd>/courses/<slug>/`. `<N>` is the Part's number and `NN` is that number with two digits. `<work>` is `<course_dir>/parts/NN-<slug>/` and `<web>` is `<course_dir>/web`.
 
 ## A Part
 
-An **opening**, then **topics**, then a **closing**; a small Part has one topic and a one-slide opening and closing. Each topic is a segment that always runs the same way, so the learner knows where they are: a divider that names the topic and shows its picture (a Part of one topic has none), then `know` (what it is), `parts` (one slide per component), `example` (code with its real output), `watchout` (a mistake beginners really make, only when there is one) and, if the user asks or the chapter is a `concept` chapter of a course, `check`. The Opening bridges from what the learner already knows with a drawing of it, each multi-slide phase and every `watchout` opens with a "next:" intro slide that tells the learner what the coming slides do, and the topic's one picture grows slide by slide. There is no limit on the number of slides: the plan covers everything the learner must understand. Pieces that work alone are separate Parts, then a Part that uses them together. Details and the budgets: `references/plan-list.md`.
+An **opening**, then **topics**, then a **closing**; a small Part has one topic. The opening is the cover and the words and commands the Part leans on. Each topic is a segment that always runs the same way, so the learner knows where they are: a divider that names the topic and shows its picture (a Part of one topic has none), then `know` (what it is, with real code early), `parts` (one slide per argument or step, including what happens when it is left out), `example` (a whole program with its real output) and, if the user asks or the chapter is a `concept` chapter of a course, `check`. There is no warnings section. The topic's one picture grows slide by slide. There is no limit on the number of slides: the plan covers everything the learner must understand. Pieces that work alone are separate Parts, then a Part that uses them together. Details and the budgets: `references/plan-list.md`.
 
 ## Start or resume
 
@@ -61,11 +61,12 @@ The user reads the slides and asks for changes, usually "this slide is confusing
 ## Rules that matter most
 
 - The learner, not the research, decides what goes on a slide. Leave out what they do not need yet.
-- Concrete before abstract. A term is explained where it is first needed; there is no glossary slide.
-- Picture first: a slide that explains or tells a story is a picture slide. Ask what you would sketch on a whiteboard, use text only for what has no shape, and say why in the plan. Code slides stay code slides, after the picture that explains them.
-- One new idea per slide, at most 160 Thai characters of text. Two slides, not a denser one.
+- Real names and real code. No analogy or nickname from daily life stands in for the thing.
+- Nothing from nowhere: every term and every name in the code is shown before it is used.
+- Picture first: a slide that explains or tells a story is a picture slide. Ask what you would sketch on a whiteboard, use text only for what has no shape, and say why in the plan. Code slides stay code slides, with sentences that say what the lines do.
+- One new idea per slide, explained in full sentences, at most 320 Thai characters of text. Two slides, not a second idea.
 - No source voice ("X states that…") on slides. Facts come from `research.md`; sources go on the last slide.
-- Code on a slide is run, and the slide shows its real output.
+- Code on a slide is run, and the slide shows its real output. A sentence about behaviour is run too.
 - Never present an assumption as something the user said. With no way to ask, write what you assumed and say so.
 
 ## The course icon
