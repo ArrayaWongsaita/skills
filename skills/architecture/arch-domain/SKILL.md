@@ -23,6 +23,7 @@ Then ask of each request:
 
 - Can the list be empty? Can the same thing be in it twice, or on both sides?
 - Whose calendar day is it, and does the last day still count?
+- What ends or runs out by itself, only because time passes?
 - What is left after rounding, and who gets it?
 
 Every "me" goes into your final report (step 6).
@@ -47,11 +48,35 @@ function isSellable(count: number): boolean {
 }
 ```
 
+- Every number has a most, also when the task names none. Above 9,007,199,254,740,991 whole numbers are no longer exact, so choose a most that keeps every sum and product far below it.
 - Rules and entities use `SeatCount`, never `number`, for what came from outside. A plain number then does not compile.
 - Arithmetic gives a plain number again. Put the function that adds or multiplies in the file that owns the type, so that its result has the type too.
 - A text that must not be blank is an `Identifier` from `#shared/identifier`, also when it is a name or a reason.
-- One function in the domain turns the whole request into values or refuses, as `holdSeats` does below. For a list, the refusal says which line it was.
+- One function in the domain turns the whole request into values or refuses, as `holdSeats` does below.
 - A store builds its values with the same `…From` functions and throws when one gives `null`. Stored data that breaks a rule is broken, not refused: do not cut it to fit.
+
+A list is checked in a loop, and the refusal says which line it was. The array that the function makes for itself may grow. A function that calls itself for each line crashes on a long list:
+
+```typescript
+// guest-list.value.ts
+import { identifierFrom, type Identifier } from "#shared/identifier";
+import { accept, reject, type Result } from "#shared/result";
+import { isEmpty, isMissing } from "#shared/words";
+
+export type GuestName = Identifier<"Guest">;
+export type GuestListRejection = "guest-list-is-empty" | "guest-name-is-blank";
+
+export function guestListFrom(names: readonly string[]): Result<readonly GuestName[], GuestListRejection> {
+  if (isEmpty(names)) return reject("guest-list-is-empty");
+  const guests: GuestName[] = [];
+  for (const [index, name] of names.entries()) {
+    const guest = identifierFrom<"Guest">(name);
+    if (isMissing(guest)) return reject("guest-name-is-blank", { line: index + 1 });
+    guests.push(guest);
+  }
+  return accept(guests);
+}
+```
 
 ## 3. Every status has its own type
 
@@ -107,6 +132,8 @@ function isReleased(reservation: Reservation): reservation is ReleasedReservatio
 
 Refuse the other statuses first, each with its own reason. After that the compiler knows which one is left, and `paid` cannot be forgotten. When all other statuses have the same reason, ask for the right one instead: `if (isHeld(reservation)) return accept(…)`, and refuse on the last line.
 
+Some things change without a step: a hold runs out, a contract ends. Nobody saves that, so the stored status still says `held`. Give every function that changes the thing the current moment or day, and refuse first what has ended.
+
 Start from the shortest history: what is known when the thing is created, then what each step adds.
 
 ## 4. A calendar day is not a moment
@@ -131,7 +158,7 @@ The domain function gets everything the decision needs, and returns the new stat
 ## 6. Tests and the report
 
 - For every `…From` function, one table of what it refuses: `NaN`, `0`, `-1`, `1.5`, one above the most, and blank for a text.
-- For every status, each step that it does not allow.
+- For every status, each step that it does not allow, and each step after the thing has ended by itself.
 
 End your final report with this part. When there is nothing to list, write "none":
 

@@ -662,7 +662,7 @@ def test_a_refusal_without_a_status_does_not_compile(tmp_path):
 
 
 def test_the_domain_example_compiles_and_the_mistakes_it_prevents_do_not(tmp_path):
-    assert {Path(file).name for file in DOMAIN_EXAMPLE} == {"seat-count.value.ts", "calendar-day.value.ts", "reservation.entity.ts"}
+    assert {Path(file).name for file in DOMAIN_EXAMPLE} == {"seat-count.value.ts", "guest-list.value.ts", "calendar-day.value.ts", "reservation.entity.ts"}
     mistakes = f"{ORDERING}/domain/mistakes.rule.ts"
     lines = [
         'import type { HeldReservation, Reservation } from "./reservation.entity";',
