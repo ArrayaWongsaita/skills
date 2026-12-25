@@ -534,8 +534,17 @@ FAULTY = faulty_files() | {
     for file in files
     for expected in messages
 }
+
+
+def examples_in(skill):
+    """The code blocks of a skill that start with their file name, such as `// loan.entity.ts`."""
+    text = (ARCH_DIR / skill / "SKILL.md").read_text(encoding="utf-8")
+    return dict(re.findall(r"```typescript\n// (\S+)\n(.*?)```", text, re.DOTALL))
+
+
+DOMAIN_EXAMPLE = {f"{ORDERING}/domain/{name}": code for name, code in examples_in("arch-domain").items()}
 EXAMPLE_IN_THE_SKILL = (ARCH_DIR / "readable-code" / "SKILL.md").read_text(encoding="utf-8").partition("```typescript\n")[2].partition("```")[0]
-ALLOWED_CODE = {
+ALLOWED_CODE = DOMAIN_EXAMPLE | {
     f"{ORDERING}/domain/renewal.rule.ts": EXAMPLE_IN_THE_SKILL,
     f"{ORDERING}/domain/loan.entity.ts": """export type Loan = { readonly dueAt: Date; readonly renewals: number };
 
@@ -650,6 +659,28 @@ def test_a_refusal_without_a_status_does_not_compile(tmp_path):
     statuses.write_text(text.replace('  "product-not-found": 404,\n', ""), encoding="utf-8")
     code, out, err = run(root, "node_modules/.bin/tsc", "--noEmit")
     assert code != 0 and "product-not-found" in out, out + err
+
+
+def test_the_domain_example_compiles_and_the_mistakes_it_prevents_do_not(tmp_path):
+    assert {Path(file).name for file in DOMAIN_EXAMPLE} == {"seat-count.value.ts", "guest-list.value.ts", "calendar-day.value.ts", "reservation.entity.ts"}
+    mistakes = f"{ORDERING}/domain/mistakes.rule.ts"
+    lines = [
+        'import type { HeldReservation, Reservation } from "./reservation.entity";',
+        'import type { SeatCount } from "./seat-count.value";',
+        "",
+        "export const unchecked: SeatCount = 2;",
+        'export const unpaid = (held: HeldReservation): Reservation => ({ ...held, status: "paid" });',
+    ]
+    root = make_project(tmp_path / "project", DOMAIN_EXAMPLE | {mistakes: "\n".join(lines) + "\n"})
+    _, out, err = run(root, "node_modules/.bin/tsc", "--noEmit", "--pretty", "false")
+    assert re.findall(r"^(\S+?)\((\d+),", out, re.MULTILINE) == [(mistakes, "4"), (mistakes, "5")], out + err
+
+
+def test_the_domain_example_does_what_the_skill_says(tmp_path):
+    spec = f"{ORDERING}/domain/example.spec.ts"
+    text = (Path(__file__).parent / "domain-example.spec.ts").read_text(encoding="utf-8")
+    code, out, err = run(make_project(tmp_path / "project", DOMAIN_EXAMPLE | {spec: text}), "node_modules/.bin/vitest", "run", spec)
+    assert code == 0, out + err
 
 
 def test_the_tests_of_a_skill_installed_in_the_project_do_not_run(tmp_path):
