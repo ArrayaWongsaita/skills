@@ -15,16 +15,25 @@ const SERVER = process.env["TEST_DATABASE_URL"] ?? fromFile ?? "postgresql://pos
 // Why: every test file has a pool of its own, and the server gives out a limited number of connections.
 const FEW_CONNECTIONS = 5;
 
-/** Gives the test file that calls it a new database, built by the migrations, and drops it afterwards. Read `database` inside a test. */
-export function freshDatabase(): { readonly database: Database; readonly url: string } {
+type FreshDatabase = {
+  /** Read it inside a test. */
+  readonly database: Database;
+  readonly url: string;
+  /** Runs the migrations up to and with this folder of migrations/app. */
+  migrateTo(folder: string): Promise<void>;
+};
+
+/** Gives the test file that calls it a new database and drops it afterwards. All migrations have run, or those up to and with `folder`. */
+export function freshDatabase(folder?: string): FreshDatabase {
   const url = new URL(SERVER);
   url.pathname = `test_${randomUUID().replaceAll("-", "")}`;
   const name = url.pathname.slice(1);
+  const migrate = (options: readonly string[]) => runPrisma(["db", "migrate", "--no-advance-ref", ...options], url.href);
   let database: Database | undefined;
 
   beforeAll(async () => {
     await onServer(`create database ${name}`);
-    await runPrisma(["db", "migrate", "--no-advance-ref"], url.href);
+    await migrate(folder === undefined ? [] : ["--to", folder]);
     database = openDatabase(url.href, FEW_CONNECTIONS);
   }, 60_000);
 
@@ -35,6 +44,7 @@ export function freshDatabase(): { readonly database: Database; readonly url: st
 
   return {
     url: url.href,
+    migrateTo: (next) => migrate(["--to", next]),
     get database() {
       if (database === undefined) throw new Error("The database opens before the first test: read it inside a test");
       return database;

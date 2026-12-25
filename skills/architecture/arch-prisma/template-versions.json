@@ -1,6 +1,7 @@
 {
  "architecture/stacks/prisma.json": [
-  "ae8d1e0252ab9376079206ebc530c4e9928d4081fd0828e62a4440305f5bddc7"
+  "ae8d1e0252ab9376079206ebc530c4e9928d4081fd0828e62a4440305f5bddc7",
+  "181c8db58ae05423a9ae0ed4959545d12c4f9b51ac71018b88a2a6c0ae834f0e"
  ],
  "compose.test-database.yaml": [
   "1c6302cb59b19c86dc67f5614cbacae6de6a82e05dd2d6b9fe20ab5c1a6a4bb4",
@@ -23,6 +24,7 @@
  ],
  "src/prisma/test-database.ts": [
   "43ce2f5bb2906110f4bc00c43842a7e6ef2ad2f2fb4ff51bd9be055520a39b70",
-  "5f219c694bc1f7cda682aa0aa35890ae3d00f184d3d95d3dea729fe49b473c2a"
+  "5f219c694bc1f7cda682aa0aa35890ae3d00f184d3d95d3dea729fe49b473c2a",
+  "fe0d4283ec95ef08f58b627d3fa839cc38c7d9a587abd2a8f8b7a413b3f2bb7f"
  ]
 }

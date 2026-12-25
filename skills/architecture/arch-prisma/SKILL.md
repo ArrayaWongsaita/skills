@@ -324,8 +324,8 @@ salesContract(async (shows) => inMemorySales(shows));
 3. Say what happens to the rows that exist. The tests do not show a mistake here, because their tables are empty.
    - A new column that must have a value: add `--backfill <Table>.<column>`, and write the value as below. Without it, the migration fails on a table with rows.
    - A new name: add `--rename <Table>.<old>:<Table>.<new>`. Otherwise the old column is dropped with its data.
-   - Old copies of the program still run while the new version starts. Add in one release, and remove or rename in a later one.
-4. Read the SQL in the new folder, and run it on a database that is at the migration before it and has rows.
+   - Copies of the old version that still run: they go on when a column is added that may be empty, with the warning `CONTRACT.SIGNATURE_MISMATCH`. They break when a column is renamed or dropped, and their inserts break when a new column must have a value. Then either all copies stop before the migration, or it takes two releases: add first, remove later. Say in the report which one you chose, and the order of the steps.
+4. Read the SQL in the new folder, and test it on rows as they are now, as below.
 5. `pnpm check`, then commit the `.prisma` file, `contract.json`, `contract.d.ts` and `migrations/` together.
 
 `--backfill` leaves two gaps in `migration.ts` of the new folder. Add the first line above the class, with the imports `postgres` from `@prisma/orm-postgres/runtime` and `contractFromJson` from `@prisma/orm-postgres/static`. `check` finds a row that still needs a value and `run` fills them all. Then `node migrations/app/<folder>/migration.ts` writes the SQL.
@@ -336,6 +336,24 @@ const { sql } = postgres({ contract: contractFromJson<End>(endContract) });
 check: () => sql.tickets.Show.select("id").where((show, is) => is.eq(show.hall, null)).limit(1),
 // …
 run: () => sql.tickets.Show.update({ hall: "main" }).where((show, is) => is.eq(show.hall, null)),
+```
+
+The test stays right when more migrations follow, because it names its two folders. It writes the old rows with SQL, because the types know only the new tables:
+
+```typescript
+// src/prisma/migrations.spec.ts
+import { expect, it } from "vitest";
+import { freshDatabase } from "./test-database";
+
+const beforeHalls = freshDatabase("20260301T0900_first");
+
+it("puts the shows that exist into the main hall and keeps the rest of them", async () => {
+  const { database, migrateTo } = beforeHalls;
+  await database.execute(database.raw.sql`insert into "tickets"."Show" ("id", "title", "seatsLeft", "priceSatang", "version") values ('old', 'Old', 5, 100, 3)`.affectedCount().build());
+  await migrateTo("20260415T1030_hall");
+  const shows = database.raw.sql`select "title", "hall", "version" from "tickets"."Show"`.returnsRow({ title: "pg/text@1", hall: "pg/text@1", version: "pg/int4@1" }).build();
+  expect(await database.query(shows)).toEqual([{ title: "Old", hall: "main", version: 3 }]);
+});
 ```
 
 Never change a migration that a real database has already run. Run `db migrate`, `db update` or `db init` only on a database of your own tests, or on one that the user named for it. Never reset or drop a database that you did not create.

@@ -34,6 +34,7 @@ def example():
     files = APPLICATION_EXAMPLE | REST_OF_THE_APPLICATION_EXAMPLE
     for add, path, code in re.findall(r"```\w+\n// (add to )?(src/\S+)\n(.*?)```", text, re.DOTALL):
         files[path] = files[path] + "\n" + code if add else code
+    del files["src/prisma/migrations.spec.ts"]  # it needs a second migration, which only one test here has
     return files
 
 
@@ -301,6 +302,17 @@ def test_a_second_migration_fills_a_required_column_for_the_rows_that_exist(proj
     code, out = migrate(project, server, database)
     assert code == 0, out
     assert psql(server, database, """select hall from tickets."Show" where id = 'old'""") == "main"
+
+    # The test of the skill for this migration, which has to notice a wrong value and must not need the newest tables.
+    block, = re.findall(r"```typescript\n// src/prisma/migrations.spec.ts\n(.*?)```", text, re.DOTALL)
+    spec = block.replace("20260301T0900_first", first.name).replace("20260415T1030_hall", second.name)
+    write(project, {"src/prisma/migrations.spec.ts": spec})
+    code, out = on_postgresql(project, server, "src/prisma/migrations.spec.ts")
+    assert code == 0 and "1 passed" in out, out
+    assert run(project, "node", "scripts/check-file-names.mjs")[0] == 0
+    assert run(project, "node_modules/.bin/tsc", "--noEmit", "--skipLibCheck")[1].count("migrations.spec.ts") == 0
+    write(project, {"src/prisma/migrations.spec.ts": spec.replace('"main"', '"other"')})
+    assert on_postgresql(project, server, "src/prisma/migrations.spec.ts")[0] != 0
 
 
 def test_a_wrong_password_is_told_as_such(finished, server):
