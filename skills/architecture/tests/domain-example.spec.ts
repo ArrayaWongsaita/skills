@@ -1,23 +1,22 @@
 // The examples of arch-domain/SKILL.md, run in the sample project by test_template_checks.py.
 import { describe, expect, it } from "vitest";
-import { identifierFrom } from "#shared/identifier";
 import { isRejected, type Result } from "#shared/result";
 import { calendarDayFrom, dayOf } from "./calendar-day.value";
 import { guestListFrom } from "./guest-list.value";
-import { holdSeats, paymentOf, type HeldReservation, type PaymentReference, type ReservationId } from "./reservation.entity";
+import { holdSeats, paymentOf, type HeldReservation } from "./reservation.entity";
 import { seatCountFrom, seatsTogether, type SeatCount } from "./seat-count.value";
 
 const heldAt = new Date("2026-05-01T10:00:00Z");
 const minutesLater = (minutes: number) => new Date(heldAt.getTime() + minutes * 60_000);
-const payment = identifierFrom<"Payment">("payment-1") as PaymentReference;
+const payment = "payment-1";
 
 function valueOf<Value>(result: Result<Value, string>): Value {
   if (isRejected(result)) throw new Error(result.reason);
   return result.value;
 }
 
-function hold(seats: number, showId = "show-1"): Result<HeldReservation, string> {
-  return holdSeats("reservation-1" as ReservationId, { showId, seats }, heldAt);
+function hold(seats: number): Result<HeldReservation, string> {
+  return holdSeats("reservation-1", { showId: "show-1", seats }, heldAt);
 }
 
 describe("seats", () => {
@@ -46,10 +45,6 @@ describe("a guest list", () => {
 });
 
 describe("a reservation", () => {
-  it("refuses a show without an id", () => {
-    expect(hold(2, " ")).toMatchObject({ reason: "show-is-unknown" });
-  });
-
   it("is paid until the hold runs out, and once", () => {
     const held = valueOf(hold(2));
     const paid = valueOf(paymentOf(held, { paidAt: minutesLater(15), payment }));

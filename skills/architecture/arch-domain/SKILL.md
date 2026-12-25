@@ -16,7 +16,7 @@ List every number, text, list and date that comes in with a request or out of a 
 | Comes in | Refused or broken | Decided by |
 |---|---|---|
 | `seats` | not a whole number, below 1, above 8 | the task: at most 8. Me: whole, at least 1 |
-| `showId` | blank, unknown | the task |
+| `guestName` | blank, more than 100 characters | the task. Me: the most |
 | the moment of paying | more than 15 minutes after the hold | the task |
 | "the day of the show" | nothing | me: the day in Bangkok, where the hall is |
 
@@ -56,7 +56,7 @@ function isSellable(count: number): boolean {
 - Every number has a most, also when the task names none. Above 9,007,199,254,740,991 whole numbers are no longer exact, so choose a most that keeps every sum and product far below it.
 - Rules and entities use `SeatCount`, never `number`, for what came from outside. A plain number then does not compile.
 - Arithmetic gives a plain number again, and 5 + 5 seats is above the most. Put the function that calculates in the file that owns the type, and send its result through `…From` again, as `seatsTogether` does. A result with other limits, such as a total, gets a type and a `…From` of its own. Never cast it only because its parts were checked.
-- A text that must not be blank is an `Identifier` from `#shared/identifier`, also when it is a name or a reason.
+- A text that a person writes, such as a name or a reason, is checked the same way: not blank, and not longer than a most. An `Identifier` needs no check: one that does not exist is not found.
 - One function in the domain turns the whole request into values or refuses, as `holdSeats` does below.
 - A store builds its values with the same `…From` functions and throws when one gives `null` or a refusal. Stored data that breaks a rule is broken, not refused: do not cut it to fit.
 
@@ -64,20 +64,18 @@ A list is checked in a loop, and the refusal says which line it was. The array t
 
 ```typescript
 // guest-list.value.ts
-import { identifierFrom, type Identifier } from "#shared/identifier";
 import { accept, reject, type Result } from "#shared/result";
-import { isEmpty, isMissing } from "#shared/words";
+import { isBlank, isEmpty } from "#shared/words";
 
-export type GuestName = Identifier<"Guest">;
+export type GuestName = string & { readonly names: "a guest" };
 export type GuestListRejection = "guest-list-is-empty" | "guest-name-is-blank";
 
 export function guestListFrom(names: readonly string[]): Result<readonly GuestName[], GuestListRejection> {
   if (isEmpty(names)) return reject("guest-list-is-empty");
   const guests: GuestName[] = [];
   for (const [index, name] of names.entries()) {
-    const guest = identifierFrom<"Guest">(name);
-    if (isMissing(guest)) return reject("guest-name-is-blank", { line: index + 1 });
-    guests.push(guest);
+    if (isBlank(name)) return reject("guest-name-is-blank", { line: index + 1 });
+    guests.push(name as GuestName);
   }
   return accept(guests);
 }
@@ -89,7 +87,7 @@ A type holds only what its status has. No field is there "for later", as `null`:
 
 ```typescript
 // reservation.entity.ts
-import { identifierFrom, type Identifier } from "#shared/identifier";
+import type { Identifier } from "#shared/identifier";
 import { accept, reject, type Result } from "#shared/result";
 import { isMissing } from "#shared/words";
 import { seatCountFrom, type SeatCount } from "./seat-count.value";
@@ -106,21 +104,16 @@ export type PaidReservation = Reserved & Paid & { readonly status: "paid" };
 export type ReleasedReservation = Reserved & { readonly status: "released"; readonly releasedAt: Date };
 export type Reservation = HeldReservation | PaidReservation | ReleasedReservation;
 
-export type SeatRequest = { readonly showId: string; readonly seats: number };
-export type HoldRejection = "show-is-unknown" | "seat-count-is-invalid";
+export type SeatRequest = { readonly showId: ShowId; readonly seats: number };
 export type PaymentRejection = "reservation-is-already-paid" | "reservation-is-released" | "hold-has-run-out";
 
 const HOLD_MINUTES = 15;
 const MILLISECONDS_PER_MINUTE = 60_000;
 
-export function holdSeats(id: ReservationId, request: SeatRequest, heldAt: Date): Result<HeldReservation, HoldRejection> {
-  const showId = identifierFrom<"Show">(request.showId);
-  if (isMissing(showId)) return reject("show-is-unknown");
-
+export function holdSeats(id: ReservationId, request: SeatRequest, heldAt: Date): Result<HeldReservation, "seat-count-is-invalid"> {
   const seats = seatCountFrom(request.seats);
   if (isMissing(seats)) return reject("seat-count-is-invalid");
-
-  return accept({ status: "held", id, showId, seats, heldAt });
+  return accept({ status: "held", id, showId: request.showId, seats, heldAt });
 }
 
 export function paymentOf(reservation: Reservation, paid: Paid): Result<PaidReservation, PaymentRejection> {

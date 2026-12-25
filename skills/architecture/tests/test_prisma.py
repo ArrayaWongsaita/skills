@@ -188,7 +188,7 @@ def test_prisma_outside_its_folders_is_reported(project, line):
 
 
 def test_types_that_were_not_emitted_are_reported(project):
-    replace(project, "src/prisma/contract.d.ts", "seatsLeft", "seatsGone")
+    replace(project, "src/prisma/contract.d.ts", "seats", "seatsGone")
     code, out = run(project, "node_modules/.bin/vitest", "run", TABLE_CHECKS)
     assert code != 0 and "prisma contract emit" in out, out
 
@@ -218,7 +218,7 @@ def test_a_schema_that_was_not_emitted_is_reported(project):
 
 
 def test_without_the_test_server_the_store_tests_fail_and_say_how_to_start_it(finished):
-    code, out = run(finished, "node_modules/.bin/vitest", "run", f"{TICKETS}/infrastructure/prisma", TEST_DATABASE_URL="postgresql://postgres:x@127.0.0.1:1/postgres")
+    code, out = run(finished, "node_modules/.bin/vitest", "run", TICKETS, TEST_DATABASE_URL="postgresql://postgres:x@127.0.0.1:1/postgres")
     assert code != 0 and "docker compose -f compose.test-database.yaml up" in out, out
 
 
@@ -245,7 +245,7 @@ def server():
         subprocess.run(["docker", "stop", "-t", "1", container], capture_output=True)
 
 
-PROMISES = f"{TICKETS}/tickets.public-api.spec.ts"
+PROMISES = "test/promises.spec.ts"
 
 
 def on_postgresql(root, server, *files):
@@ -271,7 +271,7 @@ def test_the_whole_check_passes_reads_with_a_join_and_leaves_no_database_behind(
 def test_a_changed_table_without_a_migration_fails_without_showing_the_password(project, server):
     replace(project, TABLES, "title ", "hall String?\n    title ")
     emit(project)
-    code, out = on_postgresql(project, server, f"{TICKETS}/infrastructure/prisma")
+    code, out = on_postgresql(project, server, TICKETS)
     assert code != 0 and "PATH_UNREACHABLE" in out, out
     assert ":test@" not in out
 
@@ -291,7 +291,7 @@ def test_a_second_migration_fills_a_required_column_for_the_rows_that_exist(proj
     psql(server, "postgres", f"create database {database}")
     code, out = migrate(project, server, database)
     assert code == 0, out
-    psql(server, database, """insert into tickets."Show" (id, title, "seatsLeft", "priceSatang", version) values ('old', 'Old', 5, 100, 0)""")
+    psql(server, database, """insert into tickets."Show" (id, title, seats, "priceSatang") values ('old', 'Old', 5, 100)""")
     first, = (project / "migrations/app").glob("*_first")
     replace(project, TABLES, "title ", "hall String\n    title ")
     emit(project)
@@ -302,8 +302,8 @@ def test_a_second_migration_fills_a_required_column_for_the_rows_that_exist(proj
     filled, = re.findall(r"```typescript\n(const { sql } = .*?)```", text, re.DOTALL)
     head, check, fill = filled.strip().split("\n// …\n")
     replace(project, migration, "export default class", 'import postgres from "@prisma/orm-postgres/runtime";\nimport { contractFromJson } from "@prisma/orm-postgres/static";\n' + head + "\nexport default class")
-    replace(project, migration, "check: () => placeholder('Show.hall:check'),", check)
-    replace(project, migration, "run: () => placeholder('Show.hall:run'),", fill)
+    replace(project, migration, "check: () => placeholder('tickets.Show.hall:check'),", check)
+    replace(project, migration, "run: () => placeholder('tickets.Show.hall:run'),", fill)
     code, out = run(project, "node", migration)
     assert code == 0, out
     code, out = migrate(project, server, database)
@@ -323,7 +323,7 @@ def test_a_second_migration_fills_a_required_column_for_the_rows_that_exist(proj
 
 
 def test_a_wrong_password_is_told_as_such(finished, server):
-    code, out = run(finished, "node_modules/.bin/vitest", "run", f"{TICKETS}/infrastructure/prisma", TEST_DATABASE_URL=server[1].replace(":test@", ":wrong@"))
+    code, out = run(finished, "node_modules/.bin/vitest", "run", TICKETS, TEST_DATABASE_URL=server[1].replace(":test@", ":wrong@"))
     assert code != 0 and "password authentication failed" in out and "No test server answers" not in out, out
 
 
@@ -339,16 +339,14 @@ def test_the_tests_never_see_the_address_of_the_real_database(project, server):
 # What is removed -> file, code, what stands there instead, a test that has to fail
 DATABASE = "src/prisma/database.ts"
 SAFEGUARDS = {
-    "the version of the show": (STORE, "Show.where({ id, version })", "Show.where({ id })", "lets one of twenty"),
-    "the version of the sale": (STORE, "Sale.where({ id: sale.id, version })", "Sale.where({ id: sale.id })", "refuses a sale that was saved"),
-    "the count of changed rows": (DATABASE, "if (changedRows !== 1) throw", "if (changedRows < 0) throw", "lets one of twenty"),
-    "the transaction": (DATABASE, "database.transaction(", "((run: (it: Transaction) => Promise<Saved>) => run(database as unknown as Transaction))(", "after the first write"),
-    "a swallowed error": (DATABASE, "await assertStillAlive(transaction);", "", "an error was caught inside the save"),
+    "the names": (DATABASE, "for (const name of names.toSorted())", "for (const name of [] as string[])", "sells twenty seats to fifty buyers"),
+    "the order of the names": (DATABASE, "names.toSorted()", "names", "lets no two wait for each other"),
+    "the show among the names": (STORE, "aloneWith(database, [showId, buyerId]", "aloneWith(database, [buyerId]", "sells twenty seats to fifty buyers"),
+    "the transaction": (DATABASE, "database.transaction(", "((run: (it: Transaction) => Promise<Answer>) => run(database as unknown as Transaction))(", "stores nothing when the work throws"),
+    "a swallowed error": (DATABASE, "await run(transaction, transaction.raw.sql`select 1`);", "", "an error was caught inside the work"),
+    "the end of a dead program": (DATABASE, "'10s'", "'0'", "whose program is gone"),
     "the order of the events": (STORE, ".orderBy((event) => event.position.asc())", "", "in the order in which they happened"),
-    "a key that is taken": (DATABASE, '"23505", ', "", "tells a taken key as a clash"),
-    "a stopped transaction": (DATABASE, '"40P01"', '"40P99"', "when PostgreSQL stops one"),
-    "errors that are no clash": (DATABASE, "throw error;", 'return reject("changed-meanwhile");', "throws when the database is gone"),
-    "the status of a row": (STORE, "throw new Error(`The sale ${saleId} is stored with the status", "return status as never; throw new Error(`The sale ${saleId} is stored with the status", "a status that the domain does not know"),
+    "a sale without its receipt": (STORE, "if (receipt === null) throw", "if (receipt === undefined) throw", "without a receipt"),
 }
 
 

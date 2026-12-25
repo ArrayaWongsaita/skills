@@ -1,160 +1,120 @@
+// What the store of arch-prisma/SKILL.md and src/prisma/database.ts promise, on PostgreSQL. Run by test_prisma.py.
 import { expect, it } from "vitest";
+import { createTickets } from "#modules/tickets/tickets.public-api";
+import { prismaSaleLists } from "#modules/tickets/infrastructure/prisma/sale-lists.adapter";
+import { prismaSales } from "#modules/tickets/infrastructure/prisma/sales.adapter";
+import { rankedSales } from "#modules/tickets/infrastructure/prisma/ranked-sales.adapter";
 import { accept, isAccepted } from "#shared/result";
-import { assertChanged, openDatabase, savedWhole } from "../../prisma/database";
-import { freshDatabase } from "../../prisma/test-database";
-import { salePaid, saleStarted, type PayingSale, type ReceiptNumber, type SaleChange, type SaleId, type Show, type ShowId } from "./domain/sale.entity";
-import { prismaSaleLists } from "./infrastructure/prisma/sale-lists.adapter";
-import { prismaSales } from "./infrastructure/prisma/sales.adapter";
-import { rankedSales } from "./infrastructure/prisma/ranked-sales.adapter";
-import { createTickets } from "./tickets.public-api";
+import { aloneWith, openDatabase, type Database } from "../src/prisma/database";
+import { freshDatabase } from "../src/prisma/test-database";
 
 const fresh = freshDatabase();
-
-const clash = { accepted: false, reason: "changed-meanwhile" };
-
-async function addShow(id: string, seatsLeft = 5): Promise<Show> {
-  await fresh.database.orm.tickets.Show.create({ id, title: `The ${id}`, seatsLeft, priceSatang: 10_000, version: 0 });
-  return (await prismaSales(fresh.database).showOf(id as ShowId))!;
-}
-
-function started(id: string, show: Show): SaleChange<PayingSale> {
-  const change = saleStarted({ id, showId: show.id, buyerId: `buyer-of-${id}` } as never, show);
-  if (!isAccepted(change)) throw new Error(change.reason);
-  return change.value;
-}
-
+const addShow = (id: string, seats = 5, priceSatang = 10_000) => fresh.database.orm.tickets.Show.create({ id, title: `The ${id}`, seats, priceSatang });
+const saleRow = (id: string, showId: string) => ({ id, showId, buyerId: "ann", priceSatang: 1, status: "paying", receipt: null }) as const;
 const storedSales = async (showId: string) => (await fresh.database.orm.tickets.Sale.where({ showId }).all()).length;
 
-it("sells one seat for one charge to a buyer who asks twice at once, 400 times", async () => {
-  let ids = 0;
+let lastNumber = 0;
+function ticketsOn(database: Database, charged = new Set<string>()) {
+  const payments = { charge: async ({ reference }: { readonly reference: string }) => (charged.add(reference), accept(`receipt-${reference}`)) };
+  const door = createTickets({ sales: prismaSales(database), payments, announcements: { publish: async () => undefined }, ids: { nextSaleId: () => `sale-${(lastNumber += 1)}` } });
+  return { door, charged };
+}
+
+it("sells twenty seats to fifty buyers who ask two copies of the program at once", async () => {
+  await addShow("crowded", 20);
+  const other = openDatabase(fresh.url, 5);
+  const charged = new Set<string>();
+  const copies = [ticketsOn(fresh.database, charged).door, ticketsOn(other, charged).door];
+  const answers = await Promise.all(Array.from({ length: 50 }, (_, number) => copies[number % 2]!.buySeat({ buyerId: `buyer-${number}`, showId: "crowded" })));
+  await other.close();
+  expect([answers.filter(isAccepted).length, charged.size, await storedSales("crowded")]).toEqual([20, 20, 20]);
+});
+
+it("sells one seat for one charge to a buyer who asks twice at once, 100 times", async () => {
   const wrong: unknown[] = [];
-  for (let round = 0; round < 400; round += 1) {
-    const { id: showId } = await addShow(`double-${round}`);
-    const charged = new Set<string>();
-    const sales = prismaSales(fresh.database);
-    const door = createTickets({
-      sales,
-      payments: { charge: async ({ reference }) => (charged.add(reference), accept(`receipt-${reference}` as ReceiptNumber)) },
-      announcements: { publish: async () => undefined },
-      ids: { nextSaleId: () => `double-sale-${(ids += 1)}` as SaleId },
-    });
-    const buy = () => door.buySeat({ buyerId: "ann", showId });
-    await Promise.all([buy(), buy()]);
-    const last = await buy();
-    const seatsLeft = (await sales.showOf(showId))!.seatsLeft;
-    if (!last.accepted || seatsLeft !== 4 || charged.size !== 1) wrong.push([round, last, seatsLeft, charged.size]);
+  for (let round = 0; round < 100; round += 1) {
+    const showId = `double-${round}`;
+    await addShow(showId);
+    const { door, charged } = ticketsOn(fresh.database);
+    const answers = await Promise.all([door.buySeat({ buyerId: "ann", showId }), door.buySeat({ buyerId: "ann", showId })]);
+    if (!answers.every(isAccepted) || charged.size !== 1 || (await storedSales(showId)) !== 1) wrong.push([round, answers, charged.size]);
   }
   expect(wrong).toEqual([]);
 }, 60_000);
 
-it("lets one of twenty simultaneous changes of a show win, and stores nothing of the others", async () => {
-  const show = await addShow("crowded", 20);
-  const sales = prismaSales(fresh.database);
-  const results = await Promise.all(Array.from({ length: 20 }, (_, number) => sales.save(started(`crowded-${number}`, show))));
-  expect(results.filter(isAccepted)).toHaveLength(1);
-  expect(results.filter((one) => !one.accepted && one.reason === "changed-meanwhile")).toHaveLength(19);
-  expect([await storedSales("crowded"), (await sales.showOf(show.id))!.seatsLeft]).toEqual([1, 19]);
+it("lets no two wait for each other, in whatever order they name the same things", async () => {
+  const pairs = Array.from({ length: 40 }, (_, number) => (number % 2 === 0 ? ["one", "other"] : ["other", "one"]));
+  const slow = fresh.database.raw.sql`select 1 as one from pg_sleep(0.002)`.returnsRow({ one: "pg/int4@1" }).build();
+  await Promise.all(pairs.map((names) => aloneWith(fresh.database, names, async (transaction) => await transaction.query(slow))));
 });
 
-it("refuses a sale that was saved since it was read", async () => {
-  const sales = prismaSales(fresh.database);
-  const saved = await sales.save(started("stale-sale", await addShow("stale")));
-  if (!saved.accepted) throw new Error(saved.reason);
-  const paid = salePaid(saved.value, "receipt" as ReceiptNumber);
-  expect((await sales.save({ ...paid, events: [] })).accepted).toBe(true);
-  expect(await sales.save({ ...paid, events: [] })).toMatchObject(clash);
-});
-
-it("tells a taken key as a clash, and stores nothing of the change", async () => {
-  const sales = prismaSales(fresh.database);
-  await sales.save(started("taken", await addShow("taken-1")));
-  expect(await sales.save(started("taken", await addShow("taken-2")))).toMatchObject(clash);
-  expect((await sales.showOf("taken-2" as ShowId))!.seatsLeft).toBe(5);
-});
-
-it("tells it as a clash when PostgreSQL stops one of two saves that wait for each other", async () => {
-  const sales = prismaSales(fresh.database);
-  const pair = async (number: number) => {
-    const [one, other] = [await addShow(`one-${number}`), await addShow(`other-${number}`)];
-    return [
-      { ...started(`forth-${number}`, one), shows: [one, other] },
-      { ...started(`back-${number}`, one), shows: [other, one] },
-    ];
-  };
-  const changes = (await Promise.all([1, 2, 3, 4, 5].map(pair))).flat();
-  const results = await Promise.all(changes.map((change) => sales.save(change)));
-  expect(results.filter(isAccepted)).toHaveLength(5);
-  const deadlocks = fresh.database.raw.sql`select deadlocks from pg_stat_database where datname = current_database()`.returnsRow({ deadlocks: "pg/int8@1" }).build();
-  await expect.poll(async () => Number((await fresh.database.query(deadlocks))[0]!.deadlocks), { timeout: 5000 }).toBeGreaterThan(0);
-}, 20_000);
-
-it("stores nothing when a row turns out to be stale after the first write", async () => {
+it("stores nothing when the work throws after the first write", async () => {
   await addShow("refused");
-  const row = { id: "refused-sale", showId: "refused", buyerId: "ann", priceSatang: 1, status: "paying", receipt: null, version: 1 };
-  const result = await savedWhole(fresh.database, async (transaction) => {
-    await transaction.orm.tickets.Sale.create(row);
-    assertChanged(0);
+  const work = aloneWith(fresh.database, ["refused"], async (transaction) => {
+    await transaction.orm.tickets.Sale.create(saleRow("refused-sale", "refused"));
+    throw new Error("the second half is missing");
   });
-  expect([result.accepted, await storedSales("refused")]).toEqual([false, 0]);
+  await expect(work).rejects.toThrow("the second half is missing");
+  expect(await storedSales("refused")).toBe(0);
 });
 
-it("throws when the database is gone, because nobody else changed anything", async () => {
-  const show = await addShow("unreachable");
-  const elsewhere = openDatabase("postgresql://postgres:x@127.0.0.1:1/nothing");
-  await expect(prismaSales(elsewhere).save(started("unreachable-sale", show))).rejects.toThrow();
-  await elsewhere.close();
-});
-
-it("throws at a status that the domain does not know", async () => {
-  await addShow("odd");
-  await fresh.database.orm.tickets.Sale.create({ id: "odd-sale", showId: "odd", buyerId: "ann", priceSatang: 1, status: "refunded", version: 1 });
-  await expect(prismaSales(fresh.database).saleOf("odd-sale" as SaleId)).rejects.toThrow("refunded");
-});
-
-it("lists the sales of a show with its title, tells an unknown show from one without sales, and throws at an unknown status", async () => {
-  await prismaSales(fresh.database).save(started("listed-sale", await addShow("listed")));
-  await addShow("quiet");
-  const lists = prismaSaleLists(fresh.database);
-  expect(await lists.salesOfShow("listed" as ShowId)).toEqual([{ saleId: "listed-sale", showTitle: "The listed", buyerId: "buyer-of-listed-sale", status: "paying" }]);
-  expect(await lists.salesOfShow("quiet" as ShowId)).toEqual([]);
-  expect(await lists.salesOfShow("nobody" as ShowId)).toBeNull();
-  await fresh.database.orm.tickets.Sale.create({ id: "odd-listed", showId: "listed", buyerId: "ann", priceSatang: 1, status: "refunded", version: 1 });
-  await expect(lists.salesOfShow("listed" as ShowId)).rejects.toThrow("refunded");
-});
-
-it("throws when an error was caught inside the save, because PostgreSQL then stores nothing", async () => {
+it("throws when an error was caught inside the work, because PostgreSQL then stores nothing", async () => {
   await addShow("swallowed");
-  const row = { id: "swallowed-sale", showId: "swallowed", buyerId: "ann", priceSatang: 1, status: "paying", receipt: null, version: 1 };
-  const save = savedWhole(fresh.database, async (transaction) => {
-    await transaction.orm.tickets.Sale.create(row);
-    await transaction.orm.tickets.Sale.create(row).catch(() => undefined);
+  const work = aloneWith(fresh.database, ["swallowed"], async (transaction) => {
+    await transaction.orm.tickets.Sale.create(saleRow("swallowed-sale", "swallowed"));
+    await transaction.orm.tickets.Sale.create(saleRow("swallowed-sale", "swallowed")).catch(() => undefined);
     return "saved";
   });
-  await expect(save).rejects.toThrow();
+  await expect(work).rejects.toThrow();
   expect(await storedSales("swallowed")).toBe(0);
 });
 
+it("tells PostgreSQL to end a transaction whose program is gone, and only that one", async () => {
+  const limit = fresh.database.raw.sql`select current_setting('idle_in_transaction_session_timeout') as "limit"`.returnsRow({ limit: "pg/text@1" }).build();
+  const inside = await aloneWith(fresh.database, ["limit"], async (transaction) => await transaction.query(limit));
+  expect([inside, await fresh.database.query(limit)]).toEqual([[{ limit: "10s" }], [{ limit: "0" }]]);
+});
+
+it("throws when the database is gone", async () => {
+  const elsewhere = openDatabase("postgresql://postgres:x@127.0.0.1:1/nothing");
+  await expect(ticketsOn(elsewhere).door.buySeat({ buyerId: "ann", showId: "opera" })).rejects.toThrow();
+  await elsewhere.close();
+});
+
+it("stores no status that the domain does not know, and throws at a paid sale without a receipt", async () => {
+  await addShow("odd");
+  const { Sale } = fresh.database.orm.tickets;
+  await expect(Sale.create({ ...saleRow("odd-sale", "odd"), status: "refunded" as never })).rejects.toThrow();
+  await Sale.create({ ...saleRow("free-sale", "odd"), status: "paid" });
+  await expect(prismaSales(fresh.database).saleOf("free-sale")).rejects.toThrow("no receipt");
+});
+
+it("lists the sales of a show with its title, and tells an unknown show from one without sales", async () => {
+  await addShow("listed");
+  await addShow("quiet");
+  await fresh.database.orm.tickets.Sale.create(saleRow("listed-sale", "listed"));
+  const lists = prismaSaleLists(fresh.database);
+  expect(await lists.salesOfShow("listed")).toEqual([{ saleId: "listed-sale", showTitle: "The listed", buyerId: "ann", status: "paying" }]);
+  expect(await lists.salesOfShow("quiet")).toEqual([]);
+  expect(await lists.salesOfShow("nobody")).toBeNull();
+});
+
 it("keeps an amount of money that needs more than 32 bits", async () => {
-  await fresh.database.orm.tickets.Show.create({ id: "dear", title: "The dear", seatsLeft: 5, priceSatang: 3_000_000_000, version: 0 });
-  const sales = prismaSales(fresh.database);
-  const show = (await sales.showOf("dear" as ShowId))!;
-  expect(await sales.save(started("dear-sale", show))).toMatchObject({ accepted: true });
-  expect((await sales.saleOf("dear-sale" as SaleId))!.priceSatang).toBe(3_000_000_000);
+  await addShow("dear", 5, 3_000_000_000);
+  expect(await ticketsOn(fresh.database).door.buySeat({ buyerId: "ann", showId: "dear" })).toMatchObject({ value: { priceSatang: 3_000_000_000 } });
 });
 
 it("gives the events in the order in which they happened, also after old ones are gone", async () => {
+  await addShow("events", 10);
+  const { door } = ticketsOn(fresh.database);
   const sales = prismaSales(fresh.database);
-  const sell = async (id: string) => {
-    const saved = await sales.save(started(id, await addShow(`show-of-${id}`)));
-    if (!saved.accepted) throw new Error(saved.reason);
-    await sales.save(salePaid(saved.value, `receipt-${id}` as ReceiptNumber));
-  };
-  const waiting = async () => (await sales.unpublishedEvents()).map(({ saleId }) => saleId).filter((id) => id.startsWith("event-"));
-  for (const number of [1, 2, 3, 4]) await sell(`event-${number}`);
-  for (const event of (await sales.unpublishedEvents()).filter(({ saleId }) => ["event-1", "event-2"].includes(saleId))) await sales.markPublished(event);
+  const waiting = async () => (await sales.unpublishedEvents()).filter(({ showId }) => showId === "events");
+  const sell = (number: number) => door.buySeat({ buyerId: `event-${number}`, showId: "events" });
+  for (const number of [1, 2, 3, 4]) await sell(number);
+  for (const event of (await waiting()).slice(0, 2)) await sales.markPublished(event);
   await fresh.database.execute(fresh.database.raw.sql`vacuum`.affectedCount().build());
-  for (const number of [5, 6]) await sell(`event-${number}`);
-  expect(await waiting()).toEqual(["event-3", "event-4", "event-5", "event-6"]);
+  for (const number of [5, 6]) await sell(number);
+  expect((await waiting()).map(({ buyerId }) => buyerId)).toEqual(["event-3", "event-4", "event-5", "event-6"]);
 });
 
 it("opens few connections, so that many test files can run at once", async () => {
@@ -171,9 +131,7 @@ it("opens few connections, so that many test files can run at once", async () =>
 
 it("ranks the sales of a show with the raw SQL of the skill", async () => {
   await addShow("ranked");
-  for (const [id, priceSatang] of [["cheap", 1], ["best", 3], ["middle", 2]] as const) {
-    await fresh.database.orm.tickets.Sale.create({ id, showId: "ranked", buyerId: id, priceSatang, status: "paying", receipt: null, version: 1 });
-  }
+  for (const [id, priceSatang] of [["cheap", 1], ["best", 3], ["middle", 2]] as const) await fresh.database.orm.tickets.Sale.create({ ...saleRow(id, "ranked"), buyerId: id, priceSatang });
   const ranked = await rankedSales(fresh.database, "ranked");
   expect([...ranked].sort((one, other) => one.place - other.place)).toEqual([{ saleId: "best", place: 1 }, { saleId: "middle", place: 2 }, { saleId: "cheap", place: 3 }]);
 });

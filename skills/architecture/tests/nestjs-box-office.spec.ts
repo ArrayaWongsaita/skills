@@ -1,4 +1,5 @@
 // The server of arch-nestjs/SKILL.md with both modules in memory, run by test_nestjs.py.
+import { randomUUID } from "node:crypto";
 import { Logger } from "@nestjs/common";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createBoxOffice } from "#hosts/box-office.modules";
@@ -7,7 +8,6 @@ import { runOnce } from "#hosts/nestjs-server.host";
 import { inMemoryPoints } from "#modules/rewards/infrastructure/in-memory/points.adapter";
 import { inMemorySales } from "#modules/tickets/infrastructure/in-memory/sales.adapter";
 import { accept, reject } from "#shared/result";
-import { randomIdentifier } from "#shared/system.adapters";
 
 beforeEach(() => Logger.overrideLogger(false));
 let close: (() => Promise<void>) | undefined;
@@ -17,12 +17,12 @@ type Stores = Parameters<typeof createBoxOffice>[0];
 
 async function openBoxOffice(changed: Partial<Stores> = {}) {
   const people = new Map([["t-ann", "ann"], ["t-ben", "ben"], ["t-c%2Fd", "cat"]]);
-  const show = (id: string, seatsLeft: number) => ({ id, seatsLeft, priceSatang: 5000, version: 0 }) as never;
+  const show = (id: string, seats: number) => ({ id, seats, priceSatang: 5000 });
   const boxOffice = createBoxOffice({
     sales: inMemorySales([show("opera", 5), show("circus", 0)]),
     points: inMemoryPoints(),
     payments: { charge: async ({ reference }) => accept(`receipt-${reference}` as never) },
-    ids: { nextSaleId: randomIdentifier },
+    ids: { nextSaleId: randomUUID },
     ...changed,
   });
   const sessions = { personOf: async (token: string) => people.get(token) ?? null, end: async (token: string) => void people.delete(token) };

@@ -1,5 +1,6 @@
 // The server of arch-nestjs/SKILL.md on PostgreSQL, and the program that `pnpm build` makes. Run by test_nestjs.py.
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type AddressInfo } from "node:net";
 import { expect, it } from "vitest";
@@ -10,13 +11,12 @@ import { onOneCopy } from "#hosts/one-copy.host";
 import { prismaPoints } from "#modules/rewards/infrastructure/prisma/points.adapter";
 import { prismaSales } from "#modules/tickets/infrastructure/prisma/sales.adapter";
 import { accept, isAccepted } from "#shared/result";
-import { randomIdentifier } from "#shared/system.adapters";
 import { openDatabase } from "../src/prisma/database";
 import { freshDatabase } from "../src/prisma/test-database";
 
 const fresh = freshDatabase();
 const pause = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-const addShow = (id: string, seatsLeft = 50) => fresh.database.orm.tickets.Show.create({ id, title: id, seatsLeft, priceSatang: 100, version: 0 });
+const addShow = (id: string, seats = 50) => fresh.database.orm.tickets.Show.create({ id, title: id, seats, priceSatang: 100 });
 
 async function until(check: () => Promise<boolean>) {
   for (let tries = 0; tries < 400; tries += 1) {
@@ -35,15 +35,13 @@ it.each([[1, false], [3, false], [3, true]])("%i copies, one at a time: %s, brin
     const points = prismaPoints(database);
     const addOnce: typeof points.addOnce = (reference, ...rest) => (sent.push(reference), points.addOnce(reference, ...rest));
     const payments = { charge: async ({ reference }: { reference: string }) => accept(`receipt-${reference}` as never) };
-    const boxOffice = createBoxOffice({ sales: prismaSales(database), points: { ...points, addOnce }, payments, ids: { nextSaleId: randomIdentifier } });
+    const boxOffice = createBoxOffice({ sales: prismaSales(database), points: { ...points, addOnce }, payments, ids: { nextSaleId: randomUUID } });
     const jobs = boxOfficeJobs(boxOffice, 5).map((job) => (isLocked ? { ...job, run: () => onOneCopy(database, job.name, job.run) } : job));
     return { boxOffice, database, jobs: startJobs(jobs) };
   });
   const buyers = Array.from({ length: 20 }, (_, index) => `buyer-${show}-${index}`);
-  await Promise.all(buyers.map(async (buyerId, index) => {
-    const { tickets } = opened[index % copies]!.boxOffice;
-    while (!isAccepted(await tickets.buySeat({ buyerId, showId: show }))) await pause(Math.random() * 20);
-  }));
+  const bought = await Promise.all(buyers.map((buyerId, index) => opened[index % copies]!.boxOffice.tickets.buySeat({ buyerId, showId: show })));
+  expect(bought.filter(isAccepted)).toHaveLength(buyers.length);
   await until(async () => (await fresh.database.orm.tickets.SeatSoldEvent.all()).length === 0);
   await Promise.all(opened.map(async ({ jobs, database }) => (await jobs.stop(), database.close())));
 

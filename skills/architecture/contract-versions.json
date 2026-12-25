@@ -16,9 +16,9 @@
    "note": "a table of routes for every HTTP stack"
   },
   {
-   "version": "1.2.0",
-   "hash": "b2b8a9f270a6eed94683a43773483f3ac8388545f7517b10803c205f95d0cd6d",
-   "note": "no spell checker, and a use case may take only its needs"
+   "version": "2.0.0",
+   "hash": "d9f9f0bbc6a4228ad4c4c1168bd2cefd207a2e552733b9926c8d1004483b1187",
+   "note": "an identifier needs no conversion, each thing is tested once, no .contract files, no spell checker, and a use case may take only its needs"
   }
  ]
 }

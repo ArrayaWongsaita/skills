@@ -5,7 +5,7 @@ description: Use when a module of an architecture project keeps its data in Post
 
 # Prisma and PostgreSQL
 
-A module that works in memory gets a store in PostgreSQL behind the same port. Its domain and its use cases do not change for that. This skill says where things go, which way of reading to use, and how the tables of each module stay its own. `arch-application` says what a `save` promises; the contract, `docs/architecture/contract.md`, has the layout.
+This skill says where things go, which way of reading to use, and how the tables of each module stay its own. `arch-application` says what a `change` promises; the contract, `docs/architecture/contract.md`, has the layout.
 
 ## 1. Connect
 
@@ -29,25 +29,30 @@ Each module has one file, `src/prisma/<module>.prisma`, with one namespace of th
 // src/prisma/tickets.prisma
 // use prisma-8
 
+enum SaleStatus {
+  @@type("pg/text@1")
+  paying   = "paying"
+  paid     = "paid"
+  declined = "declined"
+}
+
 namespace tickets {
   model Show {
     id          String @id
     title       String
-    seatsLeft   Int
+    seats       Int
     priceSatang BigInt(as: number)
-    version     Int
     sales       Sale[]
   }
 
   model Sale {
-    id          String  @id
+    id          String     @id
     showId      String
     buyerId     String
     priceSatang BigInt(as: number)
-    status      String
+    status      SaleStatus
     receipt     String?
-    version     Int
-    show        Show    @relation(fields: [showId], references: [id])
+    show        Show       @relation(fields: [showId], references: [id])
 
     @@index([showId, buyerId])
   }
@@ -63,64 +68,43 @@ namespace tickets {
 
 - What belongs to another module is a plain id without a relation, such as `buyerId`. No query touches the tables of another module: ask its public API, once for the whole list and not once for each row. `src/prisma/module-tables.spec.ts` reports what crosses.
 - Money and other large numbers are `BigInt(as: number)`. An `Int` ends at 2,147,483,647, which is about 21 million baht in satang.
-- The unpublished events are a table of the module, because they are saved with the change. `position` keeps their order, which a table alone does not. When one sale can have events of several kinds, the unique key is the name of the event and `saleId` together; otherwise the second event refuses the save.
-- What makes two requests the same gets a unique key when no guard protects it. The use case then reads by that key first: without it, the second request is told `changed-meanwhile` each time it asks.
+- A text that is one of a few, such as a status, is an `enum`: the database refuses any other, and the row has the type that the domain expects. Prisma 8.0 wants it above the namespace, so its name must be free in the whole program: `SaleStatus`, not `Status`.
+- The unpublished events are a table of the module, because they are saved with the change. `position` keeps their order, which a table alone does not. When one sale can have events of several kinds, the unique key is the name of the event and `saleId` together; otherwise the second event breaks the change.
 
 ## 3. The store
 
-`src/prisma/database.ts` has the three parts that every store needs. `savedWhole` runs the save in one transaction and answers `changed-meanwhile` when someone else was faster: a version that is gone, a unique key that is taken, a transaction that PostgreSQL stopped. Any other error is thrown, because nobody else changed anything.
+`change` runs inside `aloneWith` from `src/prisma/database.ts`: one transaction, that waits for every other one with a name in common, also of another copy of the program. In it the store finds, asks the domain, and saves:
 
 ```typescript
 // src/modules/tickets/infrastructure/prisma/sales.adapter.ts
-import { assertChanged, savedWhole, type Database } from "../../../../prisma/database";
+import type { Scalars } from "@prisma/orm-postgres/components/runtime";
+import { isAccepted } from "#shared/result";
+import type { Models } from "../../../../prisma/contract.d";
+import { aloneWith, type Database, type Transaction } from "../../../../prisma/database";
 import type { Sales } from "../../application/tickets.ports";
-import { isPaid, isPaying, type PaidSale, type PayingSale, type ReceiptNumber, type Sale, type SeatSold, type Show } from "../../domain/sale.entity";
-
-type ShowRow = { readonly id: string; readonly seatsLeft: number; readonly priceSatang: number; readonly version: number };
-type SaleRow = { readonly id: string; readonly showId: string; readonly buyerId: string; readonly priceSatang: number; readonly status: string; readonly receipt: string | null; readonly version: number };
-type EventRow = { readonly saleId: string; readonly showId: string; readonly buyerId: string };
+import { isPaid, type BuyerAtShow, type BuyerId, type Sale, type SaleChange, type ShowId } from "../../domain/sale.entity";
 
 export function prismaSales(database: Database): Sales {
-  const { Show, Sale, SeatSoldEvent } = database.orm.tickets;
+  const { Sale, SeatSoldEvent } = database.orm.tickets;
 
   return {
-    async showOf(showId) {
-      const row = await Show.where({ id: showId }).first();
-      return row === null ? null : showFrom(row);
-    },
-    async showOfSale(sale) {
-      const row = await Show.where({ id: sale.showId }).first();
-      if (row === null) throw new Error(`The show of sale ${sale.id} is gone`);
-      return showFrom(row);
-    },
+    change: ({ showId, buyerId }, decide) =>
+      aloneWith(database, [showId, buyerId], async (transaction) => {
+        const decision = decide(await buyerAtShow(transaction, showId, buyerId));
+        if (isAccepted(decision)) await saveChange(transaction, decision.value);
+        return decision;
+      }),
     async saleOf(saleId) {
       const row = await Sale.where({ id: saleId }).first();
       return row === null ? null : saleFrom(row);
     },
-    async saleOfBuyer(showId, buyerId) {
-      const rows = await Sale.where({ showId, buyerId }).all();
-      return rows.map(saleFrom).find(isOpen) ?? null;
-    },
-    save: ({ sale, shows, events }) =>
-      savedWhole(database, async (transaction) => {
-        const { Show, Sale, SeatSoldEvent } = transaction.orm.tickets;
-        for (const { id, version, seatsLeft, priceSatang } of shows) {
-          assertChanged(await Show.where({ id, version }).updateAndCount({ seatsLeft, priceSatang, version: version + 1 }));
-        }
-        const { version } = sale;
-        const row = { ...sale, receipt: isPaid(sale) ? sale.receipt : null, version: version + 1 };
-        if (version === 0) await Sale.create(row);
-        else assertChanged(await Sale.where({ id: sale.id, version }).updateAndCount(row));
-        for (const { saleId, showId, buyerId } of events) await SeatSoldEvent.create({ saleId, showId, buyerId });
-        return { ...sale, version: version + 1 };
-      }),
     async unfinishedSales() {
       const rows = await Sale.where({ status: "paying" }).all();
-      return rows.map(saleFrom).filter(isPaying);
+      return rows.map((row) => ({ ...row, status: "paying" }));
     },
     async unpublishedEvents() {
       const rows = await SeatSoldEvent.orderBy((event) => event.position.asc()).all();
-      return rows.map(eventFrom);
+      return rows.map(({ saleId, showId, buyerId }) => ({ name: "seat-sold", saleId, showId, buyerId }));
     },
     async markPublished({ saleId }) {
       await SeatSoldEvent.where({ saleId }).deleteAll();
@@ -128,36 +112,30 @@ export function prismaSales(database: Database): Sales {
   };
 }
 
-function showFrom({ id, seatsLeft, priceSatang, version }: ShowRow): Show {
-  return { id: id as Show["id"], seatsLeft, priceSatang, version };
+async function buyerAtShow(transaction: Transaction, showId: ShowId, buyerId: BuyerId): Promise<BuyerAtShow> {
+  const { Show, Sale } = transaction.orm.tickets;
+  const { seatsTaken } = await Sale.where({ showId }).where((sale) => sale.status.neq("declined")).aggregate((sales) => ({ seatsTaken: sales.count() }));
+  const rows = await Sale.where({ showId, buyerId }).all();
+  return { show: await Show.where({ id: showId }).first(), seatsTaken, salesOfBuyer: rows.map(saleFrom) };
 }
 
-function saleFrom({ id, showId, buyerId, priceSatang, status, receipt, version }: SaleRow): Sale {
-  const sale = { id: id as Sale["id"], showId: showId as Sale["showId"], buyerId: buyerId as Sale["buyerId"], priceSatang, version };
-  const known = saleStatusFrom(status, id);
-  if (known !== "paid") return { ...sale, status: known };
-  if (receipt === null) throw new Error(`The sale ${id} is paid and has no receipt`);
-  return { ...sale, status: known, receipt: receipt as ReceiptNumber };
+async function saveChange(transaction: Transaction, { sale, events }: SaleChange): Promise<void> {
+  const { Sale, SeatSoldEvent } = transaction.orm.tickets;
+  const row = { ...sale, receipt: isPaid(sale) ? sale.receipt : null };
+  await Sale.upsert({ create: row, update: row });
+  for (const { saleId, showId, buyerId } of events) await SeatSoldEvent.create({ saleId, showId, buyerId });
 }
 
-export function saleStatusFrom(status: string, saleId: string): Sale["status"] {
-  if (status === "paying" || status === "paid" || status === "declined") return status;
-  throw new Error(`The sale ${saleId} is stored with the status ${status}`);
-}
-
-function eventFrom({ saleId, showId, buyerId }: EventRow): SeatSold {
-  return { name: "seat-sold", saleId: saleId as SeatSold["saleId"], showId: showId as SeatSold["showId"], buyerId: buyerId as SeatSold["buyerId"] };
-}
-
-function isOpen(sale: Sale): sale is PayingSale | PaidSale {
-  return isPaying(sale) || isPaid(sale);
+function saleFrom({ status, receipt, ...sale }: Scalars<Models.tickets_Sale>): Sale {
+  if (status !== "paid") return { ...sale, status };
+  if (receipt === null) throw new Error(`The sale ${sale.id} is paid and has no receipt`);
+  return { ...sale, status, receipt };
 }
 ```
 
-- Every update has `id` and `version` in its `where`, and its count goes through `assertChanged`. Write the guard first.
-- Inside `savedWhole` use only `transaction`, never `database`, and call nothing outside. Never catch an error there: after the first one PostgreSQL stores nothing of the transaction, so `savedWhole` throws. To leave out a row that exists, look for it first.
-- A row becomes a domain type in one function for each type, field by field. A value that the domain does not know is an error, not a cast. When the domain has a function that makes the value, such as `feeFrom`, use it.
-- A column that the domain does not have, such as `title`, is left alone by `save`.
+- **Every name in `about` goes to `aloneWith`,** and everything that is read there hangs on one of these names. A request that changes the same rows under other names does not wait.
+- Inside `aloneWith` use only `transaction`, never `database`: each one that waits keeps a connection, and when all are taken, a query outside the transaction waits for ever. Never catch an error there: after the first one PostgreSQL stores nothing, so `aloneWith` throws.
+- A row whose columns are the fields of the domain type needs no function: `show` above is a `Show`. Write one when the types differ, as for a sale, whose receipt belongs to one status. Then a value that the domain does not know is an error, not a cast. When the domain has a function that makes the value, such as `feeFrom`, use it.
 
 ## 4. Which way to read
 
@@ -170,19 +148,14 @@ function isOpen(sale: Sale): sale is PayingSale | PaidSale {
 
 **A list reads all its tables of the module in one statement.** Never read the show first and its sales afterwards, and put them together in code: the two answers are from different moments. This also holds when the use case has to know whether the show exists. Start the join at the show with `outerLeftJoin`: no row means that there is no such show, and a row without a sale means that it has none yet. With thousands of rows, `include` took more than twice the time of a join.
 
-A list for a screen has a port of its own beside the store, because it shows columns that no decision needs. The use case calls only this port, not the store as well. The port gives the view itself, with a moment as ISO text, so that a new field has two places: the view and the query. The use case adds only what a rule works out, such as the days that are left:
-
-```typescript
-// add to src/modules/tickets/application/sale.view.ts
-export type ListedSaleView = { readonly saleId: string; readonly showTitle: string; readonly buyerId: string; readonly status: "paying" | "paid" | "declined" };
-```
+A list for a screen has a port of its own beside the store, because it shows columns that no decision needs. The use case calls only this port, not the store as well. The port gives the rows as the query finds them, with a moment as a `Date`. The use case makes the view of each, and adds what a rule works out: `{ ...loan, dueAt: loan.dueAt.toISOString(), daysLeft: daysLeftOf(loan.dueAt, now) }`. So neither the port nor the query changes for a field that is worked out:
 
 ```typescript
 // add to src/modules/tickets/application/tickets.ports.ts
-import type { ListedSaleView } from "./sale.view";
+export type ListedSale = { readonly saleId: SaleId; readonly showTitle: string; readonly buyerId: BuyerId; readonly status: Sale["status"] };
 
 /** Gives null when there is no such show, and an empty list when it has no sales yet. */
-export type SaleLists = { salesOfShow(showId: ShowId): Promise<readonly ListedSaleView[] | null> };
+export type SaleLists = { salesOfShow(showId: ShowId): Promise<readonly ListedSale[] | null> };
 ```
 
 ```typescript
@@ -190,7 +163,7 @@ export type SaleLists = { salesOfShow(showId: ShowId): Promise<readonly ListedSa
 import { isEmpty } from "#shared/words";
 import type { Database } from "../../../../prisma/database";
 import type { SaleLists } from "../../application/tickets.ports";
-import { saleStatusFrom } from "./sales.adapter";
+import type { Sale } from "../../domain/sale.entity";
 
 export function prismaSaleLists(database: Database): SaleLists {
   const { Sale, Show } = database.sql.tickets;
@@ -209,7 +182,7 @@ export function prismaSaleLists(database: Database): SaleLists {
       return rows.flatMap(({ showTitle, saleId, buyerId, status }) => {
         if (saleId === null) return [];
         if (buyerId === null || status === null) throw new Error(`The sale ${saleId} has no buyer or no status`);
-        return [{ showTitle, saleId, buyerId, status: saleStatusFrom(status, saleId) }];
+        return [{ showTitle, saleId, buyerId, status: status as Sale["status"] }];
       });
     },
   };
@@ -218,7 +191,7 @@ export function prismaSaleLists(database: Database): SaleLists {
 
 Only the missing id says that there is no sale. For the builder every column of the other side can be `null`; a row is never left out because of another column.
 
-The builder checks names and types when it compiles, so these rows need no Zod. A text that means one of a few values, such as the status, goes through the same check as in the store. When the list needs names that another module owns, the use case takes the ids from this list and asks once, through a port that `infrastructure/<other module>/` provides.
+The builder checks names and types when it compiles, so these rows need no Zod. It gives an `enum` as `string`: cast it, because the database has refused every other text. When the list needs names that another module owns, the use case takes the ids from this list and asks once, through a port that `infrastructure/<other module>/` provides.
 
 Raw SQL is not checked by anyone: a wrong type gives a wrong value or `null`, without an error. So the adapter declares the columns and Zod checks every row (`pnpm add zod`). Values go in as `${value}`, never into the text. A JSON column is checked the same way.
 
@@ -239,60 +212,49 @@ In `src/hosts/<system>.modules.ts`, `openDatabase(url)` stands where the stores 
 
 ## 6. Tests on the real database
 
-The tests of the store and of the module run on PostgreSQL. There is no second store in memory and no list of tests that two stores share:
+The tests of the module run on PostgreSQL, through its door:
 
 ```typescript
-// src/modules/tickets/infrastructure/prisma/sales.adapter.spec.ts
-import { all } from "@prisma/orm-postgres/orm-client";
-import { beforeEach, expect, it } from "vitest";
-import { isAccepted } from "#shared/result";
-import { freshDatabase } from "../../../../prisma/test-database";
-import { salePaid, saleStarted, type ReceiptNumber, type ShowId } from "../../domain/sale.entity";
-import { prismaSales } from "./sales.adapter";
+// src/modules/tickets/tickets.public-api.spec.ts
+import { randomUUID } from "node:crypto";
+import { expect, it } from "vitest";
+import { accept, isAccepted } from "#shared/result";
+import { freshDatabase } from "../../prisma/test-database";
+import { prismaSales } from "./infrastructure/prisma/sales.adapter";
+import { createTickets } from "./tickets.public-api";
 
 const fresh = freshDatabase();
-const opera = "opera" as ShowId;
 
-beforeEach(async () => {
-  const { Show, Sale, SeatSoldEvent } = fresh.database.orm.tickets;
-  for (const table of [SeatSoldEvent, Sale, Show]) await table.where(all()).deleteAll();
-  await Show.create({ id: opera, title: "The opera", seatsLeft: 5, priceSatang: 10_000, version: 0 });
-});
-
-async function startedSale(id: string) {
-  const show = await prismaSales(fresh.database).showOf(opera);
-  const started = saleStarted({ id, showId: opera, buyerId: `buyer-of-${id}` } as never, show);
-  if (!isAccepted(started)) throw new Error(started.reason);
-  return started.value;
+async function boxOfficeFor(showId: string, seats: number) {
+  await fresh.database.orm.tickets.Show.create({ id: showId, title: showId, seats, priceSatang: 10_000 });
+  const charged = new Set<string>();
+  const published: string[] = [];
+  const tickets = createTickets({
+    sales: prismaSales(fresh.database),
+    payments: { charge: async ({ reference }) => (charged.add(reference), accept(`receipt-${reference}`)) },
+    announcements: { publish: async (event) => void published.push(event.showId) },
+    ids: { nextSaleId: randomUUID },
+  });
+  return { tickets, charged, published };
 }
 
-it("lets one of many simultaneous changes win, and stores nothing of the others", async () => {
-  const sales = prismaSales(fresh.database);
-  const changes = await Promise.all(["a", "b", "c", "d"].map(startedSale));
-  const results = await Promise.all(changes.map((change) => sales.save(change)));
-  expect(results.filter(isAccepted)).toHaveLength(1);
-  expect(await sales.unfinishedSales()).toHaveLength(1);
-  expect(await sales.showOf(opera)).toMatchObject({ seatsLeft: 4, version: 1 });
+it("sells the last seat to one of twenty who ask at once, and charges nobody else", async () => {
+  const { tickets, charged } = await boxOfficeFor("opera", 1);
+  const answers = await Promise.all(Array.from({ length: 20 }, (_, number) => tickets.buySeat({ showId: "opera", buyerId: `buyer-${number}` })));
+  expect([answers.filter(isAccepted).length, charged.size]).toEqual([1, 1]);
 });
 
-it("keeps the events in their order until they are published", async () => {
-  const sales = prismaSales(fresh.database);
-  for (const id of ["first", "second"]) {
-    const saved = await sales.save(await startedSale(id));
-    if (!isAccepted(saved)) throw new Error(saved.reason);
-    await sales.save(salePaid(saved.value, `receipt-${id}` as ReceiptNumber));
-  }
-  const events = await sales.unpublishedEvents();
-  expect(events.map(({ saleId }) => saleId)).toEqual(["first", "second"]);
-  await sales.markPublished(events[0]!);
-  expect(await sales.unpublishedEvents()).toEqual([events[1]]);
+it("sells one seat to a buyer who asks twenty times at once, and tells it once", async () => {
+  const { tickets, charged, published } = await boxOfficeFor("circus", 5);
+  const answers = await Promise.all(Array.from({ length: 20 }, () => tickets.buySeat({ showId: "circus", buyerId: "ann" })));
+  await tickets.publishEvents();
+  expect([answers.filter(isAccepted).length, charged.size, published.filter((id) => id === "circus").length]).toEqual([20, 1, 1]);
 });
 ```
 
 - `freshDatabase()` builds a database for this test file with the migrations, and drops it at the end. A run that is stopped halfway leaves one named `test_…` behind, which nothing reads. A test of the host gives it `fresh.url`.
-- On a real database nobody knows which of two requests wins. Count: one accepted, one charge, one seat less. Do not expect the first one to win, or an id that the winner has made.
-- Run the clash tests of `arch-application` through the public API, with more requests at once than there are seats.
-- Test a list with rows, one without rows, and one of something that does not exist.
+- On a real database nobody knows which of two requests wins. Count: one accepted, one charge. Do not expect the first one to win, or an id that the winner has made.
+- An adapter has a `.spec` of its own only for its queries. Test a list with rows, one without rows, and one of something that does not exist.
 
 ## 7. Change a table
 
@@ -326,10 +288,10 @@ const beforeHalls = freshDatabase("20260301T0900_first");
 
 it("puts the shows that exist into the main hall and keeps the rest of them", async () => {
   const { database, migrateTo } = beforeHalls;
-  await database.execute(database.raw.sql`insert into "tickets"."Show" ("id", "title", "seatsLeft", "priceSatang", "version") values ('old', 'Old', 5, 100, 3)`.affectedCount().build());
+  await database.execute(database.raw.sql`insert into "tickets"."Show" ("id", "title", "seats", "priceSatang") values ('old', 'Old', 5, 100)`.affectedCount().build());
   await migrateTo("20260415T1030_hall");
-  const shows = database.raw.sql`select "title", "hall", "version" from "tickets"."Show"`.returnsRow({ title: "pg/text@1", hall: "pg/text@1", version: "pg/int4@1" }).build();
-  expect(await database.query(shows)).toEqual([{ title: "Old", hall: "main", version: 3 }]);
+  const shows = database.raw.sql`select "title", "hall", "seats" from "tickets"."Show"`.returnsRow({ title: "pg/text@1", hall: "pg/text@1", seats: "pg/int4@1" }).build();
+  expect(await database.query(shows)).toEqual([{ title: "Old", hall: "main", seats: 5 }]);
 });
 ```
 

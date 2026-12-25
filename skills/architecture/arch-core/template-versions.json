@@ -16,7 +16,7 @@
   "b55572f027b0a5b5c6e17c969a1403c5ceeda1396f6cf1b15ed6aa7b9fbf7879",
   "fd782acea833506854b5db3c6f5d30dffae4621b42c8936bb0318e4178707d95",
   "925a88736c5784c95dcedc4f3e6a3cf8e4cf252fb3cbc4edb786f85138ecab79",
-  "b2b8a9f270a6eed94683a43773483f3ac8388545f7517b10803c205f95d0cd6d"
+  "d9f9f0bbc6a4228ad4c4c1168bd2cefd207a2e552733b9926c8d1004483b1187"
  ],
  "cspell.json": [
   "db3c1114e8e4101e8af1d69cc009beda67fbebfb857ee8f41d232ad798ee2019"
@@ -48,11 +48,12 @@
  ],
  "scripts/check-file-names.mjs": [
   "b2ef9abb3719a7f985d7ae2dc018c7cef9ca7fbaf0d8e9e4fa52af8ffde4702f",
-  "fc3f3509e815dbd5257a026d1d98a696b8a6e9ccbb93d0e90e26e676dacb9ee1"
+  "fc3f3509e815dbd5257a026d1d98a696b8a6e9ccbb93d0e90e26e676dacb9ee1",
+  "78c52476d737ab11bc77041da8b2d019a6e41080647d09c22dc76a5ed9f333bc"
  ],
  "scripts/house-rules.mjs": [
   "16ac8f94ccadf57715b4cfcadcc90c6aed40a53b31ddf8d916e1f94c81af3f2d",
-  "ab79de3d2c9a55896bc491f4976c0c80ca827beb78b28c8f00baae38ce3b8d23"
+  "ca9266f762f491db74447e148afbdf18939a972f2b9ddc21cac2dfbf0f346dd3"
  ],
  "src/modules/module-map.json": [
   "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
@@ -63,13 +64,15 @@
  ],
  "src/shared/http.ts": [
   "b35fb53c594f4dbcf990e88cbff3a20d14a8007d7afc44197b3277451a035831",
-  "423e0f9514f89d2f33fda3dc8e1db158f42bfd46dfa025a34c5c1377b8c14b72"
+  "423e0f9514f89d2f33fda3dc8e1db158f42bfd46dfa025a34c5c1377b8c14b72",
+  "bf7446418bb34a8b2b4949d74acfaadc572a05e142744da451348e30d8d9babc"
  ],
  "src/shared/identifier.spec.ts": [
   "29e40f0fc2dadbde88deb0709ea2d0799b4f0ea4249cc358ef6d604be838faa4"
  ],
  "src/shared/identifier.ts": [
-  "cce7bd83ef56e1245088c9561e994194f8bd37f15c21df294a65de38e399cd29"
+  "cce7bd83ef56e1245088c9561e994194f8bd37f15c21df294a65de38e399cd29",
+  "471e10ab5a32070030ee15b895065ca8b9d3b1be89aa1b74f9fdefffa3be7625"
  ],
  "src/shared/predicates/is-missing.predicate.spec.ts": [
   "7d455ba83dcbd99e6a1f2d470844a54ecb056649437dde3481a45c06912a2ea9"

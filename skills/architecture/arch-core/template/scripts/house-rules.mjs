@@ -29,11 +29,14 @@ const onlyPlainDataLeaves = {
   meta: { type: "problem", schema: [] },
   create: (context) => {
     const notPlain = new Set(["Date"]);
+    // Why: the reasons of a refusal are texts, also when the domain lists them.
+    const isPlain = (name) => name.endsWith("Rejection");
     const refuse = (node, name) => context.report({ node, message: `Return plain data (a .view.ts type), not "${name}". A moment leaves as ISO text.` });
     const check = (node) => notPlain.has(node.name) && refuse(node, node.name);
     return {
       ImportDeclaration(node) {
-        if (node.source.value.includes("/domain/")) node.specifiers.forEach((specifier) => notPlain.add(specifier.local.name));
+        if (!node.source.value.includes("/domain/")) return;
+        for (const { local } of node.specifiers) if (!isPlain(local.name)) notPlain.add(local.name);
       },
       [`${RETURN_TYPE} ${NAME_OF_A_TYPE}`]: check,
       [`${EXPORTED_TYPE} ${NAME_OF_A_TYPE}`](node) {

@@ -10,14 +10,14 @@ type Stores = Parameters<typeof createBoxOffice>[0];
 async function afterOneSale(change: (stores: Stores) => Partial<Stores> = () => ({})) {
   let lastNumber = 0;
   const stores = {
-    sales: inMemorySales([{ id: "opera", seatsLeft: 5, priceSatang: 5000, version: 0 } as never]),
+    sales: inMemorySales([{ id: "opera", seats: 5, priceSatang: 5000 }]),
     points: inMemoryPoints(),
-    payments: { charge: async ({ reference }) => accept(`receipt-${reference}` as never) },
-    ids: { nextSaleId: () => `sale-${(lastNumber += 1)}` as never },
+    payments: { charge: async ({ reference }) => accept(`receipt-${reference}`) },
+    ids: { nextSaleId: () => `sale-${(lastNumber += 1)}` },
   } satisfies Stores;
   const boxOffice = createBoxOffice({ ...stores, ...change(stores) });
   expect(await boxOffice.tickets.buySeat({ buyerId: "ann", showId: "opera" })).toMatchObject({ accepted: true });
-  const pointsOfAnn = async () => ((await boxOffice.rewards.showPoints({ customerId: "ann" })) as { value: { points: number } }).value.points;
+  const pointsOfAnn = async () => (await boxOffice.rewards.showPoints({ customerId: "ann" })).points;
   return { ...boxOffice, ...stores, pointsOfAnn };
 }
 
@@ -55,7 +55,7 @@ it("brings the points once when an event goes out twice", async () => {
 
 it("keeps an event that the receiver refuses", async () => {
   const marked: unknown[] = [];
-  const nameless = { name: "seat-sold", saleId: "sale-1", showId: "opera", buyerId: "" } as never;
+  const nameless = { name: "seat-sold", saleId: "sale-1", showId: "opera", buyerId: "" } as const;
   const { tickets } = await afterOneSale(({ sales }) => ({ sales: { ...sales, unpublishedEvents: async () => [nameless], markPublished: async (event) => void marked.push(event) } }));
   await expect(tickets.publishEvents()).rejects.toThrow(/sale-1.*customer-is-unknown/);
   expect(marked).toEqual([]);

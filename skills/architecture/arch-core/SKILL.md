@@ -61,7 +61,7 @@ A layer or a stack can have a skill of its own. Use the one whose description ma
 ## Limits
 
 - What `pnpm check` does not see is under Limits in the contract. A passing check does not replace reading the code.
-- The contract does not solve a crash between charging and saving, concurrent stock reservation, or a unit of work across aggregates. When your design meets one, say so and choose a handling; do not copy a pattern that ignores it.
+- Two requests for the last piece, and a crash between charging and saving, look right in every file. `arch-application` says how to handle them.
 - The rules assume the layout of the contract. A project that uses another layout needs its own rules.
 
 ## Reporting problems with this skill

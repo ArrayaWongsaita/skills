@@ -40,11 +40,9 @@ export const ticketsRoutes = {
     route: "POST /sales",
     takes: { buyerId: fromSignIn, showId: fromBody(text) },
     refuses: {
-      "buyer-is-unknown": 403,
       "show-is-unknown": 404,
       "sale-is-unknown": 404,
       "show-is-sold-out": 409,
-      "changed-meanwhile": 409,
       "no-answer": 409,
       "payment-declined": 402,
     },
@@ -58,7 +56,7 @@ import { fromSignIn, type RoutesOf } from "#shared/http";
 import type { Rewards } from "../../rewards.public-api";
 
 export const rewardsRoutes = {
-  showPoints: { route: "GET /points", takes: { customerId: fromSignIn }, refuses: { "customer-is-unknown": 403 } },
+  showPoints: { route: "GET /points", takes: { customerId: fromSignIn }, refuses: "nothing" },
 } satisfies RoutesOf<Rewards>;
 ```
 
@@ -196,12 +194,12 @@ Every call to the outside gets a time limit in its adapter, such as `signal: Abo
 
 ```typescript
 // src/hosts/nestjs-box-office-start.host.ts
+import { randomUUID } from "node:crypto";
 import { createAccounts } from "#modules/accounts/accounts.public-api";
 import { prismaSessions } from "#modules/accounts/infrastructure/prisma/sessions.adapter";
 import { prismaPoints } from "#modules/rewards/infrastructure/prisma/points.adapter";
 import { cardPayments } from "#modules/tickets/infrastructure/cards/payments.adapter";
 import { prismaSales } from "#modules/tickets/infrastructure/prisma/sales.adapter";
-import { randomIdentifier } from "#shared/system.adapters";
 import { openDatabase } from "../prisma/database";
 import { createBoxOffice } from "./box-office.modules";
 import { boxOfficeJobs, createBoxOfficeServer } from "./nestjs-box-office.host";
@@ -214,7 +212,7 @@ const boxOffice = createBoxOffice({
   sales: prismaSales(database),
   points: prismaPoints(database),
   payments: cardPayments(),
-  ids: { nextSaleId: randomIdentifier },
+  ids: { nextSaleId: randomUUID },
 });
 const server = await createBoxOfficeServer({
   boxOffice,
@@ -247,12 +245,13 @@ stopOnSignal(async () => {
 
 ## 9. Tests and the report
 
-Test against the real server: `await server.init()`, then `server.inject({ method, url, headers, payload })`, without a port. `Logger.overrideLogger(false)` keeps the output quiet in tests only. Beside the test of section 5:
+Test against the real server: `await server.init()`, then `server.inject({ method, url, headers, payload })`, without a port. `Logger.overrideLogger(false)` keeps the output quiet in tests only. A whole host shows what no lower test can:
 
-- each route once accepted and once refused, and each closed route without a sign-in
-- a request with `origin` and `sec-fetch-site: cross-site` of another site: 403
-- an event that is sent twice, and a receiver that is broken for a while
-- `close()` during a request, which ends with its normal answer
+- each route once, accepted, with its status and its whole answer
+- the walk of section 5
+- one event, from the request that causes it to the answer of the module that receives it
+
+What the domain refuses, what `createServer` does and what the table says is not tested here again.
 
 End the report with this part, next to those of the other skills:
 

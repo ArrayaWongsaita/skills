@@ -741,6 +741,12 @@ SHAPES = {
         'takes: { lines: fromBody(listOf(fields({ id: text }))) }, refuses: "nothing"': False,
         'takes: { lines: fromBody(listOf(fields({ id: text, note: text }))) }, refuses: "nothing"': False,
     },
+    '(request: { readonly showId: Identifier<"Show">; readonly friendId?: Identifier<"Buyer">; readonly buyerIds: readonly Identifier<"Buyer">[] }) => Promise<string>': {
+        'takes: { showId: fromPath, friendId: fromBody(optional(text)), buyerIds: fromBody(listOf(text)) }, refuses: "nothing"': True,
+        'takes: { showId: fromBody(text), friendId: fromBody(optional(text)), buyerIds: fromBody(listOf(text)) }, refuses: "nothing"': True,
+        'takes: { showId: fromBody(number), friendId: fromBody(optional(text)), buyerIds: fromBody(listOf(text)) }, refuses: "nothing"': False,
+        'takes: { showId: fromPath, friendId: fromBody(text), buyerIds: fromBody(listOf(text)) }, refuses: "nothing"': False,
+    },
     "(request: { readonly limit: number | null; readonly most?: number | null }) => Promise<string>": {
         'takes: { limit: fromBody(orNone(number)), most: fromBody(optional(orNone(number))) }, refuses: "nothing"': True,
         'takes: { limit: fromBody(orNone(number)), most: fromBody(orNone(number)) }, refuses: "nothing"': False,
@@ -749,7 +755,7 @@ SHAPES = {
 
 
 def test_the_compiler_accepts_right_rows_and_refuses_wrong_ones_for_every_shape_of_a_function(tmp_path):
-    head = 'import { fields, fromBody, fromPath, fromQuery, listOf, number, optional, orNone, text, type RoutesOf } from "#shared/http";\nimport type { Result } from "#shared/result";\n\nexport const used: readonly unknown[] = [fields, fromBody, fromPath, fromQuery, listOf, number, optional, orNone, text];\nexport type Used = Result<string, string>;\n'
+    head = 'import { fields, fromBody, fromPath, fromQuery, listOf, number, optional, orNone, text, type RoutesOf } from "#shared/http";\nimport type { Identifier } from "#shared/identifier";\nimport type { Result } from "#shared/result";\n\nexport const used: readonly unknown[] = [fields, fromBody, fromPath, fromQuery, listOf, number, optional, orNone, text];\nexport type Used = Result<string, string>;\n'
     rows = [(shape, row, is_right) for shape, of_the_shape in SHAPES.items() for row, is_right in of_the_shape.items()]
     files = {
         f"{ORDERING}/presentation/http/shape-{number}.http.ts": f'{head}type Door = {{ readonly ask: {shape} }};\nexport const routes = {{ ask: {{ route: "POST /a/:id", openTo: "everyone", {row} }} }} satisfies RoutesOf<Door>;\n'
@@ -758,6 +764,24 @@ def test_the_compiler_accepts_right_rows_and_refuses_wrong_ones_for_every_shape_
     _, out, _ = run(make_project(tmp_path / "project", files), "node_modules/.bin/tsc", "--noEmit", "--pretty", "false")
     judged = [(shape, row, errors_of(out, f"shape-{number}") == "") for number, (shape, row, _) in enumerate(rows)]
     assert judged == rows, out
+
+
+def test_an_identifier_takes_any_text_but_not_the_identifier_of_another_kind(tmp_path):
+    ids = f"{ORDERING}/domain/ids.entity.ts"
+    lines = [
+        'import type { Identifier } from "#shared/identifier";',
+        'type ShowId = Identifier<"Show">;',
+        'type BuyerId = Identifier<"Buyer">;',
+        "declare const buyerId: BuyerId;",
+        'export const right: readonly ShowId[] = ["opera", String(7)];',
+        "export const asText: string = buyerId;",
+        "export const isSame = (showId: ShowId): boolean => showId === String(7);",
+        "export const otherKind: ShowId = buyerId;",
+        "export const number: ShowId = 7;",
+        "export const inARequest: { readonly showId: ShowId } = { showId: buyerId };",
+    ]
+    _, out, err = run(make_project(tmp_path / "project", {ids: "\n".join(lines) + "\n"}), "node_modules/.bin/tsc", "--noEmit", "--pretty", "false")
+    assert re.findall(r"^(\S+?)\((\d+),", out, re.MULTILINE) == [(ids, "8"), (ids, "9"), (ids, "10")], out + err
 
 
 def test_the_domain_example_compiles_and_the_mistakes_it_prevents_do_not(tmp_path):
