@@ -7,6 +7,7 @@ The rules that every architecture skill relies on. `pnpm check` tests them as fa
 ## Layout
 
 ```
+README.md                           what the system does, how to start it, a line for each module
 architecture/
   stacks/<stack>.json               one registration file per connected stack
 src/

@@ -60,6 +60,16 @@ They are the registration in `architecture/stacks/` and the configuration that o
 
 A layer or a stack can have a skill of its own. Use the one whose description matches the folder you are in, and `readable-code` for names and conditions in `domain/` and `application/`. When none is installed for a folder, follow the contract.
 
+## The README
+
+Whoever joins, a person or an agent, reads `README.md` first. It has three short parts, and nothing that gets old:
+
+- what the system does, in two or three sentences
+- the commands from a fresh copy to a running program, with the variables that they need
+- one line for each module: what it decides, and which others it uses
+
+For the rules it points to `docs/architecture/contract.md`. It lists no folders and no files.
+
 ## The report
 
 Begin your final report, and the description of a pull request, with the files to read first. They stand in the order in which they explain the change, at most six: the rule, its steps, the store, the route, the host. GitHub shows them by name, and what stands last is read least.
