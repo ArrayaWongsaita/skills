@@ -1,0 +1,2 @@
+# Business words that the spell checker does not know, one per line.
+satang

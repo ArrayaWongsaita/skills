@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Record the template's current files in template-versions.json.
 
-    record_template_versions.py
+    record_template_versions.py [<skill>]
 
+Without an argument it records arch-core's template; <skill> is a stack skill, as in scaffold.py --from.
 Run it after you change a file in template/, and commit the JSON with the change: scaffold.py updates a project's copy of a
 template file only when the copy is a recorded version, so an unrecorded version stays in projects for good. Old versions are
 kept; it prints the files it recorded a new version of.
@@ -30,11 +31,12 @@ def record(template_dir: Path = scaffold.TEMPLATE_DIR) -> list[str]:
     return added
 
 
-def main() -> int:
-    for rel in record():
+def main(argv: list[str]) -> int:
+    template_dir = scaffold.find_skill(argv[1]) / "template" if len(argv) > 1 else scaffold.TEMPLATE_DIR
+    for rel in record(template_dir):
         print(rel)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv))

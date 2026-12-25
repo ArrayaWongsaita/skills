@@ -4,6 +4,11 @@
    "version": "0.1.0",
    "hash": "b55572f027b0a5b5c6e17c969a1403c5ceeda1396f6cf1b15ed6aa7b9fbf7879",
    "note": "seed contract"
+  },
+  {
+   "version": "1.0.0",
+   "hash": "fd782acea833506854b5db3c6f5d30dffae4621b42c8936bb0318e4178707d95",
+   "note": "layers outside, files by subject, stacks register themselves"
   }
  ]
 }

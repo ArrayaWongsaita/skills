@@ -1,151 +1,676 @@
-"""The template's checkers, run on a copy of it: a clean mini project passes, each planted violation fails the right one."""
+"""The template's checkers, run on the sample project: it passes, and each planted fault is reported for the right reason.
 
+All faults of one tool are planted in one copy of the project, so each tool runs once.
+"""
+
+import json
+import re
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
+import scaffold
 from conftest import ARCH_DIR
 
 TEMPLATE = ARCH_DIR / "arch-core" / "template"
-MODULE = "src/modules/demo"
-
-CLEAN = {
-    f"{MODULE}/domain/rules/double.rule.ts": "export const double = (n: number): number => n * 2;\n",
-    f"{MODULE}/domain/value-objects/code.vo.ts": (
-        "declare const brand: unique symbol;\n"
-        "export type Code = string & { readonly [brand]: true };\n"
-        "export const codeFrom = (text: string): Code => text as Code;\n"
-    ),
-    f"{MODULE}/application/use-cases/run-double.use-case.ts": (
-        'import { double } from "../../domain/rules/double.rule";\nexport const runDouble = (n: number) => double(n);\n'
-    ),
-    f"{MODULE}/demo.public-api.ts": 'export { runDouble } from "./application/use-cases/run-double.use-case";\n',
-    "src/modules/other/other.public-api.ts": "export const other = 1;\n",
-}
-
-VIOLATIONS = {
-    "node-builtin-in-domain": (
-        {f"{MODULE}/domain/rules/read.rule.ts": 'import { readFileSync } from "node:fs";\nexport const read = readFileSync;\n'},
-        "arch", "core-uses-no-node-builtins",
-    ),
-    "application-imports-infrastructure": (
-        {
-            f"{MODULE}/infrastructure/adapters/clock.adapter.ts": "export const clock = 1;\n",
-            f"{MODULE}/application/use-cases/bad.use-case.ts": 'import { clock } from "../../infrastructure/adapters/clock.adapter";\nexport const bad = clock;\n',
-        },
-        "arch", "application-is-framework-free",
-    ),
-    "other-module-without-public-api": (
-        {
-            "src/modules/other/application/use-cases/peek.use-case.ts": (
-                'import { double } from "../../../demo/domain/rules/double.rule";\nexport const peek = double;\n'
-            )
-        },
-        "arch", "other-modules-only-through-public-api",
-    ),
-    "circular-import": (
-        {
-            f"{MODULE}/domain/rules/a.rule.ts": 'import { b } from "./b.rule";\nexport const a = () => b;\n',
-            f"{MODULE}/domain/rules/b.rule.ts": 'import { a } from "./a.rule";\nexport const b = () => a;\n',
-        },
-        "arch", "no-circular",
-    ),
-    "package-in-domain": (
-        {f"{MODULE}/domain/rules/zod.rule.ts": 'import { z } from "vitest";\nexport const schema = z;\n'},
-        "arch", "domain-uses-no-packages",
-    ),
-    "package-in-application": (
-        {f"{MODULE}/application/use-cases/pkg.use-case.ts": 'import { vi } from "vitest";\nexport const pkg = vi;\n'},
-        "arch", "application-uses-no-packages",
-    ),
-    "cast-readonly": (
-        {f"{MODULE}/application/use-cases/c.use-case.ts": 'export const a = (v: string) => v as readonly Email[];\n'},
-        "casts", "c.use-case.ts",
-    ),
-    "cast-paren": (
-        {f"{MODULE}/application/use-cases/c.use-case.ts": 'export const a = (v: string) => v as (Email);\n'},
-        "casts", "c.use-case.ts",
-    ),
-    "cast-template": (
-        {f"{MODULE}/application/use-cases/c.use-case.ts": 'export const a = (v: string) => `${v as Email}`;\n'},
-        "casts", "c.use-case.ts",
-    ),
-    "cast-split": (
-        {f"{MODULE}/application/use-cases/c.use-case.ts": 'export const a = (v: string) => v as\n  Email;\n'},
-        "casts", "c.use-case.ts",
-    ),
-    "misnamed-file": ({f"{MODULE}/domain/rules/helpers.ts": "export const h = 1;\n"}, "names", "helpers.ts"),
-    "cast-in-application": (
-        {f"{MODULE}/application/use-cases/cast.use-case.ts": 'export const code = "a" as Email;\n'},
-        "casts", "cast.use-case.ts:1",
-    ),
-}
+SAMPLE = Path(__file__).parent / "sample"
+ORDERING = "src/modules/ordering"
 
 
-@pytest.fixture
-def project(tmp_path):
+def link_packages(root):
     if shutil.which("pnpm") is None or not (TEMPLATE / "node_modules").is_dir():
         pytest.fail("run pnpm --dir skills/architecture/arch-core/template install --frozen-lockfile first")
-    root = tmp_path / "project"
-    shutil.copytree(TEMPLATE, root, ignore=shutil.ignore_patterns("node_modules"))
     (root / "node_modules").symlink_to(TEMPLATE / "node_modules")
-    write(root, CLEAN)
-    return root
 
 
-def write(root, files):
-    for rel, text in files.items():
+def make_project(root, files=None):
+    """The template with the sample project in it, and `files` written over both."""
+    shutil.copytree(TEMPLATE, root, ignore=shutil.ignore_patterns("node_modules"))
+    shutil.copytree(SAMPLE, root, dirs_exist_ok=True)
+    link_packages(root)
+    for rel, text in (files or {}).items():
         path = root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
+    return root
 
 
-def run(root, script):
-    done = subprocess.run(["pnpm", "run", "--silent", script], cwd=root, capture_output=True, text=True)
-    return done.returncode, done.stdout + done.stderr
-
-
-@pytest.mark.parametrize("script", ["names", "casts", "arch"])
-def test_a_clean_project_passes(project, script):
-    code, output = run(project, script)
-    assert code == 0, output
-
-
-@pytest.mark.parametrize("case", VIOLATIONS)
-def test_a_planted_violation_fails_the_right_check(project, case):
-    files, script, expected = VIOLATIONS[case]
-    write(project, files)
-    code, output = run(project, script)
-    assert code != 0 and expected in output, output
-
-
-def test_a_cast_inside_a_value_object_is_allowed(project):
-    assert run(project, "casts")[0] == 0
-    assert "as Code" in (project / f"{MODULE}/domain/value-objects/code.vo.ts").read_text(encoding="utf-8")
-
-
-def test_a_scaffolded_project_passes_its_own_check(tmp_path):
-    import scaffold
-
-    if shutil.which("pnpm") is None or not (TEMPLATE / "node_modules").is_dir():
-        pytest.fail("run pnpm --dir skills/architecture/arch-core/template install --frozen-lockfile first")
-    root = tmp_path / "scaffolded"
+def make_empty_project(root):
+    """What a user has right after scaffold.py."""
     root.mkdir()
     scaffold.scaffold(root, skip_install=True)
-    (root / "node_modules").symlink_to(TEMPLATE / "node_modules")
-    write(root, CLEAN)
-    code, output = run(root, "check")
-    assert code == 0, output
-    assert (root / "docs/architecture/contract.md").is_file()
+    link_packages(root)
+    return root
 
 
-def test_harmless_as_text_is_not_a_cast(project):
-    write(project, {
-        f"{MODULE}/application/use-cases/ok.use-case.ts": (
-            "import {\n  double as twice,\n} from \"../../domain/rules/double.rule\";\n"
-            "// stored as Email\nexport const ok = twice(1);\nexport const k = [1] as const;\n"
-        )
-    })
-    code, output = run(project, "casts")
-    assert code == 0, output
+def run(root, *command):
+    done = subprocess.run(command, cwd=root, capture_output=True, text=True)
+    return done.returncode, done.stdout, done.stderr
+
+
+# --- File names: file -> part of the message
+
+NAMES = {
+    f"{ORDERING}/domain/refund.ts": "end the name with .entity.ts or .value.ts or .rule.ts or .events.ts",
+    f"{ORDERING}/domain/price.adapter.ts": "end the name with .entity.ts",
+    f"{ORDERING}/domain/order.entity.tsx": "end the name with .entity.ts",
+    f"{ORDERING}/application/notes.md": "end the name with .use-case.ts",
+    f"{ORDERING}/domain/rules/refund.rule.ts": "no file belongs in this folder",
+    f"{ORDERING}/composition/ordering.composition.ts": "no file belongs in this folder",
+    "src/main.ts": "no file belongs in this folder",
+    f"{ORDERING}/infrastructure/mongo/orders.adapter.ts": "no file belongs in this folder",
+    f"{ORDERING}/presentation/fastify/ordering.routes.ts": "no file belongs in this folder",
+    f"{ORDERING}/admin.public-api.ts": "only ordering.public-api.ts belongs in this folder",
+    f"{ORDERING}/presentation/web/helpers.ts": "end the name with .routes.ts or .page.ts",
+    "src/pages/orders/order-list.tsx": "code files in src/pages/ are named page, layout",
+    "src/shared/helpers.ts": "end the name with .value.ts",
+    "src/shared/fastify-responses.ts": "end the name with .value.ts",
+}
+LEFT_ALONE = [
+    "src/.DS_Store",
+    f"{ORDERING}/.DS_Store",
+    "src/modules/.cache/a.json",
+    f"{ORDERING}/domain/__snapshots__/order.entity.spec.ts.snap",
+    "src/shared/clock.ports.ts",
+]
+
+
+@pytest.fixture(scope="session")
+def misplaced(tmp_path_factory):
+    root = make_project(tmp_path_factory.mktemp("names") / "project", dict.fromkeys([*NAMES, *LEFT_ALONE], "\n"))
+    code, out, err = run(root, "node", "scripts/check-file-names.mjs")
+    assert code == 1, out + err
+    *of_the_files, folders = err.splitlines()
+    return dict(line.split(": ", 1) for line in of_the_files), folders
+
+
+@pytest.mark.parametrize("file", NAMES)
+def test_a_misplaced_file_is_reported(misplaced, file):
+    assert NAMES[file] in misplaced[0][file]
+
+
+def test_no_other_file_is_reported(misplaced):
+    assert set(misplaced[0]) == set(NAMES)
+
+
+def test_the_folders_are_listed_once_after_the_files(misplaced):
+    folders = misplaced[1]
+    assert "src/modules/<module>/domain, " in folders and "src/pages" in folders
+    assert "A new stack registers itself in architecture/stacks/" in folders
+
+
+# --- What the project declares about itself: files -> part of the message
+
+MODULE_MAP = "src/modules/module-map.json"
+WEB = "architecture/stacks/web.json"
+DECLARATIONS = {
+    "module missing from the map": (
+        {"src/modules/billing/billing.public-api.ts": "export const billing = 1;\n"},
+        f'{MODULE_MAP} does not list the module "billing"',
+    ),
+    "circle in the map": (
+        {MODULE_MAP: '{"catalog": ["ordering"], "ordering": ["catalog"]}'},
+        f"{MODULE_MAP} has a circle: catalog -> ordering -> catalog",
+    ),
+    "unknown module in the map": (
+        {MODULE_MAP: '{"catalog": [], "ordering": ["catalogue"]}'},
+        f'{MODULE_MAP}: "ordering" uses "catalogue"',
+    ),
+    "text instead of a list in the map": (
+        {MODULE_MAP: '{"catalog": [], "ordering": "catalog"}'},
+        f'{MODULE_MAP}: "ordering" needs a list',
+    ),
+    "map that is not JSON": ({MODULE_MAP: "{"}, f"{MODULE_MAP}: "),
+    "unknown field": (
+        {WEB: '{"skill": "arch-web", "layer": "presentation", "packages": [], "kinds": ["routes"], "ownFolder": {}}'},
+        f'{WEB}: "ownFolder" is not a field',
+    ),
+    "no skill": ({WEB: '{"layer": "presentation", "packages": [], "kinds": ["routes"]}'}, f'{WEB}: "skill" names'),
+    "no kinds": ({WEB: '{"skill": "arch-web", "layer": "presentation", "packages": []}'}, f'{WEB}: "kinds" lists'),
+    "unknown layer": (
+        {WEB: '{"skill": "arch-web", "layer": "domain", "packages": [], "kinds": ["routes"]}'},
+        f'{WEB}: "layer" is',
+    ),
+    "text instead of a list of packages": (
+        {WEB: '{"skill": "arch-web", "layer": "presentation", "packages": "typescript", "kinds": ["routes"]}'},
+        f'{WEB}: "packages" is a list',
+    ),
+    "own folder outside src": (
+        {WEB: '{"skill": "arch-web", "layer": "presentation", "packages": [], "kinds": ["routes"], "ownFolders": {"pages": ["page"]}}'},
+        f'{WEB}: "ownFolders" gives',
+    ),
+    "name of a folder of the contract": (
+        {"architecture/stacks/http.json": '{"skill": "arch-http", "layer": "presentation", "packages": [], "kinds": ["routes"]}'},
+        'architecture/stacks/http.json: "http" is a folder of the contract',
+    ),
+}
+
+
+@pytest.mark.parametrize("fault", DECLARATIONS)
+def test_a_wrong_declaration_stops_the_check_and_names_the_file(tmp_path, fault):
+    files, expected = DECLARATIONS[fault]
+    code, out, err = run(make_project(tmp_path / "project", files), "node", "scripts/check-file-names.mjs")
+    assert code == 1 and expected in err, out + err
+    assert "    at " not in err, "a stack trace hides the message"
+
+
+# --- Imports: fault -> file, code, broken rule
+
+USES = 'import {{ {0} }} from "{1}";\n\nexport const used = {0};\n'
+USES_TYPE = 'import type {{ {0} }} from "{1}";\n\nexport type Used = {0};\n'
+IMPORTS = {
+    "domain uses Node": (f"{ORDERING}/domain/a.rule.ts", USES.format("readFileSync", "node:fs"), "domain-knows-only-domain"),
+    "domain uses a package": (f"{ORDERING}/domain/b.rule.ts", USES.format("vi", "vitest"), "domain-knows-only-domain"),
+    "domain uses a package that is not installed": (
+        f"{ORDERING}/domain/c.rule.ts", USES.format("z", "zod"), "domain-knows-only-domain"),
+    "domain uses a shared adapter": (
+        f"{ORDERING}/domain/d.rule.ts", USES.format("randomIds", "#shared/system.adapters"), "domain-knows-only-domain"),
+    "domain uses the HTTP helpers": (
+        f"{ORDERING}/domain/i.rule.ts", USES.format("textFrom", "#shared/http"), "domain-knows-only-domain"),
+    "value uses an entity": (
+        f"{ORDERING}/domain/h.value.ts", USES_TYPE.format("Order", "./order.entity"), "values-know-no-entity"),
+    "domain uses a port": (
+        f"{ORDERING}/domain/e.rule.ts", USES_TYPE.format("Orders", "../application/ordering.ports"), "domain-knows-only-domain"),
+    "use case uses an adapter": (
+        f"{ORDERING}/application/a.use-case.ts", USES.format("inMemoryOrders", "../infrastructure/in-memory/orders.adapter"),
+        "application-knows-only-domain-and-ports"),
+    "use case uses a package": (
+        f"{ORDERING}/application/b.use-case.ts", USES.format("vi", "vitest"), "application-knows-only-domain-and-ports"),
+    "use case uses the HTTP helpers": (
+        f"{ORDERING}/application/e.use-case.ts", USES.format("textFrom", "#shared/http"), "application-knows-only-domain-and-ports"),
+    "use case calls a use case": (
+        f"{ORDERING}/application/c.use-case.ts", USES.format("buyProduct", "./buy-product.use-case"), "use-cases-do-not-call-each-other"),
+    "use case uses another module": (
+        f"{ORDERING}/application/d.use-case.ts", USES_TYPE.format("Catalog", "#modules/catalog/catalog.public-api"),
+        "only-infrastructure-calls-other-modules"),
+    "door shows the domain": (
+        "src/modules/catalog/extra.public-api.ts", USES_TYPE.format("Price", "./domain/price.entity"), "public-api-shows-only-the-application"),
+    "status table uses the domain": (
+        f"{ORDERING}/presentation/http/a.http.ts", USES.format("placeOrder", "../../domain/order.entity"), "presentation-enters-by-the-public-api"),
+    "route uses a use case": (
+        f"{ORDERING}/presentation/web/a.routes.ts", USES.format("buyProduct", "../../application/buy-product.use-case"),
+        "presentation-enters-by-the-public-api"),
+    "adapter uses presentation": (
+        f"{ORDERING}/infrastructure/in-memory/a.adapter.ts", USES.format("orderingStatuses", "../../presentation/http/ordering.http"),
+        "infrastructure-ignores-presentation"),
+    "adapter reaches into another module": (
+        f"{ORDERING}/infrastructure/catalog/a.adapter.ts", USES_TYPE.format("CatalogNeeds", "#modules/catalog/application/catalog.ports"),
+        "other-modules-only-through-the-public-api"),
+    "adapter builds another module": (
+        f"{ORDERING}/infrastructure/catalog/b.adapter.ts", USES.format("createCatalog", "#modules/catalog/catalog.public-api"),
+        "other-modules-by-type-only"),
+    "adapter uses a module the map does not allow": (
+        "src/modules/catalog/infrastructure/ordering/a.adapter.ts", USES_TYPE.format("Ordering", "#modules/ordering/ordering.public-api"),
+        "catalog-uses-only-[]"),
+    "host uses the domain": (
+        "src/hosts/a.host.ts", USES.format("placeOrder", "#modules/ordering/domain/order.entity"), "host-does-not-reach-into-the-core"),
+    "route uses a host": (
+        f"{ORDERING}/presentation/web/b.routes.ts", USES.format("createShopSite", "#hosts/web-shop.host"), "modules-and-shared-know-no-host"),
+    "shared uses a module": (
+        "src/shared/a.value.ts", USES_TYPE.format("Catalog", "#modules/catalog/catalog.public-api"), "shared-knows-no-module"),
+    "two rules import each other": (
+        f"{ORDERING}/domain/f.rule.ts", 'import { second } from "./g.rule";\n\nexport const first = (): unknown => second;\n', "no-circle"),
+    "short name that leads nowhere": (
+        f"{ORDERING}/infrastructure/in-memory/b.adapter.ts", USES.format("nothing", "#shared/nothing"), "every-import-is-found"),
+    "adapter uses the files of a stack": (
+        f"{ORDERING}/infrastructure/in-memory/c.adapter.ts", USES.format("respondWith", "#shared/web-responses"), "nothing-else-relies-on-web"),
+    "adapter uses the package of a stack": (
+        f"{ORDERING}/infrastructure/in-memory/d.adapter.ts", USES.format("version", "typescript"), "web-packages-stay-in-its-folders"),
+    "route uses the database package": (
+        f"{ORDERING}/presentation/web/c.routes.ts", USES.format("DatabaseSync", "node:sqlite"), "filedb-packages-stay-in-its-folders"),
+    "page builds a module": (
+        "src/pages/a/page.ts", USES.format("createOrdering", "#modules/ordering/ordering.public-api"), "web-folders-only-connect"),
+    "page opens the modules itself": (
+        "src/pages/c/page.ts", USES.format("createShopModules", "#hosts/shop.modules"), "web-folders-only-connect"),
+    "page uses an adapter": (
+        "src/pages/b/page.ts", USES.format("inMemoryOrders", "#modules/ordering/infrastructure/in-memory/orders.adapter"),
+        "web-folders-only-connect"),
+}
+SECOND_FILE_OF_THE_CIRCLE = f"{ORDERING}/domain/g.rule.ts"
+ALLOWED_IMPORTS = {
+    "src/modules/catalog/domain/price.entity.ts": "export type Price = { readonly cents: number };\n",
+    "src/shared/clock.ports.ts": "export type Clock = { now(): Date };\n",
+    f"{ORDERING}/application/probe.ports.ts": USES_TYPE.format("Clock", "#shared/clock.ports"),
+    f"{ORDERING}/application/probe.use-case.ts": USES_TYPE.format("BuyProductRequest", "./buy-product.use-case"),
+    f"{ORDERING}/domain/probe.rule.spec.ts": """import { randomUUID } from "node:crypto";
+import { inMemoryOrders } from "../infrastructure/in-memory/orders.adapter";
+
+export const used = [randomUUID, inMemoryOrders];
+""",
+    f"{ORDERING}/presentation/web/signature.routes.ts": """import "a-package-that-is-not-installed";
+import { createHmac } from "node:crypto";
+
+export const used = createHmac;
+""",
+}
+
+
+@pytest.fixture(scope="session")
+def imports(tmp_path_factory):
+    files = {file: code for file, code, _ in IMPORTS.values()} | ALLOWED_IMPORTS
+    files[SECOND_FILE_OF_THE_CIRCLE] = 'import { first } from "./f.rule";\n\nexport const second = (): unknown => first;\n'
+    root = make_project(tmp_path_factory.mktemp("imports") / "project", files)
+    _, out, err = run(root, "node_modules/.bin/depcruise", "src", "--config", ".dependency-cruiser.cjs", "--output-type", "json")
+    assert out, err
+    broken = {}
+    for violation in json.loads(out)["summary"]["violations"]:
+        broken.setdefault(violation["from"], set()).add(violation["rule"]["name"])
+    return root, broken
+
+
+@pytest.mark.parametrize("fault", IMPORTS)
+def test_a_planted_import_breaks_the_right_rule(imports, fault):
+    file, _, rule = IMPORTS[fault]
+    assert rule in imports[1].get(file, set())
+
+
+def test_no_other_file_breaks_an_import_rule(imports):
+    planted = {file for file, _, _ in IMPORTS.values()} | {SECOND_FILE_OF_THE_CIRCLE}
+    assert {file: rules for file, rules in imports[1].items() if file not in planted} == {}
+
+
+def import_rules(root):
+    _, out, err = run(root, "node", "-p", "JSON.stringify(require('./.dependency-cruiser.cjs').forbidden)")
+    assert out, err
+    return json.loads(out)
+
+
+def test_every_import_rule_was_seen_to_fire(imports):
+    root, broken = imports
+
+    def without_names(rule):
+        rule = re.sub(r"^(catalog|ordering)-uses-only-.*", "<module>-uses-only-[...]", rule)
+        return re.sub(r"\b(web|filedb)\b", "<stack>", rule)
+
+    declared = {without_names(rule["name"]) for rule in import_rules(root)}
+    assert declared == {without_names(rule) for rules in broken.values() for rule in rules}
+
+
+def test_every_import_rule_says_what_to_do_instead(imports):
+    only_a_pointer = re.compile(r"(The skill \S+ says how to do this\.)?")
+    assert [rule["name"] for rule in import_rules(imports[0]) if only_a_pointer.fullmatch(rule.get("comment", ""))] == []
+
+
+def test_the_types_of_a_stacks_package_stay_in_its_folders_too(imports):
+    rule = next(rule for rule in import_rules(imports[0]) if rule["name"] == "web-packages-stay-in-its-folders")
+    assert any(re.search(path, "node_modules/@types/typescript/index.d.ts") for path in rule["to"]["path"])
+
+
+def test_the_import_checker_reads_the_same_declarations(tmp_path):
+    files, expected = DECLARATIONS["module missing from the map"]
+    code, out, err = run(make_project(tmp_path / "project", files), "pnpm", "run", "--silent", "arch")
+    assert code != 0 and expected in out + err
+
+
+# --- How the core is written: part of the message -> faults
+
+THREE_FLAGS = "{ paid, gift, held }: { readonly paid: boolean; readonly gift: boolean; readonly held: boolean }"
+IN_A_RULE = {
+    "Write not(...)": [
+        "export const isOpen = (isPaid: boolean): boolean => !isPaid;",
+        "/* eslint-disable */\nexport const isOpen = (isPaid: boolean): boolean => !isPaid;",
+    ],
+    "Write isMissing": [
+        "export const isNew = (paidAt: Date | null): boolean => paidAt === null;",
+        "export const isNew = (paidAt: Date | null): boolean => paidAt == null;",
+        "export const isNew = (paidAt?: Date): boolean => undefined === paidAt;",
+        'export const isNew = (paidAt?: Date): boolean => typeof paidAt === "undefined";',
+    ],
+    "Name the condition": [
+        'export const isOpen = (status: string): boolean => status !== "paid";',
+        "export const isOld = (paidAt: Date | null): boolean => paidAt != null;",
+    ],
+    "instead of comparing inside not(...)": [
+        'import { not } from "#shared/words";\n\nexport const isOpen = (status: string): boolean => not(status === "paid");',
+        f'import {{ not }} from "#shared/words";\n\nexport const canWait = ({THREE_FLAGS}): boolean => not(paid && gift && held);',
+    ],
+    "Write the condition itself": [
+        "export const isPaid = ({ paid }: { readonly paid: boolean }): boolean => paid === true;",
+        "export const isOpen = ({ paid }: { readonly paid: boolean }): boolean => paid === false;",
+    ],
+    "one if per branch": [
+        'export const label = ({ paid }: { readonly paid: boolean }): string =>\n  paid\n    ? "paid"\n    : "open";',
+    ],
+    "name the default": [
+        'export const label = (name: string | null): string => name ?? "guest";',
+        'export function label(name: string | null): string {\n  let shown = name;\n  shown ??= "guest";\n  return shown;\n}',
+    ],
+    "Ask isMissing": ["export const city = (home: { readonly city: string } | null): string | undefined => home?.city;"],
+    "its own name": [
+        f"export const canShip = ({THREE_FLAGS}): boolean => (paid && gift) || held;",
+        f"export const canShip = ({THREE_FLAGS}): boolean => (paid || gift) && held;",
+    ],
+    "Give the condition a name": [
+        f'export function label({THREE_FLAGS}): string {{\n  if (paid && held) return "held";\n  return `${{gift}}`;\n}}',
+    ],
+    "for...of": [
+        "export function sumTo(count: number): number {\n  let sum = 0;\n"
+        "  for (let step = 0; step < count; step += 1) sum += step;\n  return sum;\n}",
+        "export function firstKey(prices: Readonly<Record<string, number>>): string | null {\n  for (const key in prices) return key;\n  return null;\n}",
+        "export function halved(count: number): number {\n  let rest = count;\n  while (rest > 1) rest = rest / 2;\n  return rest;\n}",
+        "export function halved(count: number): number {\n  let rest = count;\n  do rest = rest / 2;\n  while (rest > 1);\n  return rest;\n}",
+    ],
+    "true/false argument": [
+        'export function label(isPaid: boolean): string {\n  if (isPaid) return "paid";\n  return "open";\n}',
+        'export function label(isPaid: boolean = false): string {\n  if (isPaid) return "paid";\n  return "open";\n}',
+        'export function label(isPaid = false): string {\n  if (isPaid) return "paid";\n  return "open";\n}',
+        "export type Shop = { readonly open: (isLate: boolean) => void };",
+        "export type Shop = { open(isLate: boolean): void };",
+        "export type Shop = { (isLate: boolean): void };",
+    ],
+    "strict-boolean-expressions": [
+        'export function label(name: string): string {\n  if (name) return name;\n  return "guest";\n}',
+        'export function label(paidAt: Date | null): string {\n  if (paidAt) return "paid";\n  return "open";\n}',
+        'export function label(count: number): string {\n  if (count) return "some";\n  return "none";\n}',
+    ],
+    "no-non-null-assertion": ["export const year = (paidAt: Date | null): number => paidAt!.getFullYear();"],
+    "max-params": ["export const total = (price: number, count: number, tax: number, fee: number): number => price * count + tax + fee;"],
+    "max-depth": [
+        "export function firstOpen(groups: readonly (readonly { readonly open: boolean; readonly id: string }[])[]): string | null {\n"
+        "  for (const group of groups) {\n    for (const order of group) {\n      if (order.open) return order.id;\n    }\n  }\n"
+        "  return null;\n}",
+    ],
+    "id-length": ["export const double = (n: number): number => n * 2;"],
+    "instead of renaming it here": [
+        'import { isBlank as hasNoText } from "#shared/words";\n\nexport const isNameless = (name: string): boolean => hasNoText(name);',
+    ],
+    "@cspell/spellchecker": [
+        "export const totalOf = (qty: number, price: number): number => qty * price;",
+        "export const custName = (name: string): string => name.trim();",
+    ],
+    "start it with 'Why:'": [
+        "// The window is 7 days.\nexport const COOLING_OFF_DAYS = 7;",
+        "export const COOLING_OFF_DAYS = 7; // days",
+        "/** Says when an order may be cancelled. */\nexport const COOLING_OFF_DAYS = 7;",
+        "// Why: consumer law sets this limit.\nexport const COOLING_OFF_DAYS = 7; // days",
+    ],
+    "Return reject(...)": ['export function amountOf(cents: number): number {\n  if (cents < 0) throw new Error("negative");\n  return cents;\n}'],
+    "clock port": [
+        "export const today = (): Date => new Date();",
+        "export const isLate = (due: Date): boolean => Date.now() > due.getTime();",
+        "export const today = (): string => Date();",
+    ],
+    "Take it from a port": ["export const draw = (): number => Math.random();"],
+    "no-restricted-globals": [
+        f"export const used = (): unknown => {name};"
+        for name in ["fetch", "crypto", "process", "console", "performance", "setTimeout", "setInterval", "globalThis.crypto"]
+    ],
+    "it never waits": [
+        "export const loaded = async (price: number) => price;",
+        "export const loaded = (price: number): Promise<number> => Promise.resolve(price);",
+        "export const price = await Object.freeze(3);",
+    ],
+    "readonly type": ["export class Cart {}", "export const Cart = class {};"],
+    "Return a new value": [
+        'export function pay(order: { status: string }): void {\n  order.status = "paid";\n}',
+        "export function add(line: { count: number }): void {\n  line.count++;\n}",
+        "export function clear(order: { note?: string }): void {\n  delete order.note;\n}",
+        'export function pay(order: { readonly status: string }): unknown {\n  return Object.assign(order, { status: "paid" });\n}',
+    ],
+    "Keep nothing between two calls": [
+        "let given = 0;\n\nexport function nextNumber(): number {\n  given = given + 1;\n  return given;\n}",
+        "export let given = 0;",
+    ],
+    "Make a new Date": [
+        "export function addDay(day: Date): Date {\n  day.setDate(day.getDate() + 1);\n  return day;\n}",
+        "export function atNoon(day: Date): Date {\n  day.setUTCHours(12);\n  return day;\n}",
+    ],
+    "Mark the field readonly": ["export type Line = { count: number };"],
+    "Write readonly before the list": [
+        "export type Cart = { readonly notes: string[] };",
+        "export type Cart = { readonly notes: readonly string[][] };",
+        "export type Notes = string[];",
+        "export type Cart = { readonly notes: Array<string> };",
+        "export type Cart = { readonly prices: Map<string, number> };",
+        "export type Cart = { readonly tags: Set<string> };",
+        "export type Cart = { readonly ends: [number, number] };",
+        "export const countOf = (names: string[]): number => names.length;",
+    ],
+    "Only the file that declares": [
+        'import type { OrderId } from "./order.entity";\n\n' + cast
+        for cast in [
+            "export const read = (text: string): OrderId => text as OrderId;",
+            "export const read = (text: string): OrderId => <OrderId>text;",
+            "export const read = (texts: readonly string[]): readonly OrderId[] => texts as readonly OrderId[];",
+            "export const read = (text: string): OrderId => text as\n  (OrderId);",
+            "export const read = (text: string): string => `${text as OrderId}`;",
+            "export type Read = { readonly id: OrderId };\n\nexport const read = (text: string): Read | OrderId => text as Read | OrderId;",
+        ]
+    ],
+}
+ORDER_TYPE = 'import type { Order } from "../domain/order.entity";\n\n'
+GREET = 'export async function greet(): Promise<string> {\n  return "hello";\n}'
+IN_A_USE_CASE = {
+    "no-restricted-globals": [
+        "export function shopName(): string | undefined {\n  return process.env.SHOP;\n}",
+        'export async function loadRates(): Promise<unknown> {\n  return fetch("https://rates.test");\n}',
+        'export function report(): void {\n  console.log("sold");\n}',
+        "export function later(task: () => void): void {\n  setTimeout(task);\n}",
+    ],
+    "does not calculate": [
+        "export function totalOf({ price, count }: { readonly price: number; readonly count: number }): number {\n  return price * count;\n}",
+        f"export const canShip = ({THREE_FLAGS}): boolean => paid && gift && held;",
+        "export function rest(paid: number, refunded: number): number {\n  let left = paid;\n  left -= refunded;\n  return left;\n}",
+        "export function next(count: number): number {\n  let more = count;\n  more++;\n  return more;\n}",
+        "export const owed = (paid: number): number => -paid;",
+    ],
+    "exports one function": [
+        "export class Greet {}",
+        f'{GREET}\n\nexport async function leave(): Promise<string> {{\n  return "bye";\n}}',
+        f'{GREET}\n\nexport const GREETING = "hello";',
+        f"{GREET.removeprefix('export ')}\n\nexport {{ greet }};",
+        f"export default {GREET.removeprefix('export ')}",
+        'export * from "../domain/order.entity";',
+        "export type GreetRequest = { readonly name: string };",
+        "export async function greet(name: string, place: string, day: string): Promise<string> {\n  return `${name}, ${place}, ${day}`;\n}",
+    ],
+    "name it in domain/": ["export function pageSize(): number {\n  return 20;\n}"],
+    "Return a promise": [
+        'export function greeting(): string {\n  return "hello";\n}',
+        'export const greeting = (): string => "hello";',
+    ],
+    "explicit-module-boundary-types": ['export function greeting() {\n  return "hello";\n}'],
+    "instead of renaming it here": [
+        'import type { Order as Basket } from "../domain/order.entity";\n\nexport const nameOf = (basket: Basket): string => basket.id;',
+    ],
+    "Return plain data": [
+        ORDER_TYPE + "export function same(order: Order): Order {\n  return order;\n}",
+        ORDER_TYPE + "export const same = async (order: Order): Promise<Order> => order;",
+        ORDER_TYPE + f"{GREET}\n\nexport type {{ Order }};",
+        f'{GREET}\n\nexport type {{ Order }} from "../domain/order.entity";',
+        "export async function dayOf(moment: string): Promise<Date> {\n  return new Date(moment);\n}",
+    ],
+    "Only the file that declares": [
+        'import type { OrderId } from "../domain/order.entity";\n\n'
+        "export function read(text: string): string {\n  const orderId = text as OrderId;\n  return orderId;\n}",
+    ],
+}
+
+
+IN_A_PORT = {"readonly type": ["export abstract class Orders {}"]}
+IN_A_VIEW = {
+    "Return plain data": [
+        "export type OrderView = { readonly paidAt: Date };",
+        "export type OrderView = { readonly visits: readonly (Date | null)[] };",
+        ORDER_TYPE + "export type OrderView = { readonly order: Order };",
+        ORDER_TYPE + "export interface OrderView {\n  readonly orders: readonly Order[];\n}",
+        ORDER_TYPE + "export interface OrderView extends Order {}",
+        'import { placeOrder } from "../domain/order.entity";\n\nexport type Place = { readonly result: ReturnType<typeof placeOrder> };',
+        'import type * as domain from "../domain/order.entity";\n\nexport type OrderView = { readonly order: domain.Order };',
+        ORDER_TYPE + "export type { Order };",
+        'export type { Order } from "../domain/order.entity";',
+        'export * from "../domain/order.entity";',
+    ],
+}
+
+
+def faulty_files():
+    """Each fault in a file of its own: test id -> file, code, part of the message."""
+    tables = [("domain", "rule", IN_A_RULE), ("application", "use-case", IN_A_USE_CASE), ("application", "ports", IN_A_PORT), ("application", "view", IN_A_VIEW)]
+    faults = [(layer, kind, *item) for layer, kind, table in tables for item in table.items()]
+    return {
+        f"{kind}, {expected}, {code_number}": (f"{ORDERING}/{layer}/fault-{fault_number}-{code_number}.{kind}.ts", code, expected)
+        for fault_number, (layer, kind, expected, codes) in enumerate(faults)
+        for code_number, code in enumerate(codes, start=1)
+    }
+
+
+DOMAIN_FILES = [*(f"{ORDERING}/domain/every.{kind}.ts" for kind in ["entity", "value", "rule", "events"]), "src/shared/every.value.ts"]
+APPLICATION_FILES = [*(f"{ORDERING}/application/every.{kind}.ts" for kind in ["use-case", "ports", "view"]), "src/shared/every.ports.ts"]
+IN_EVERY_KIND = """// sorted
+export class Qty {}
+
+export type Line = { count: number };
+
+export const isOpen = ({ paid }: { readonly paid: boolean }): boolean => !paid;"""
+FAULTY = faulty_files() | {
+    f"{file.removeprefix('src/')}, {expected}": (file, IN_EVERY_KIND, expected)
+    for files, messages in [
+        (DOMAIN_FILES + APPLICATION_FILES, ["start it with 'Why:'", "readonly type", "Write not(...)", "@cspell/spellchecker"]),
+        (DOMAIN_FILES, ["Mark the field readonly"]),
+    ]
+    for file in files
+    for expected in messages
+}
+EXAMPLE_IN_THE_SKILL = (ARCH_DIR / "readable-code" / "SKILL.md").read_text(encoding="utf-8").partition("```typescript\n")[2].partition("```")[0]
+ALLOWED_CODE = {
+    f"{ORDERING}/domain/renewal.rule.ts": EXAMPLE_IN_THE_SKILL,
+    f"{ORDERING}/domain/loan.entity.ts": """export type Loan = { readonly dueAt: Date; readonly renewals: number };
+
+export const daysAfter = (moment: Date, days: number): Date => new Date(moment.getTime() + days);
+""",
+    f"{ORDERING}/domain/allowed.rule.ts": """// Why: consumer law sets this limit; do not shorten it.
+export const COOLING_OFF_DAYS = 7;
+
+// Why: the card company sends the rest of a payment later,
+// so an order may be shipped before it is paid in full.
+export const DEPOSIT = 0.2;
+
+/** Why: the tax office asks for whole numbers. */
+export const wholePrice = (price: number): number => Math.trunc(price) + Math.cbrt(price) + Math.hypot(price);
+export const angles = (side: number): readonly number[] => [Math.asin(side), Math.acos(side), Math.atan(side), Math.atan2(side, 1)];
+
+/*
+ * Why: a shop in another country sends its texts in capitals.
+ */
+export const sameText = (name: string, other: string): boolean => name.localeCompare(other) === 0;
+
+export type ItemOf<List> = List extends readonly (infer Item)[] ? Item : List;
+export type Prices = { readonly rows: readonly (readonly number[])[]; readonly byName: ReadonlyMap<string, number> };
+export type Matcher = (name: string) => boolean;
+
+export function longNames(names: readonly string[]): readonly string[] {
+  const found: string[] = [];
+  let longest = 0;
+  for (const name of names) {
+    const isLongest: boolean = name.length > longest;
+    if (isLongest) found.push(name);
+    longest = Math.max(longest, name.length);
+  }
+  return found;
+}
+
+export function planName({ isTrial = false }: { readonly isTrial?: boolean }): string {
+  if (isTrial) return "trial";
+  return "full";
+}
+
+export type Plan = "trial" | "full";
+export const plansIn = (names: readonly string[]): readonly Plan[] => names as readonly Plan[];
+export const priceList = (prices: unknown): Readonly<Record<Plan, number>> => prices as Record<Plan, number>;
+
+export type Address = { readonly street: string; readonly floor?: number };
+export const STATUSES = ["open", "paid"] as const;
+export const GREETING = "wow! === null ? : ??";
+
+export interface Receipt {
+  readonly number: string;
+}
+
+export const receiptFrom = (text: string): Receipt => ({ number: text }) as Receipt;
+""",
+    f"{ORDERING}/domain/allowed.rule.spec.ts": "export const anything = (n?: number) => (n ? !n : new Date());\n",
+    f"{ORDERING}/application/allowed.view.ts": """import type { Loan } from "../domain/loan.entity";
+import { daysAfter } from "../domain/loan.entity";
+
+export type LoanView = { readonly daysAfter: string };
+
+export const viewLoan = (loan: Loan): LoanView => ({ daysAfter: daysAfter(loan.dueAt, 1).toISOString() });
+""",
+    f"{ORDERING}/application/allowed.use-case.ts": 'export const greet = (): Promise<string> => Promise.resolve("hello");\n',
+    f"{ORDERING}/infrastructure/in-memory/allowed.adapter.ts": "export const name = (text?: string) => text?.trim() ?? process.env.NAME;\n",
+}
+
+
+@pytest.fixture(scope="session")
+def lint(tmp_path_factory):
+    files = {file: f"{code}\n" for file, code, _ in FAULTY.values()} | ALLOWED_CODE
+    root = make_project(tmp_path_factory.mktemp("lint") / "project", files)
+    code, out, err = run(root, "node_modules/.bin/eslint", "src", "--format", "json")
+    assert code == 1, out + err
+    messages = {
+        Path(file["filePath"]).resolve().relative_to(root.resolve()).as_posix(): [f"{one['ruleId']} {one['message']}" for one in file["messages"]]
+        for file in json.loads(out)
+    }
+    return root, messages
+
+
+@pytest.mark.parametrize("fault", FAULTY)
+def test_a_planted_fault_is_reported_by_the_right_lint_rule(lint, fault):
+    file, _, expected = FAULTY[fault]
+    messages = lint[1][file]
+    assert any(expected in message for message in messages), messages
+
+
+def test_allowed_code_gets_no_message(lint):
+    faulty = {file for file, _, _ in FAULTY.values()}
+    assert {file: messages for file, messages in lint[1].items() if messages and file not in faulty} == {}
+
+
+@pytest.mark.parametrize("file", [f"{ORDERING}/domain/order.entity.ts", f"{ORDERING}/application/buy-product.use-case.ts", f"{ORDERING}/application/order.view.ts"])
+def test_every_lint_rule_that_is_on_was_seen_to_fire(lint, file):
+    root, reported = lint
+    _, out, _ = run(root, "node_modules/.bin/eslint", "--print-config", file)
+    seen = "\n".join(message for messages in reported.values() for message in messages)
+    rules = {name: options for name, (severity, *options) in json.loads(out)["rules"].items() if severity == 2}
+    forbidden_code = [one["message"] for one in rules.pop("no-restricted-syntax")]
+    assert [expected for expected in [*rules, *forbidden_code] if expected not in seen] == []
+
+
+# --- Types, and the whole check
+
+
+def test_a_refusal_without_a_status_does_not_compile(tmp_path):
+    root = make_project(tmp_path / "project")
+    statuses = root / f"{ORDERING}/presentation/http/ordering.http.ts"
+    text = statuses.read_text(encoding="utf-8")
+    assert '  "product-not-found": 404,\n' in text
+    statuses.write_text(text.replace('  "product-not-found": 404,\n', ""), encoding="utf-8")
+    code, out, err = run(root, "node_modules/.bin/tsc", "--noEmit")
+    assert code != 0 and "product-not-found" in out, out + err
+
+
+def test_the_tests_of_a_skill_installed_in_the_project_do_not_run(tmp_path):
+    root = make_project(tmp_path / "project", {".claude/skills/other/broken.spec.ts": 'import "./nothing";\n'})
+    code, out, err = run(root, "pnpm", "run", "--silent", "test")
+    assert code == 0 and "short-names.spec.ts" in run(root, "node_modules/.bin/vitest", "list", "--filesOnly")[1], out + err
+
+
+@pytest.mark.parametrize("make", [make_empty_project, make_project], ids=["empty project", "sample project"])
+def test_the_whole_check_passes(tmp_path, make):
+    code, out, err = run(make(tmp_path / "project"), "pnpm", "run", "--silent", "check")
+    assert code == 0, out + err
+
+
+# --- The contract
+
+
+def test_the_contract_lists_the_kinds_that_the_sample_uses():
+    table = (TEMPLATE / "contract.md").read_text(encoding="utf-8").partition("## File kinds")[2].partition("\n## ")[0]
+    in_contract = set(re.findall(r"`\.([a-z-]+)`", table)) - {"spec", "tsx"}
+    of_the_made_up_stack = {"web", "pages"}
+    files = [path for path in (SAMPLE / "src").rglob("*.ts") if not of_the_made_up_stack & set(path.parts)]
+    names = [path.name.removesuffix(".ts").removesuffix(".spec") for path in files]
+    assert {name.partition(".")[2] for name in names if "." in name} == in_contract

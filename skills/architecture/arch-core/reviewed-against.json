@@ -1,5 +1,5 @@
 {
- "contract": "0.1.0",
- "sections": ["Layout", "File suffixes", "Dependency rules", "Results and predicates"],
+ "contract": "1.0.0",
+ "sections": ["Layout", "File kinds", "Rules", "Results and words", "Stacks"],
  "skills": []
 }

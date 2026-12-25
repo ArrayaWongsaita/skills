@@ -1,0 +1,7 @@
+{
+  "skill": "arch-web",
+  "layer": "presentation",
+  "packages": ["typescript"],
+  "kinds": ["routes", "page"],
+  "ownFolders": { "src/pages": ["page", "layout"] }
+}
