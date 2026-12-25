@@ -16,7 +16,7 @@ afterEach(() => close?.());
 type Stores = Parameters<typeof createBoxOffice>[0];
 
 async function openBoxOffice(changed: Partial<Stores> = {}) {
-  const people = new Map([["t-ann", "ann"], ["t-ben", "ben"]]);
+  const people = new Map([["t-ann", "ann"], ["t-ben", "ben"], ["t-c%2Fd", "cat"]]);
   const show = (id: string, seatsLeft: number) => ({ id, seatsLeft, priceSatang: 5000, version: 0 }) as never;
   const boxOffice = createBoxOffice({
     sales: inMemorySales([show("opera", 5), show("circus", 0)]),
@@ -62,10 +62,10 @@ it("finishes a sale without an answer later, without the buyer", async () => {
   expect((await ask("ann", "GET", "/points")).body).toEqual({ points: 10 });
 });
 
-it("ends the session and clears the cookie", async () => {
+it.each(["ann", "c%2Fd"])("ends the session of %s and clears the cookie", async (who) => {
   const { ask } = await openBoxOffice();
-  const answer = await ask("ann", "POST", "/sign-out");
+  const answer = await ask(who, "POST", "/sign-out");
   expect([answer.status, answer.body]).toEqual([204, undefined]);
   expect(String(answer.cookie)).toMatch(/^session=; .*Max-Age=0/);
-  expect((await ask("ann", "GET", "/points")).status).toBe(401);
+  expect((await ask(who, "GET", "/points")).status).toBe(401);
 });

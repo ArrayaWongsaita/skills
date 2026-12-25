@@ -1,15 +1,15 @@
 // The template of arch-nestjs with a made-up module, run by test_nestjs.py.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { request as askOver } from "node:http";
+import { request as askOver, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { connect } from "node:tls";
-import { Controller, Get, Logger, Post, Res } from "@nestjs/common";
+import { Controller, Get, Logger, Post, Req, Res } from "@nestjs/common";
 import type { NestNodeApplication } from "@nestjs/platform-node";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createServer, forEachInTurn, runOnce, startJobs } from "#hosts/nestjs-server.host";
+import { createServer, forEachInTurn, runOnce, startJobs, stopOnSignal } from "#hosts/nestjs-server.host";
 import { fromBody, fromPath, fromQuery, fromSignIn, listOf, number, optional, orNone, text, type RoutesOf } from "#shared/http";
 import { cookieIn, endpointsOf, Public, SignedInId } from "#shared/nestjs-responses";
 import { accept, reject, type Result } from "#shared/result";
@@ -80,6 +80,33 @@ class SessionController {
   @Get("inside")
   inside() {
     return { inside: true };
+  }
+}
+
+@Public()
+@Controller()
+class ByteController {
+  @Post("pictures")
+  async addPicture(@Req() request: IncomingMessage) {
+    let bytes = 0;
+    for await (const part of request) bytes += (part as Buffer).length;
+    return { bytes };
+  }
+
+  @Post("hooks")
+  takeHook(@Req() request: { readonly rawBody: Buffer; readonly body: unknown }) {
+    return { sent: request.rawBody.toString(), read: request.body };
+  }
+
+  @Get("half")
+  async sendHalf(@Res() response: ServerResponse) {
+    await new Promise((resolve) => response.writeHead(200).write("half", resolve));
+    throw new Error("the disk is gone");
+  }
+
+  @Get("mine")
+  showMine(@SignedInId() writerId: string) {
+    return { writerId };
   }
 }
 
@@ -215,6 +242,35 @@ describe("who asks", () => {
   });
 });
 
+describe("an ordinary controller", () => {
+  const bytes = { controllers: [endpointsOf<Notes>("Notes", notes(), notesRoutes), ByteController] };
+
+  it("gets a file as it was sent, and a table does not take one for a body", async () => {
+    const ask = await asking(bytes);
+    const upload = { body: "--b\r\n\r\npicture\r\n--b--", headers: { "content-type": "multipart/form-data; boundary=b" } };
+    expect(told(await ask("POST /pictures", upload))).toEqual([201, { bytes: upload.body.length }]);
+    expect(told(await ask("POST /notes", upload))).toEqual([422, { reason: "words-are-missing" }]);
+  });
+
+  it("can check the signature of a body, because it gets the bytes as well", async () => {
+    expect((await (await asking(bytes))("POST /hooks", { body: '{ "a":  1 }' })).body).toEqual({ sent: '{ "a":  1 }', read: { a: 1 } });
+  });
+
+  it("breaks off an answer that fails halfway, so that nobody takes it for whole", async () => {
+    const app = await serverWith(bytes);
+    await app.listen(0, "127.0.0.1");
+    const { port } = app.getHttpServer().address() as AddressInfo;
+    const answer = await fetch(`http://127.0.0.1:${port}/half`, { signal: AbortSignal.timeout(2_000) });
+    await expect(answer.text()).rejects.toThrow("terminated");
+    expect(logged.join()).toContain("the disk is gone");
+  });
+
+  it("cannot ask who is signed in where nobody has to be", async () => {
+    expect(told(await (await asking(bytes))("GET /mine"))).toEqual([500, { reason: "something-broke" }]);
+    expect(logged.join()).toMatch(/@SignedInId\(\).*@Public\(\)/);
+  });
+});
+
 describe("the settings of the server", () => {
   it("refuses a change that another site asks for, unless its origin is trusted", async () => {
     const crossSite = { "sec-fetch-site": "cross-site", origin: "https://web.example" };
@@ -260,7 +316,7 @@ describe("the settings of the server", () => {
     expect(logged.join()).toContain("db.internal refused");
   });
 
-  it("offers only key exchanges that are here to stay when Node ends TLS itself", async () => {
+  it("prefers a key exchange that a quantum computer cannot open when Node ends TLS itself", async () => {
     const folder = mkdtempSync(join(tmpdir(), "certificate-"));
     const [key, cert] = [join(folder, "key.pem"), join(folder, "cert.pem")];
     execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=localhost", "-keyout", key, "-out", cert], { stdio: "ignore" });
@@ -268,12 +324,20 @@ describe("the settings of the server", () => {
     rmSync(folder, { recursive: true });
     await app.listen(0, "127.0.0.1");
     const { port } = app.getHttpServer().address() as AddressInfo;
-    const accepted = (ecdhCurve?: string) =>
-      new Promise<boolean>((resolve) => {
-        const socket = connect({ port, host: "127.0.0.1", rejectUnauthorized: false, ...(ecdhCurve ? { ecdhCurve } : {}) }, () => (socket.destroy(), resolve(true)));
-        socket.on("error", () => resolve(false));
+    /** What the two agreed on. Node has no name for X25519MLKEM768 here. */
+    const agreed = (ecdhCurve?: string) =>
+      new Promise<string>((resolve) => {
+        const socket = connect({ port, host: "127.0.0.1", rejectUnauthorized: false, ...(ecdhCurve ? { ecdhCurve } : {}) }, () => {
+          resolve((socket.getEphemeralKeyInfo() as { name?: string }).name ?? "unnamed");
+          socket.destroy();
+        });
+        socket.on("error", () => resolve("refused"));
       });
-    expect([await accepted("X25519"), await accepted("prime256v1"), await accepted("secp384r1"), await accepted()]).toEqual([false, false, true, true]);
+    const offers = ["X25519", "prime256v1", "secp384r1", "X25519MLKEM768", undefined];
+    const answers = [];
+    for (const offer of offers) answers.push(await agreed(offer));
+    expect(answers).toEqual(["refused", "refused", "secp384r1", answers[3], answers[3]]);
+    expect(["refused", "secp384r1"]).not.toContain(answers[3]);
   });
 
   it("finishes a request in progress when it closes, and takes no new one", async () => {
@@ -373,5 +437,35 @@ describe("jobs", () => {
     await expect(forEachInTurn([1, 2, 3], work)).rejects.toThrow(/1 of 3 failed.*item 1 is broken/s);
     expect(done).toEqual([2, 3]);
     await forEachInTurn([], work);
+  });
+});
+
+describe("the end of the program", () => {
+  async function exitCodeOf(stop: () => Promise<void>): Promise<unknown> {
+    const before = process.listeners("SIGTERM");
+    const exit = vi.spyOn(process, "exit").mockImplementation(() => undefined as never);
+    try {
+      stopOnSignal(stop, 50);
+      process.emit("SIGTERM");
+      process.emit("SIGINT");
+      await vi.waitFor(() => expect(exit).toHaveBeenCalled());
+      return exit.mock.calls[0]?.[0];
+    } finally {
+      for (const signal of ["SIGTERM", "SIGINT"] as const) for (const listener of process.listeners(signal)) if (!before.includes(listener as never)) process.off(signal, listener);
+      exit.mockRestore();
+    }
+  }
+
+  it("tells with the exit code whether stopping went well, and stops once", async () => {
+    const stop = vi.fn(async () => undefined);
+    expect(await exitCodeOf(stop)).toBe(0);
+    expect(stop).toHaveBeenCalledOnce();
+    expect(await exitCodeOf(async () => Promise.reject(new Error("no way")))).toBe(1);
+    expect(logged.join()).toMatch(/stopping failed.*no way/);
+  });
+
+  it("comes even when a request, a stream or a transaction never ends", async () => {
+    expect(await exitCodeOf(() => new Promise(() => undefined))).toBe(1);
+    expect(logged.join()).toMatch(/stopping took longer than 50 ms/);
   });
 });

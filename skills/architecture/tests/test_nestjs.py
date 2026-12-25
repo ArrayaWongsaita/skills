@@ -106,7 +106,7 @@ def test_the_example_works_on_postgresql_and_as_a_built_program(box_office, serv
 @pytest.fixture(scope="session")
 def someone_elses(server_project, tmp_path_factory):
     root = Path(shutil.copytree(server_project, tmp_path_factory.mktemp("someone-elses") / "project", symlinks=True))
-    walk, = re.findall(r"```typescript\n(const withAnId = .*?)```", (SKILL / "SKILL.md").read_text(encoding="utf-8"), re.DOTALL)
+    walk, = re.findall(r"```typescript\n(type Routes = .*?)```", (SKILL / "SKILL.md").read_text(encoding="utf-8"), re.DOTALL)
     file, = spec("nestjs-someone-elses.spec.ts").items()
     write(root, {file[0]: file[1] + walk})
     return root
@@ -117,7 +117,15 @@ def test_the_walk_over_the_routes_finds_a_hole(someone_elses, tmp_path, hole, fa
     root = Path(shutil.copytree(someone_elses, tmp_path / "project", symlinks=True))
     replace(root, "test/nestjs-someone-elses.spec.ts", 'const HOLE: string = "none"', f'const HOLE: string = "{hole}"')
     code, out = run(root, "node_modules/.bin/vitest", "run", "test/nestjs-someone-elses.spec.ts")
+    assert run(root, "node_modules/.bin/tsc", "--noEmit") == (0, "")
     assert (f"{failed} failed" in out if failed else code == 0) and f"{3 - failed} passed" in out, out
+
+
+def test_the_walk_does_not_compile_without_one_of_the_routes(someone_elses, tmp_path):
+    root = Path(shutil.copytree(someone_elses, tmp_path / "project", symlinks=True))
+    replace(root, "test/nestjs-someone-elses.spec.ts", ", cancelSale: {} };", " };")
+    code, out = run(root, "node_modules/.bin/tsc", "--noEmit")
+    assert code != 0 and "'cancelSale' is missing" in out, out
 
 
 # file, what is there, what replaces it
@@ -130,7 +138,12 @@ SAFEGUARDS = {
     "the log of what broke": (RESPONSES, "    this.log.error(error);\n", ""),
     "the protection against other sites": (SERVER, "  app.enableCsrfProtection({ trustedOrigins: [...trustedOrigins] });\n", ""),
     "the security headers": (SERVER, "  app.useSecurityHeaders();\n", ""),
-    "every body is JSON": (SERVER, 'app.useBodyParser("json", { type: () => true });', 'app.useBodyParser("json");'),
+    "every body is JSON": (SERVER, 'app.useBodyParser("json", { type: isNoUpload });', 'app.useBodyParser("json");'),
+    "a file is no JSON": (SERVER, "{ type: isNoUpload }", "{ type: () => true }"),
+    "the bytes of a body": (SERVER, "    rawBody: true,\n", ""),
+    "nobody is not an id": (RESPONSES, 'if (signedInId === "") throw', 'if (signedInId === "-") throw'),
+    "the exit code of a stop that fails": (SERVER, 'error("stopping failed", error);\n      process.exit(1);', 'error("stopping failed", error);\n      process.exit(0);'),
+    "the limit of the whole stop": (SERVER, "    }, mostMilliseconds);\n    try {", "    }, mostMilliseconds + 60_000);\n    try {"),
     "one route for each address": (SERVER, '    routeConflictPolicy: { duplicate: "error", shadow: "error" },\n', ""),
     "every answer is JSON": (RESPONSES, "return JSON.stringify(body);", "return body;"),
     "the key exchange": (SERVER, ', ecdhCurve: "X25519MLKEM768:secp384r1"', ""),

@@ -10,13 +10,14 @@ const HOLE: string = "none";
 
 type Mine = { readonly buyerId: string; readonly saleId: string };
 type Answer = Promise<Result<unknown, "sale-is-unknown">>;
-type Tickets = { showSale(request: Mine): Answer; renameSale(request: Mine & { readonly name: string }): Answer; cancelSale(request: Mine): Answer };
+type Renamed = Promise<Result<unknown, "sale-is-unknown" | "name-is-missing">>;
+type Tickets = { showSale(request: Mine): Answer; renameSale(request: Mine & { readonly name: string }): Renamed; cancelSale(request: Mine): Answer };
 
 const refuses = { "sale-is-unknown": 404 };
 const mine = { buyerId: fromSignIn, saleId: fromPath };
 const ticketsRoutes = {
   showSale: { route: "GET /sales/:saleId", takes: mine, refuses },
-  renameSale: { route: "PATCH /sales/:saleId", takes: { ...mine, name: fromBody(text) }, refuses },
+  renameSale: { route: "PATCH /sales/:saleId", takes: { ...mine, name: fromBody(text) }, refuses: { ...refuses, "name-is-missing": 422 } },
   cancelSale: { route: "DELETE /sales/:saleId", takes: mine, refuses },
 } satisfies RoutesOf<Tickets>;
 
@@ -25,6 +26,7 @@ const isHidden = ({ buyerId, saleId }: Mine, asked: string) => !sales.has(saleId
 const tickets: Tickets = {
   showSale: async (request) => (isHidden(request, "show") ? reject("sale-is-unknown") : accept(sales.get(request.saleId))),
   async renameSale(request) {
+    if (request.name === "") return reject("name-is-missing");
     if (isHidden(request, "rename")) return reject("sale-is-unknown");
     sales.set(request.saleId, { buyerId: "ann", name: request.name });
     return accept({});
@@ -45,8 +47,8 @@ async function saleOf(buyerId: string): Promise<string> {
   return "sale-1";
 }
 
-async function ask(who: string, method: string, url: string) {
-  const answer = await server.inject({ method: method as "GET", url, headers: { authorization: who } });
+async function ask(who: string, method: string, url: string, body?: object) {
+  const answer = await server.inject({ method: method as "GET", url, payload: body && JSON.stringify(body), headers: { authorization: who } });
   return { status: answer.statusCode, body: answer.body };
 }
 

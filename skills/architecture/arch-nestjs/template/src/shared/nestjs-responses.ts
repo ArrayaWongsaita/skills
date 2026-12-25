@@ -25,7 +25,11 @@ export function cookieIn(headers: Headers, name: string): string | null {
 export const Public = Reflector.createDecorator<void, true>({ transform: () => true });
 
 /** Who asks, as a parameter of an ordinary controller. */
-export const SignedInId = createParamDecorator((_: unknown, context: ExecutionContext) => signedInIdIn(context));
+export const SignedInId = createParamDecorator((_: unknown, context: ExecutionContext) => {
+  const signedInId = signedInIdIn(context);
+  if (signedInId === "") throw new Error("@SignedInId() does not go together with @Public(): nobody has to be signed in there");
+  return signedInId;
+});
 
 /** Makes a controller from the route table of a module. A table with a fault throws, so the server does not start. */
 export function endpointsOf<Module extends object>(name: string, module: Module, routes: RoutesOf<NoInfer<Module>>): Type {
@@ -64,9 +68,7 @@ export class FailureAnswers implements ExceptionFilter {
 
   catch(error: unknown, host: ArgumentsHost): void {
     const { status, body } = this.failureOf(error);
-    const response = host.switchToHttp().getResponse<{ destroy(): void }>();
-    if (this.server.isHeadersSent(response)) response.destroy();
-    else this.server.reply(response, body, status);
+    this.server.reply(host.switchToHttp().getResponse(), body, status);
   }
 
   private failureOf(error: unknown) {

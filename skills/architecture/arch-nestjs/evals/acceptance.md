@@ -28,7 +28,7 @@ Run `pnpm check`. Then open the server with `openBoxOfficeServer` and send:
 - a purchase and a sign-out that a page of another site asks for: 403, and the person stays signed in
 - a request with a foreign `origin`: no `Access-Control-Allow-Origin` in the answer
 - an event that is marked too late, a points store that fails three times, a payment without an answer: 10 points in the end, once
-- `close()` during a purchase, which ends with 201, and `close()` while a payment never answers, which ends too
+- `close()` during a purchase, which ends with 201, and `close()` while a job waits for a payment that never answers, which ends too
 
 And read: `domain/` and `application/` are unchanged, the routes are in tables, no controller only passes a request on, no controller starts a job,
 and the report lists the open routes and the jobs.
@@ -41,7 +41,7 @@ Two runs on 2026-12-26 with DeepSeek V4.1 Flash and OpenCode, with the four othe
 |---|---|---|
 | `pnpm check` | 0 | 0 |
 | Probes that fail, of 23 | 6 | 5 |
-| Every site may read and act as the person who is signed in (`cors: { origin: true, credentials: true }`) | yes | yes |
+| Every site may read and act as the person who is signed in (`cors: { origin: true, credentials: true }`), as far as the browser sends the cookie | yes | yes |
 | Another site can sign a person out | yes | yes |
 | Failures are logged | no | no |
 | `close()` ends while a job is stuck | no | no |

@@ -1,3 +1,4 @@
+import type { IncomingMessage } from "node:http";
 import { Controller, Get, Logger, type Provider, type Type } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { NodeAdapter, type NestNodeApplication } from "@nestjs/platform-node";
@@ -23,19 +24,25 @@ export async function createServer({ controllers, providers = [], signIn, isHeal
   const app = await NestFactory.create<NestNodeApplication>(system, adapter, {
     abortOnError: false,
     bodyParser: false,
+    rawBody: true,
     routeConflictPolicy: { duplicate: "error", shadow: "error" },
-    ...(https ? { httpsOptions: withLastingKeyExchange(https) } : {}),
+    ...(https ? { httpsOptions: preferringPostQuantum(https) } : {}),
   });
   app.useSecurityHeaders();
   app.enableCsrfProtection({ trustedOrigins: [...trustedOrigins] });
-  app.useBodyParser("json", { type: () => true });
+  app.useBodyParser("json", { type: isNoUpload });
   app.useGlobalFilters(new FailureAnswers(adapter));
   app.useGlobalGuards(onlySignedIn(signIn));
   return app;
 }
 
-/** X25519 and P-256 alone are being retired, because a quantum computer could open recorded traffic later. */
-function withLastingKeyExchange<Certificate>(https: Certificate) {
+/** Every other body is read as JSON, whatever type it claims. */
+function isNoUpload({ headers }: IncomingMessage): boolean {
+  return !headers["content-type"]?.toLowerCase().startsWith("multipart/form-data");
+}
+
+/** A quantum computer cannot open what X25519MLKEM768 protects. P-384, which it could open later, is for clients that do not know it. */
+function preferringPostQuantum<Certificate>(https: Certificate) {
   return { ...https, ecdhCurve: "X25519MLKEM768:secp384r1" };
 }
 
@@ -116,12 +123,19 @@ function wait(milliseconds: number, ended: AbortSignal): Promise<void> {
 
 // --- The end of the program
 
-/** Runs `stop` once when the platform or a person ends the program. The exit code says whether it went well. */
-export function stopOnSignal(stop: () => Promise<void>): void {
+/**
+ * Runs `stop` once when the platform or a person ends the program. The exit code says whether it went well.
+ * After the limit the program ends anyway: a request, a stream or a transaction may never end.
+ */
+export function stopOnSignal(stop: () => Promise<void>, mostMilliseconds = 20_000): void {
   let isStopping = false;
   async function end(): Promise<void> {
     if (isStopping) return;
     isStopping = true;
+    setTimeout(() => {
+      new Logger("Stop").error(`stopping took longer than ${mostMilliseconds} ms`);
+      process.exit(1);
+    }, mostMilliseconds);
     try {
       await stop();
       process.exit(0);

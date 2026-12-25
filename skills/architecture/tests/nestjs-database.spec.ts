@@ -1,6 +1,7 @@
 // The server of arch-nestjs/SKILL.md on PostgreSQL, and the program that `pnpm build` makes. Run by test_nestjs.py.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { createServer, type AddressInfo } from "node:net";
 import { expect, it } from "vitest";
 import { createBoxOffice } from "#hosts/box-office.modules";
 import { boxOfficeJobs } from "#hosts/nestjs-box-office.host";
@@ -51,8 +52,16 @@ it.each([[1, false], [3, false], [3, true]])("%i copies, one at a time: %s, brin
   if (isLocked || copies === 1) expect(sent).toHaveLength(buyers.length);
 }, 30_000);
 
+async function freePort(): Promise<number> {
+  const taken = createServer().listen(0, "127.0.0.1");
+  await once(taken, "listening");
+  const { port } = taken.address() as AddressInfo;
+  await new Promise((resolve) => taken.close(resolve));
+  return port;
+}
+
 async function startProgram(databaseUrl: string) {
-  const port = 20_000 + Math.floor(Math.random() * 20_000);
+  const port = await freePort();
   const program = spawn("node", ["dist/box-office.js"], { env: { ...process.env, DATABASE_URL: databaseUrl, PORT: String(port), WEB_APP: "https://web.example" } });
   let said = "";
   for (const stream of [program.stdout, program.stderr]) stream.on("data", (text) => (said += String(text)));
@@ -66,7 +75,7 @@ it.each(["SIGTERM", "SIGINT"] as const)("the built program finishes a sale in pr
   const { program, ask, said } = await startProgram(fresh.url);
   expect((await ask("/health")).status).toBe(200);
   const buying = ask("/sales", { method: "POST", body: JSON.stringify({ showId: `last-${signal}` }), headers: { origin: "https://web.example" } });
-  await pause(150);
+  await until(async () => (await fresh.database.orm.tickets.Sale.where({ showId: `last-${signal}` }).first()) !== null);
   program.kill(signal);
   const [[code], bought] = await Promise.all([once(program, "exit"), buying]);
   expect([code, bought.status], said()).toEqual([0, 201]);

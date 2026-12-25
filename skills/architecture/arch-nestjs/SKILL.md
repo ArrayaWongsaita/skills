@@ -79,7 +79,8 @@ Not 408: a browser may send such a request again by itself.
 
 ```typescript
 // src/hosts/nestjs-box-office.host.ts
-import { Controller, Cookies, Header, HttpCode, Inject, Post } from "@nestjs/common";
+import type { IncomingHttpHeaders } from "node:http";
+import { Controller, Header, Headers, HttpCode, Inject, Post } from "@nestjs/common";
 import { rewardsRoutes } from "#modules/rewards/presentation/http/rewards.http";
 import { ticketsRoutes } from "#modules/tickets/presentation/http/tickets.http";
 import { cookieIn, endpointsOf } from "#shared/nestjs-responses";
@@ -120,8 +121,9 @@ class SignOutController {
   @Post("sign-out")
   @HttpCode(204)
   @Header("set-cookie", "session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax")
-  async signOut(@Cookies("session") token: string): Promise<void> {
-    await this.sessions.end(token);
+  async signOut(@Headers() headers: IncomingHttpHeaders): Promise<void> {
+    const token = cookieIn(headers, "session");
+    if (token !== null) await this.sessions.end(token);
   }
 }
 ```
@@ -129,44 +131,50 @@ class SignOutController {
 `createServer` already does all of this. Do not write it a second time in a controller, a guard or a filter:
 
 - Every route is closed (401) unless its row says `openTo: "everyone"`. Who asks never comes from the request itself.
-- A body that is not JSON is 400. What breaks is 500: the log gets the cause, the caller does not. Leave the logger on, and never catch an error without logging it.
+- A body that is not JSON is 400. What breaks is 500: the log gets the cause, the caller does not. Leave the logger on, and never catch an error without logging it. The log prints every field of an error, so an adapter never throws one that carries a password or the headers of a request.
 - A wrong table, or two routes with one address, stops the start.
 - `GET /health` asks `isHealthy`, which throws when the system cannot work. With a database it runs the smallest query.
 - A change that a page of another site asks for is refused (403).
 
-**An ordinary controller** is for what a table cannot say: a cookie, a file, a stream, a redirect. It stands in `src/modules/<module>/presentation/nestjs/<name>.controller.ts`, or in the host when it belongs to no module, as above. It is closed like every other route; `@Public()` opens a method. `@SignedInId()` gives who asks. Every parameter of a constructor has its `@Inject(TOKEN)`, because `emitDecoratorMetadata` is off. Its refusals go out with `refusalBody` and a `StatusByReason`, as the contract says.
+**An ordinary controller** is for what a table cannot say: a cookie, a file, a stream, a redirect. It stands in `src/modules/<module>/presentation/nestjs/<name>.controller.ts`, or in the host when it belongs to no module, as above. It is closed like every other route; `@Public()` opens a method. `@SignedInId()` gives who asks, in a closed method only. A file that is uploaded (`multipart/form-data`) reaches the controller unread. `request.rawBody` has the bytes of every other body, for the signature of a webhook. Every parameter of a constructor has its `@Inject(TOKEN)`, because `emitDecoratorMetadata` is off. Its refusals go out with `refusalBody` and a `StatusByReason`, as the contract says.
 
 ## 4. A web app on another address
 
-Do not turn on CORS for it. `cors: { origin: true, credentials: true }` lets every site read and act as the person who is signed in.
+Do not turn on CORS for it. `cors: { origin: true, credentials: true }` lets the pages of other sites read answers and act as the person who is signed in, wherever the browser sends the cookie along.
 
 - **The web app passes requests on** (a proxy, a rewrite, a call from its server): the browser never asks this server, so CORS is not needed. Put the address of the web app into `trustedOrigins`; it reaches the server through an environment variable.
-- **The browser itself has to call this server:** `app.enableCors({ origin: [the exact addresses], credentials: true })`, and the same addresses in `trustedOrigins`.
+- **The browser itself has to call this server:** `app.enableCors({ origin: [the exact addresses], credentials: true })`, and the same addresses in `trustedOrigins`. This works only when both are under one domain, such as `app.shop.example` and `api.shop.example`: a browser does not send a `SameSite=Lax` cookie with a call from another site. For any other address take the first way. Never change the cookie to `SameSite=None`.
 
 ## 5. Whose thing it is
 
-The guard knows who asks. Whether it is theirs is a rule of the module, so each function that takes an id also takes who asks, and answers about someone else's thing as if it did not exist. One test walks over every route with an id, so that a later one is not forgotten:
+The guard knows who asks. Whether it is theirs is a rule of the module, so each function that takes an id also takes who asks, and answers about someone else's thing as if it did not exist. One test walks over every route with an id, and a new one does not compile until it stands in the list:
 
 ```typescript
-const withAnId = Object.entries(ticketsRoutes).filter(([, { route }]) => route.includes("/:"));
+type Routes = typeof ticketsRoutes;
+type WithAnId = { [Name in keyof Routes]: Routes[Name]["route"] extends `${string}/:${string}` ? Name : never }[keyof Routes];
 
-it.each(withAnId)("%s answers about the sale of someone else as if it did not exist", async (_, { route }) => {
-  const [method = "", path = ""] = route.split(" ");
+const rightBodies: Record<WithAnId, object> = { showSale: {}, renameSale: { name: "Front row" }, cancelSale: {} };
+
+it.each(Object.entries(rightBodies))("%s answers about the sale of someone else as if it did not exist", async (name, body) => {
+  const [method = "", path = ""] = ticketsRoutes[name as WithAnId].route.split(" ");
   const saleId = await saleOf("ann");
+  const askAs = (who: string, id: string) => ask(who, method, path.replace(/:\w+/, id), body);
   const before = await ask("ann", "GET", `/sales/${saleId}`);
-  const askedByBen = (id: string) => ask("ben", method, path.replace(/:\w+/, id));
-  expect(await askedByBen(saleId)).toEqual(await askedByBen("no-such-sale"));
+  expect(await askAs("ben", saleId)).toEqual(await askAs("ben", "no-such-sale"));
   expect(await ask("ann", "GET", `/sales/${saleId}`)).toEqual(before);
+  expect((await askAs("ann", saleId)).status).toBeLessThan(300);
 });
 ```
+
+The last line matters: when ann's own request is refused, the one of ben proves nothing. Write a test of its own for a route with two ids, and for an id that comes from the body.
 
 ## 6. Jobs
 
 What has to happen without a request is a list of jobs in the host: sending the events, and finishing what was left open.
 
-- **A server that is always on:** `startJobs(jobs)`. A job starts again some time after its last run has ended, and one that throws is logged and runs again. A controller starts no job.
-- **A platform where timers stand still between two requests,** such as Vercel: `runOnce(jobs)` after an answer, and a schedule that calls a route with a secret for what was left over. This follows the documentation of the platform; nobody has tried it with this skill, so say that in the report.
-- **Several copies of the program** can all run the jobs, because a receiver remembers the reference of an event. It is only double work. With PostgreSQL, one copy at a time does it when the job runs inside this lock:
+- **A server that is always on:** `startJobs(jobs)`. A job starts again some time after its last run has ended, and one that throws is logged and runs again. No controller starts one.
+- **A platform where timers stand still between two requests,** such as Vercel: `waitUntil(runOnce(jobs))` for what a request left behind, because a bare `runOnce` may stop halfway. For the rest a schedule calls an ordinary `@Public()` route in the host, which compares the `Authorization` header with a secret from the environment, and refuses when that secret is empty. This follows the documentation of the platform; nobody has tried it with this skill, so say that in the report.
+- **Several copies of the program** can all run the jobs, because a receiver remembers the reference of an event. It is only double work. With PostgreSQL, one copy at a time does it when the job runs inside this lock. Each locked job keeps one connection for itself while it runs, and its work needs another. So the pool must have more connections than there are locked jobs, or they wait for each other for ever.
 
 ```typescript
 // src/hosts/one-copy.host.ts
@@ -224,7 +232,7 @@ stopOnSignal(async () => {
 });
 ```
 
-- **The order of the stop** matters: the server finishes the requests in progress, then the jobs end, then the database closes. `jobs.stop()` gives a stuck job 10 seconds, names it in the log and goes on. Never wait for a job without a limit.
+- **The order of the stop** matters: the server finishes the requests in progress, then the jobs end, then the database closes. `jobs.stop()` gives a stuck job 10 seconds, names it in the log and goes on. `stopOnSignal` ends the program after 20 seconds with exit code 1, whatever still hangs, so the platform has to wait longer than that before it kills it. A stream that stays open has to end itself.
 - **Build:** Node cannot run these sources directly. Put into `package.json`, and add `dist/` to `.gitignore`:
 
 ```json
@@ -234,8 +242,8 @@ stopOnSignal(async () => {
 
 ## 8. Two rules about cryptography
 
-- **Sign-in is a random token in a cookie** (`HttpOnly`, `Secure`, `SameSite=Lax`), and the server stores only its hash. Not a JWT: its signatures ES256, EdDSA and RS256 are being retired because of quantum computers, and one that replaces them does not fit into a cookie.
-- **When this program ends TLS itself,** give `createServer` the `https` key and certificate. It then offers only key exchanges that are here to stay. Behind a proxy or a platform this is their setting; say so in the report.
+- **Sign-in is a random token in a cookie** (`HttpOnly`, `Secure`, `SameSite=Lax`), and the server stores only its hash. Not a JWT: it stays valid after a sign-out, and its usual signatures (ES256, EdDSA, RS256) do not hold against a quantum computer.
+- **When this program ends TLS itself,** give `createServer` the `https` key and certificate. A client that knows `X25519MLKEM768`, as current browsers do, then gets a key exchange that a quantum computer cannot open. Older ones fall back to P-384, which it could open later. Behind a proxy or a platform this is their setting; say so in the report.
 
 ## 9. Tests and the report
 
