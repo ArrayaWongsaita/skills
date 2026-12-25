@@ -1,6 +1,6 @@
 ---
 name: arch-nestjs
-description: Use when an architecture project gets a NestJS server, when adding or changing a route, a controller, a sign-in check, a cookie or an error answer in one, when files in `presentation/nestjs/` or `src/hosts/nestjs-*` change, or when a NestJS server has to run jobs, send events or stop cleanly.
+description: Use when an architecture project gets a NestJS server, when that server needs what its route tables and its host do not show yet, such as a cookie, a file, a webhook, a sign-in or a web app on another address, or when it does not stop cleanly.
 ---
 
 # NestJS

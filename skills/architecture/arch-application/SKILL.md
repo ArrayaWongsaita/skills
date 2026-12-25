@@ -1,6 +1,6 @@
 ---
 name: arch-application
-description: Use when writing or changing use cases, ports, an in-memory store or the public API of a module in an architecture project, when one request changes or saves several things, when a use case calls a payment service, an outside API or another module, or when a module publishes events.
+description: Use when a module of an architecture project gets its first use case, store, job or event, or one unlike those that it has: one request that saves several things, a limit that two requests can reach at once, a call to a payment service, an outside API or another module, or something that ends only because time passes.
 ---
 
 # Application

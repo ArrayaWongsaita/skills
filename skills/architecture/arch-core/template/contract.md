@@ -2,7 +2,9 @@
 
 Contract version: 2.0.0
 
-The rules that every architecture skill relies on. `pnpm check` tests them as far as a tool can; Limits says what it does not see.
+The rules of this project. `pnpm check` tests them as far as a tool can; Limits says what it does not see.
+
+To go on with the project, this file and the code are enough: a new file looks like the nearest one of its kind. The skills explain what comes in for the first time.
 
 ## Layout
 

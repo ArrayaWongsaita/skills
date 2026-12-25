@@ -1,6 +1,6 @@
 ---
 name: arch-domain
-description: Use when writing or changing business rules in `domain/` of an architecture project, when a request brings numbers, texts or dates that a rule relies on, when something has a status that changes, or when a task leaves a business decision open.
+description: Use when a module of an architecture project gets its first rules in `domain/`, when a request brings a number, a text or a day of a kind that no rule checks yet, when something gets a status, or when a task leaves a business decision open.
 ---
 
 # Domain

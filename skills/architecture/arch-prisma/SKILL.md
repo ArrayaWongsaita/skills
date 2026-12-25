@@ -1,6 +1,6 @@
 ---
 name: arch-prisma
-description: Use when a module of an architecture project keeps its data in PostgreSQL or Prisma, when adding or changing tables, migrations or files in `infrastructure/prisma/` or `src/prisma/`, when a query reads several tables, or when a list needs a join, a total or raw SQL.
+description: Use when a module of an architecture project gets its first tables in PostgreSQL or Prisma, when a table that has a migration changes, or when a query needs what no adapter of the project shows yet, such as a join, a total or raw SQL.
 ---
 
 # Prisma and PostgreSQL
