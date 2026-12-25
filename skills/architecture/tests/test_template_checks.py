@@ -547,7 +547,8 @@ TICKETS = "src/modules/tickets"
 APPLICATION_EXAMPLE = {f"{TICKETS}/{path}": code for path, code in examples_in("arch-application").items()}
 REST_OF_THE_APPLICATION_EXAMPLE = {
     f"{TICKETS}/application/sale.view.ts": """export type SaleView = { readonly saleId: string; readonly showId: string; readonly priceSatang: number; readonly receipt: string };
-export type UnfinishedSaleView = { readonly buyerId: string; readonly showId: string };
+export type StartedSaleView = { readonly saleId: string };
+export type UnfinishedSaleView = { readonly saleId: string; readonly showId: string };
 """,
     f"{TICKETS}/application/list-unfinished-sales.use-case.ts": """import type { UnfinishedSaleView } from "./sale.view";
 import type { TicketsNeeds } from "./tickets.ports";
@@ -556,28 +557,7 @@ export type ListUnfinishedSalesRequest = Readonly<Record<string, never>>;
 
 export async function listUnfinishedSales(_request: ListUnfinishedSalesRequest, { sales }: TicketsNeeds): Promise<readonly UnfinishedSaleView[]> {
   const unfinished = await sales.unfinishedSales();
-  return unfinished.map(({ buyerId, showId }) => ({ buyerId, showId }));
-}
-""",
-    f"{TICKETS}/tickets.public-api.ts": """import type { Result } from "#shared/result";
-import { buySeat, type BuySeatRejection, type BuySeatRequest } from "./application/buy-seat.use-case";
-import { listUnfinishedSales } from "./application/list-unfinished-sales.use-case";
-import { publishEvents } from "./application/publish-events.use-case";
-import type { SaleView, UnfinishedSaleView } from "./application/sale.view";
-import type { TicketsNeeds } from "./application/tickets.ports";
-
-export type Tickets = {
-  buySeat(request: BuySeatRequest): Promise<Result<SaleView, BuySeatRejection>>;
-  listUnfinishedSales(): Promise<readonly UnfinishedSaleView[]>;
-  publishEvents(): Promise<void>;
-};
-
-export function createTickets(needs: TicketsNeeds): Tickets {
-  return {
-    buySeat: (request) => buySeat(request, needs),
-    listUnfinishedSales: () => listUnfinishedSales({}, needs),
-    publishEvents: () => publishEvents({}, needs),
-  };
+  return unfinished.map(({ id, showId }) => ({ saleId: id, showId }));
 }
 """,
 }

@@ -21,7 +21,7 @@ Write down each step that reads, saves or calls something outside, and what happ
 
 Then answer:
 
-- **What makes two requests the same?** Something that is already in them, such as this buyer and this show, or an id that the caller makes and sends along. By it the next try finds what the first one left. When a second request may just as well be a new one, such as sending the same amount again, say so in the report.
+- **What makes two requests the same?** Something that is already in them, such as this buyer and this show, or an id that the caller makes and sends along. By it the next try finds what the first one left. When that was made with other data, such as another amount or quantity, refuse with a reason of its own: its answer would be wrong for this request. When a second request may just as well be a new one, such as sending the same amount again, say so in the report.
 - **Which requests compete, and what do they all change?** That thing is the guard (step 2).
 - **Who comes back** when the caller does not? (step 4)
 
@@ -31,8 +31,8 @@ A domain function returns everything that the decision changes, as one value. Th
 
 - Every stored thing that can change has a `version`. The store raises it at each save; the domain only passes it on.
 - Two `save` calls after one decision are a fault: the process can stop between them.
-- **The guard:** requests that compete must all save the same thing, even when only its version changes: the show for its seats, the course for its places, the paying wallet for its limit per day. Then the version also protects the lists that the decision has read. Two requests that each only add a new sale would not notice each other.
-- **Read the guard first,** and wait for it before you read a list or an earlier sale. Read afterwards, or together in one `Promise.all`, it can already be newer than the list: the save is accepted, and the decision was made on old data.
+- **The guard:** requests that compete must all save the same thing, even when only its version changes: the show for its seats, the course for its places, the paying wallet for its limit per day. Then the version also protects the lists that the decision has read. Two requests that each only add a new sale would not notice each other. Each limit has its own guard: with places per course and three courses per student, every enrolment saves the course and the student. A list behind a limit counts the unfinished ones too.
+- **Read the guard first,** or all guards, and wait for them before you read a list or an earlier sale. Read afterwards, or together in one `Promise.all`, it can already be newer than the list: the save is accepted, and the decision was made on old data.
 - The refusal is `changed-meanwhile`, and it goes to the caller, who asks again. The use case does not try again by itself.
 
 A store in memory checks the versions too, with no `await` between the check and the last change. Otherwise the tests cannot show a clash.
@@ -45,7 +45,9 @@ A payment service, an outside API and another module are all outside: they canno
 2. **Call,** with the id of the intent as the reference.
 3. **Save the outcome.** After a refusal, give back what was held.
 
-Never call first and save afterwards. When there are several outside steps, each has its own status.
+Never call first and save afterwards. When there are several outside steps, each has its own status. A call that only reads needs no intent.
+
+**Check what the outside does with a reference that it already knows,** in the task, its documentation or its code. Asking again is safe only when it does nothing twice. When it does not promise that, ask it what became of the reference before you call again. When it cannot tell either, no job may repeat the call: list the open ones for a person, and say so in the report.
 
 **No answer is not a refusal.** The adapter catches a failed call and returns `no-answer`. The status stays open and nothing is given back, because the step may have happened. A refusal that your module cannot explain is broken: the adapter throws.
 
@@ -119,6 +121,7 @@ export type Sales = {
   showOf(showId: ShowId): Promise<Show | null>;
   /** Throws when the show is gone: that is broken data. */
   showOfSale(sale: Sale): Promise<Show>;
+  saleOf(saleId: SaleId): Promise<Sale | null>;
   /** Gives the sale that is paying or paid. A declined one does not count: the buyer may try again. */
   saleOfBuyer(showId: ShowId, buyerId: BuyerId): Promise<PayingSale | PaidSale | null>;
   /** Saves the whole change or nothing, and gives the sale as it is stored now. Refuses when someone else saved a part of it since it was read. */
@@ -141,42 +144,60 @@ export type TicketsNeeds = { readonly sales: Sales; readonly payments: Payments;
 ```
 
 ```typescript
-// application/buy-seat.use-case.ts
+// application/start-sale.use-case.ts
 import { identifierFrom } from "#shared/identifier";
-import { accept, isAccepted, isRejected, reject, type Result } from "#shared/result";
+import { accept, isRejected, reject, type Result } from "#shared/result";
 import { isMissing, isPresent } from "#shared/words";
-import { isPaid, isUnanswered, saleDeclined, salePaid, saleStarted } from "../domain/sale.entity";
-import type { ChargeRejection, PaidSale, PayingSale, StartRejection } from "../domain/sale.entity";
-import type { SaleView } from "./sale.view";
+import { saleStarted, type StartRejection } from "../domain/sale.entity";
+import type { StartedSaleView } from "./sale.view";
 import type { TicketsNeeds } from "./tickets.ports";
 
-export type BuySeatRequest = { readonly buyerId: string; readonly showId: string };
-export type BuySeatRejection = "buyer-is-unknown" | StartRejection | ChargeRejection | "changed-meanwhile";
+export type StartSaleRequest = { readonly buyerId: string; readonly showId: string };
+export type StartSaleRejection = "buyer-is-unknown" | StartRejection | "changed-meanwhile";
 
-export async function buySeat(request: BuySeatRequest, needs: TicketsNeeds): Promise<Result<SaleView, BuySeatRejection>> {
+export async function startSale(request: StartSaleRequest, { sales, ids }: TicketsNeeds): Promise<Result<StartedSaleView, StartSaleRejection>> {
   const buyerId = identifierFrom<"Buyer">(request.buyerId);
   if (isMissing(buyerId)) return reject("buyer-is-unknown");
   const showId = identifierFrom<"Show">(request.showId);
   if (isMissing(showId)) return reject("show-is-unknown");
 
   // Why: the show is the guard. Read first, its version notices every sale that is saved after it.
-  const show = await needs.sales.showOf(showId);
-  const earlier = await needs.sales.saleOfBuyer(showId, buyerId);
-  if (isPresent(earlier)) return finishedSale(earlier, needs);
+  const show = await sales.showOf(showId);
+  const earlier = await sales.saleOfBuyer(showId, buyerId);
+  if (isPresent(earlier)) return accept({ saleId: earlier.id });
 
-  const started = saleStarted({ id: needs.ids.nextSaleId(), showId, buyerId }, show);
+  const started = saleStarted({ id: ids.nextSaleId(), showId, buyerId }, show);
   if (isRejected(started)) return started;
-  const saved = await needs.sales.save(started.value);
+  const saved = await sales.save(started.value);
   if (isRejected(saved)) return saved;
-  return settledSale(saved.value, needs);
+  return accept({ saleId: saved.value.id });
+}
+```
+
+```typescript
+// application/finish-sale.use-case.ts
+import { identifierFrom } from "#shared/identifier";
+import { accept, isAccepted, isRejected, reject, type Result } from "#shared/result";
+import { isMissing } from "#shared/words";
+import { isPaid, isPaying, isUnanswered, saleDeclined, salePaid } from "../domain/sale.entity";
+import type { ChargeRejection, PaidSale, PayingSale } from "../domain/sale.entity";
+import type { SaleView } from "./sale.view";
+import type { TicketsNeeds } from "./tickets.ports";
+
+export type FinishSaleRequest = { readonly saleId: string };
+export type FinishSaleRejection = "sale-is-unknown" | ChargeRejection | "changed-meanwhile";
+
+export async function finishSale(request: FinishSaleRequest, needs: TicketsNeeds): Promise<Result<SaleView, FinishSaleRejection>> {
+  const saleId = identifierFrom<"Sale">(request.saleId);
+  if (isMissing(saleId)) return reject("sale-is-unknown");
+  const sale = await needs.sales.saleOf(saleId);
+  if (isMissing(sale)) return reject("sale-is-unknown");
+  if (isPaid(sale)) return accept(viewOf(sale));
+  if (isPaying(sale)) return settledSale(sale, needs);
+  return reject("payment-declined");
 }
 
-async function finishedSale(earlier: PayingSale | PaidSale, needs: TicketsNeeds): Promise<Result<SaleView, BuySeatRejection>> {
-  if (isPaid(earlier)) return accept(viewOf(earlier));
-  return settledSale(earlier, needs);
-}
-
-async function settledSale(sale: PayingSale, { sales, payments }: TicketsNeeds): Promise<Result<SaleView, BuySeatRejection>> {
+async function settledSale(sale: PayingSale, { sales, payments }: TicketsNeeds): Promise<Result<SaleView, FinishSaleRejection>> {
   const charge = await payments.charge({ reference: sale.id, priceSatang: sale.priceSatang });
   if (isAccepted(charge)) {
     const paid = await sales.save(salePaid(sale, charge.value));
@@ -192,6 +213,39 @@ async function settledSale(sale: PayingSale, { sales, payments }: TicketsNeeds):
 
 function viewOf({ id, showId, priceSatang, receipt }: PaidSale): SaleView {
   return { saleId: id, showId, priceSatang, receipt };
+}
+```
+
+One use case saves the intent, the other calls and saves the outcome. No use case calls another, so the door of the module puts them together:
+
+```typescript
+// tickets.public-api.ts
+import { isRejected, type Result } from "#shared/result";
+import { finishSale, type FinishSaleRejection, type FinishSaleRequest } from "./application/finish-sale.use-case";
+import { listUnfinishedSales } from "./application/list-unfinished-sales.use-case";
+import { publishEvents } from "./application/publish-events.use-case";
+import type { SaleView, UnfinishedSaleView } from "./application/sale.view";
+import { startSale, type StartSaleRejection, type StartSaleRequest } from "./application/start-sale.use-case";
+import type { TicketsNeeds } from "./application/tickets.ports";
+
+export type Tickets = {
+  buySeat(request: StartSaleRequest): Promise<Result<SaleView, StartSaleRejection | FinishSaleRejection>>;
+  finishSale(request: FinishSaleRequest): Promise<Result<SaleView, FinishSaleRejection>>;
+  listUnfinishedSales(): Promise<readonly UnfinishedSaleView[]>;
+  publishEvents(): Promise<void>;
+};
+
+export function createTickets(needs: TicketsNeeds): Tickets {
+  return {
+    async buySeat(request) {
+      const started = await startSale(request, needs);
+      if (isRejected(started)) return started;
+      return finishSale(started.value, needs);
+    },
+    finishSale: (request) => finishSale(request, needs),
+    listUnfinishedSales: () => listUnfinishedSales({}, needs),
+    publishEvents: () => publishEvents({}, needs),
+  };
 }
 ```
 
@@ -218,6 +272,7 @@ export function inMemorySales(initialShows: readonly Show[] = []): Sales {
       if (show === undefined) throw new Error(`The show of sale ${sale.id} is gone`);
       return show;
     },
+    saleOf: async (saleId) => sales.get(saleId) ?? null,
     saleOfBuyer: async (showId, buyerId) => [...sales.values()].filter(isOpen).find((sale) => sale.showId === showId && sale.buyerId === buyerId) ?? null,
     async save(change) {
       if (isStale(change)) return reject("changed-meanwhile");
@@ -240,11 +295,13 @@ function isOpen(sale: Sale): sale is PayingSale | PaidSale {
 }
 ```
 
-`saleOfBuyer` finds what an earlier try left, so `buySeat` can be asked again after any breakdown and goes on where it stopped. A sale that is already paid gives its first answer here, because the box office has no rule against asking twice. When the task has one, such as once per customer or not enrolled yet, a finished one is refused with that reason, and only an unfinished one goes on.
+`saleOfBuyer` finds what an earlier try left, so `buySeat` can be asked again after any breakdown and goes on where it stopped. A sale that is already paid gives its first answer here, because the box office has no rule against asking twice. When the task has one, such as once per customer or not enrolled yet, the domain refuses a finished one with that reason, with its id and receipt in the details, and only an unfinished one goes on.
+
+After a decline, asking `buySeat` again is a new purchase. Say so in the report.
 
 ## 4. Somebody has to come back
 
-A sale without an answer holds its seat until someone asks again, and the buyer may never do that. Give the module a use case that lists what is unfinished, such as `listUnfinishedSales`. A job of the host asks `buySeat` again for each of them. A use case does not call another one.
+A sale without an answer holds its seat until someone asks again, and the buyer may never do that. Give the module a use case that lists what is unfinished, such as `listUnfinishedSales`. A job of the host calls `finishSale` for each of them, by its id. It must not ask `buySeat`: when the sale was declined a moment ago, that would start a new one and charge a buyer who did not ask.
 
 ## 5. An event is part of the change
 
@@ -264,9 +321,9 @@ export async function publishEvents(_request: PublishEventsRequest, { sales, ann
 }
 ```
 
-An event can go out twice, when marking it breaks. It carries an id, here `saleId`, by which the receiver knows it. A job of the host calls `publishEvents`; no other use case publishes.
+An event can go out twice, when marking it breaks. The receiver knows it by its name and `saleId`, so the same name must not come twice for one sale; otherwise give each event an id of its own. A job of the host calls `publishEvents`; no other use case publishes. One event that always fails holds up all later ones: when that can happen, the adapter puts it aside for a person.
 
-When nobody would miss a lost event, publish it after the save instead, and say in the report that it can be lost.
+The one exception: when nobody would miss a lost event, the use case publishes it after the save. Its adapter then catches a failure, so that finished work does not break, and the report says that the event can be lost.
 
 ## 6. Tests and the report
 
@@ -276,7 +333,7 @@ Through the public API, with the store in memory:
 - The same two requests a few hundred times, with a store that waits a random number of turns (`await null`) before and after each call. `Promise.all` alone tries only one order, and does not show a guard that is read too late.
 - A store that throws at the save after the outside step. Ask again: taken once, finished.
 - A call without an answer: what was held stays held, the list shows it, asking again finishes it.
-- A refusal: what was held is back, once.
+- A refusal: what was held is back, once. The job runs at the same time as the refused request, in the same random orders: it starts nothing new.
 - An event line that throws: the event goes out later.
 
 End your final report with this part, next to the one that `arch-domain` asks for. When there is nothing to list, write "none":
