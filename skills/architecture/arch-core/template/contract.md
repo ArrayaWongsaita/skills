@@ -40,7 +40,7 @@ Every file ends with its kind, and a folder accepts only the kinds in this table
 | `domain/` | `.entity` what a thing is, `.value` a checked value, `.rule` one decision and named after it, `.events` what others may hear of |
 | `application/` | `.use-case` the steps of one request, `.ports` what the module needs, `.view` what a caller sees |
 | `infrastructure/<technology>/` | `.adapter`. The technology is `in-memory`, a connected stack, the module it calls, or `external` for a service outside the program |
-| `presentation/http/` | `.http` `.client` |
+| `presentation/http/` | `.http` the table of routes |
 | `presentation/<stack>/` | the kinds in the stack's registration file |
 | `<module>/` | `.public-api`, named after the module and the only file there |
 | `src/hosts/` | `.modules` `.host` |
@@ -153,7 +153,7 @@ A reader never refuses. It gives a value that the domain has to refuse:
 
 A field from the path is always text. A field that has one of a few texts is a `string` in the request, and the domain says which ones are right.
 
-What a table cannot say, such as a cookie, a file or a request of another shape, is an ordinary route of the stack. Its statuses stand in the same file as `StatusByReason`, and it reads bodies with `fieldsOf`, `textFrom` and `numberFrom`. `<module>.client.ts` is the same door over HTTP.
+What a table cannot say, such as a cookie, a file or a request of another shape, is an ordinary route of the stack. Its statuses stand in the same file as `StatusByReason`, and it reads bodies with `fieldsOf`, `textFrom` and `numberFrom`.
 
 The code of a stack makes routes with `requestFrom` and `answerTo`, and does not start when `faultsOf` finds something.
 

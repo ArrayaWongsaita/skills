@@ -14,7 +14,7 @@ function placesOf(modules, stacks) {
     { folder: `${MODULE}/domain`, kinds: ["entity", "value", "rule", "events"] },
     { folder: `${MODULE}/application`, kinds: ["use-case", "ports", "view"] },
     ...technologies.map((technology) => ({ folder: `${MODULE}/infrastructure/${technology}`, kinds: ["adapter"] })),
-    { folder: `${MODULE}/presentation/http`, kinds: ["http", "client"] },
+    { folder: `${MODULE}/presentation/http`, kinds: ["http"] },
     { folder: MODULE, kinds: ["public-api"] },
     { folder: "src/hosts", kinds: ["modules", "host"] },
     { folder: "src/shared", kinds: ["value", "ports", "adapters"], names: [...PLAIN_SHARED, ...stacks.map(({ name }) => `${name}-responses`)] },

@@ -64,6 +64,7 @@ NAMES = {
     f"{ORDERING}/presentation/fastify/ordering.routes.ts": "no file belongs in this folder",
     f"{ORDERING}/admin.public-api.ts": "only ordering.public-api.ts belongs in this folder",
     f"{ORDERING}/presentation/web/helpers.ts": "end the name with .routes.ts or .page.ts",
+    f"{ORDERING}/presentation/http/ordering.client.ts": "end the name with .http.ts",
     "src/pages/orders/order-list.tsx": "code files in src/pages/ are named page, layout",
     "src/shared/helpers.ts": "end the name with .value.ts",
     "src/shared/fastify-responses.ts": "end the name with .value.ts",
