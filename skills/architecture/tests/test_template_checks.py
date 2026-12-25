@@ -546,7 +546,11 @@ def examples_in(skill):
 
 DOMAIN_EXAMPLE = {f"{ORDERING}/domain/{name}": code for name, code in examples_in("arch-domain").items()}
 TICKETS = "src/modules/tickets"
-APPLICATION_EXAMPLE = {f"{TICKETS}/{path}": code for path, code in examples_in("arch-application").items()}
+APPLICATION_EXAMPLE = {f"{TICKETS}/{path}": code for path, code in examples_in("arch-application").items() if not path.startswith("src/")}
+REWARDS = Path(__file__).parent / "rewards-module"
+CONNECTED_MODULES = {path: code for path, code in examples_in("arch-application").items() if path.startswith("src/")} | {
+    f"src/modules/rewards/{file.relative_to(REWARDS)}": file.read_text(encoding="utf-8") for file in REWARDS.rglob("*.ts")
+}
 REST_OF_THE_APPLICATION_EXAMPLE = {
     f"{TICKETS}/application/sale.view.ts": """export type SaleView = { readonly saleId: string; readonly showId: string; readonly priceSatang: number; readonly receipt: string };
 export type StartedSaleView = { readonly saleId: string };
@@ -783,10 +787,10 @@ def test_the_domain_example_does_what_the_skill_says(tmp_path):
 
 
 def test_the_application_example_passes_the_check_and_survives_clashes_and_breakdowns(tmp_path):
-    modules = json.loads((SAMPLE / MODULE_MAP).read_text(encoding="utf-8")) | {"tickets": []}
-    spec = (Path(__file__).parent / "application-example.spec.ts").read_text(encoding="utf-8")
-    files = {MODULE_MAP: json.dumps(modules), f"{TICKETS}/tickets.public-api.spec.ts": spec}
-    code, out, err = run(make_project(tmp_path / "project", APPLICATION_EXAMPLE | REST_OF_THE_APPLICATION_EXAMPLE | files), "pnpm", "run", "--silent", "check")
+    modules = json.loads((SAMPLE / MODULE_MAP).read_text(encoding="utf-8")) | {"tickets": [], "rewards": []}
+    tests = {f"{TICKETS}/tickets.public-api.spec.ts": "application-example.spec.ts", "test/box-office.spec.ts": "box-office.spec.ts"}
+    files = {MODULE_MAP: json.dumps(modules)} | {path: (Path(__file__).parent / name).read_text(encoding="utf-8") for path, name in tests.items()}
+    code, out, err = run(make_project(tmp_path / "project", APPLICATION_EXAMPLE | REST_OF_THE_APPLICATION_EXAMPLE | CONNECTED_MODULES | files), "pnpm", "run", "--silent", "check")
     assert code == 0, out + err
 
 

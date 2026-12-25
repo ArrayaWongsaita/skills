@@ -323,6 +323,42 @@ export async function publishEvents(_request: PublishEventsRequest, { sales, ann
 
 An event can go out twice, when marking it breaks. The receiver knows it by its name and `saleId`, so the same name must not come twice for one sale; otherwise give each event an id of its own. A job of the host calls `publishEvents`; no other use case publishes. One event that always fails holds up all later ones: when that can happen, the adapter puts it aside for a person.
 
+### Connect it to another module
+
+| The other module | Connect it by |
+|---|---|
+| gives something that this use case needs for its answer or its decision, such as a price | a call through a port (step 3 when it changes something) |
+| does something that follows from what happened, and may do it a moment later, such as points for a sale | an event |
+
+By event, neither module knows the other. The file in `src/hosts/` that builds the modules connects them, so the whole path of an event is read in one place:
+
+```typescript
+// src/hosts/box-office.modules.ts
+import { createRewards } from "#modules/rewards/rewards.public-api";
+import { createTickets } from "#modules/tickets/tickets.public-api";
+import { isRejected } from "#shared/result";
+
+type Stores = Omit<Parameters<typeof createTickets>[0], "announcements"> & Parameters<typeof createRewards>[0];
+type SeatSold = { readonly saleId: string; readonly buyerId: string };
+
+export function createBoxOffice({ points, ...stores }: Stores) {
+  const rewards = createRewards({ points });
+
+  async function publish({ saleId, buyerId }: SeatSold): Promise<void> {
+    const added = await rewards.addPoints({ reference: saleId, customerId: buyerId });
+    if (isRejected(added) && added.reason !== "points-were-added-before") throw new Error(`Sale ${saleId} brought no points: ${added.reason}`);
+  }
+
+  return { rewards, tickets: createTickets({ ...stores, announcements: { publish } }) };
+}
+```
+
+- The receiver gets a reference and remembers it together with its change, so an event that comes twice changes nothing.
+- A refusal means "done before", or it throws. When `publish` only returns, the event counts as sent, and nobody hears that the points are missing.
+- With more than one receiver, one that is broken holds up the others, and they get the event again.
+
+### An event that may be lost
+
 The one exception: when nobody would miss a lost event, the use case publishes it after the save. Its adapter then catches a failure, so that finished work does not break, and the report says that the event can be lost.
 
 ## 6. Tests and the report
