@@ -45,12 +45,13 @@ The function that decides holds no comparison: each refusal is one line, and the
 | Rule | Write | Instead of |
 |---|---|---|
 | A condition that decides something has a name, even a single comparison | `if (isOverdue(loan, today))` | `if (today > loan.dueAt)` |
+| The name says what it means here, not what the operator does | `isTaken(court, hours)`, `hasStarted(show, now)` | `isLaterThan(now, startsAt)`, `startsAtOrBefore` |
 | When the business has a word for the opposite, write that function and define it with `not(...)` from the positive one | `if (hasNoRenewalsLeft(loan))` | `if (not(hasRenewalsLeft(loan)))` |
 | The name says what is true when the condition holds. Read the line aloud to check | `isNoticeTooShort` | `isWithinNoticeLimit` for a notice that is too short |
 | A number has its unit in the name, and stands as the business says it, so that a search finds it | `KEPT_HOURS = 24`, `priceCents` | `KEPT_DAYS = 1` for 24 hours, `amount` |
 | A moment is a `Date`, compared as it is and moved in words. Only `===` does not work: it asks whether both are one object | `now > timeAfter(paidAt, { hours: 2 })` | `now.getTime() > paidAt.getTime() + 2 * 3_600_000` |
 | One word for one thing in the whole module, from the request to the table and the view. A reason to refuse is a `Rejection`, as in `#shared/result` | `borrowerId` everywhere | `personId` in the request, `borrowerId` in the table |
-| Two things never share a name. A use case is named after the request, a rule after what it decides | `renewLoan` in `application/`, `renewalOf` in `domain/` | `renewLoan` in both, and an import with `as` |
+| Two things never share a name, or a word that a reader has to keep apart. A use case is named after the request, a rule after what it decides | `renewLoan` in `application/`, `renewalOf` in `domain/`; `courtReserved` beside `hasStarted` | `renewLoan` in both, and an import with `as`; `bookingStarted` for one that is being paid, beside `hasStarted` for the play |
 
 `isMissing`, `isPresent`, `isBlank`, `isEmpty`, `not`, `timeAfter` and `timeBefore` come from `src/shared/words.ts`. Import them; do not define them again.
 

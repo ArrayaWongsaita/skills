@@ -30,7 +30,7 @@ Then answer:
 A use case that reads, decides and saves by itself leaves room for another request in between, and both get the last seat. So it hands the decision to the store:
 
 ```typescript
-const started = await sales.change({ showId, buyerId }, (found) => saleStarted({ id: ids.nextSaleId(), showId, buyerId }, found));
+const reserved = await sales.change({ showId, buyerId }, (found) => seatReserved({ id: ids.nextSaleId(), showId, buyerId }, found));
 ```
 
 - **The first part names what the decision depends on.** Requests with a name in common wait for each other, so each one decides on what the one before it has saved. Every limit has its own name: with places per course and three courses per student, an enrolment names the course and the student.
@@ -57,7 +57,7 @@ Never call first and save afterwards. When there are several outside steps, each
 
 **Check what the outside does with a reference that it already knows,** in the task, its documentation or its code. Asking again is safe only when it does nothing twice, also while the first call is still open, because a job does not see that somebody is waiting for it. The comment on the port makes this promise. When it does not promise that, ask it what became of the reference before you call again. When it cannot tell either, no job may repeat the call: list the open ones for a person, and say so in the report.
 
-**No answer is not a refusal.** The adapter catches a failed call, logs the cause, and returns `no-answer`. Without the log a wrong key looks like a slow service for ever. The status stays open and what it takes stays taken, because the step may have happened. A refusal that your module cannot explain is broken: the adapter throws.
+**No answer is not a refusal.** The adapter catches a failed call, logs the cause with the reference, and returns `no-answer`. Without the log a wrong key looks like a slow service for ever. The status stays open and what it takes stays taken, because the step may have happened. A refusal that your module cannot explain is broken: the adapter throws.
 
 The example sells one seat to a buyer. Plain numbers keep it short; `arch-domain` gives them types of their own.
 
@@ -104,14 +104,14 @@ export function isSettled(sale: Sale): sale is PaidSale | DeclinedSale {
 ```
 
 ```typescript
-// domain/sale-started.rule.ts
+// domain/seat-reserved.rule.ts
 import { accept, reject, type Result } from "#shared/result";
 import { isMissing, isPresent } from "#shared/words";
 import { takesSeat, type BuyerAtShow, type SaleChange, type SaleKey, type Show } from "./sale.entity";
 
-export type StartRejection = "show-is-unknown" | "show-is-sold-out";
+export type SeatRejection = "show-is-unknown" | "show-is-sold-out";
 
-export function saleStarted(key: SaleKey, { show, seatsTaken, salesOfBuyer }: BuyerAtShow): Result<SaleChange, StartRejection> {
+export function seatReserved(key: SaleKey, { show, seatsTaken, salesOfBuyer }: BuyerAtShow): Result<SaleChange, SeatRejection> {
   const earlier = salesOfBuyer.find(takesSeat);
   if (isPresent(earlier)) return accept({ sale: earlier, events: [] });
   if (isMissing(show)) return reject("show-is-unknown");
@@ -180,18 +180,18 @@ export type TicketsNeeds = { readonly sales: SaleStore; readonly payments: Payme
 import { isRejected, type Result } from "#shared/result";
 import type { BuyerId, ShowId } from "../domain/sale.entity";
 import type { ChargeRejection } from "../domain/sale-settled.rule";
-import { saleStarted, type StartRejection } from "../domain/sale-started.rule";
+import { seatReserved, type SeatRejection } from "../domain/seat-reserved.rule";
 import { finishSale } from "./finish-sale.step";
 import type { SaleView } from "./sale.view";
 import type { TicketsNeeds } from "./tickets.ports";
 
 export type BuySeatRequest = { readonly buyerId: BuyerId; readonly showId: ShowId };
 
-export async function buySeat({ buyerId, showId }: BuySeatRequest, needs: TicketsNeeds): Promise<Result<SaleView, StartRejection | ChargeRejection>> {
+export async function buySeat({ buyerId, showId }: BuySeatRequest, needs: TicketsNeeds): Promise<Result<SaleView, SeatRejection | ChargeRejection>> {
   const { sales, ids } = needs;
-  const started = await sales.change({ showId, buyerId }, (found) => saleStarted({ id: ids.nextSaleId(), showId, buyerId }, found));
-  if (isRejected(started)) return started;
-  return finishSale(started.value.sale, needs);
+  const reserved = await sales.change({ showId, buyerId }, (found) => seatReserved({ id: ids.nextSaleId(), showId, buyerId }, found));
+  if (isRejected(reserved)) return reserved;
+  return finishSale(reserved.value.sale, needs);
 }
 ```
 
@@ -241,13 +241,15 @@ export function createTickets(needs: TicketsNeeds) {
 
 A function of the door has the name of its use case, so the name among the routes leads to the file. A job has one function there, and nothing else that only the job needs.
 
-`saleStarted` goes on with the sale that an earlier try left, so `buySeat` can be asked again after any breakdown, and twice at once. A sale that is already paid gives its first answer here, because the box office has no rule against asking twice. When the task has one, such as once per customer or not enrolled yet, the domain refuses a finished one with that reason, with its id and receipt in the details, and only an unfinished one goes on.
+`seatReserved` goes on with the sale that an earlier try left, so `buySeat` can be asked again after any breakdown, and twice at once. A sale that is already paid gives its first answer here, because the box office has no rule against asking twice. When the task has one, such as once per customer or not enrolled yet, the domain refuses a finished one with that reason, with its id and receipt in the details, and only an unfinished one goes on.
 
 After a decline, asking `buySeat` again is a new purchase. Say so in the report.
 
 ## 4. Somebody has to come back
 
 A sale without an answer holds its seat until someone asks again, and the buyer may never do that. So a job of the host calls `finishOpenSales`, which goes on with every sale that the store lists as unfinished; one that fails does not hold up the others. It calls `finishSale` and never `buySeat`: when the sale was declined a moment ago, that would start a new one and charge a buyer who did not ask.
+
+**What the answer does not need, only the job does.** A buyer who gives a seat back is owed the money: the request saves that and answers, and the step that pays it back is called by the job alone. Tried in the request as well, a breakdown there answers 500 for something that is stored.
 
 What time ends by itself, such as a copy that is kept until noon, needs a job too, but no request may depend on it: every decision first brings what it found up to date (`arch-domain`, section 3). The job is for the case that nobody asks, so that the next one in line hears of it. It is one use case, which lists what is due and calls `change` for each with a decision that does only this: `await forEachInTurn(await copies.keptUntil(now), (copy) => copies.change(copy, (found) => keepEnded(found, now)))`. A list that shows such a thing gives what the port found to the same function, and counts afterwards. Otherwise it says that a copy is left, and the next request is refused.
 
