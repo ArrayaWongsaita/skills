@@ -18,7 +18,7 @@ Keep a decision that belongs to the user, anything outside the project folder, a
 ## Before the first run
 
 - `opencode --version`, then `opencode run --help` for any flag not named here. The CLI changes between versions; this was checked on v2.4.1.
-- `opencode models` lists `provider/model`; a variant is a `#variant` suffix (`provider/model#max`). The script's default is `opencode-go/deepseek-v4.1-flash#max` (DeepSeek V4.1 Flash on OpenCode Go, variant max): leave `--model` out to use it, or pass the user's choice from that list. The models available depend on the user's account.
+- `opencode models` lists `provider/model`; a variant is a `#variant` suffix (`provider/model#max`). The script's default is `opencode-go/deepseek-v4.1-flash#max` (DeepSeek V4.1 Flash on OpenCode Go, variant max; the id has no date and follows the latest release, DeepSeek-V4.1-Flash-1214 on 2026-12-26): leave `--model` out to use it, or pass the user's choice from that list. The models available depend on the user's account.
 
 ## One turn
 
