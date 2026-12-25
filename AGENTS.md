@@ -36,8 +36,8 @@ uv run --no-project --python 3.12 --with pytest pytest skills/teaching/course-bu
 # part-slides (pnpm): run the pnpm lines first; its end-to-end pytest needs the template's node_modules
 pnpm --dir skills/teaching/part-slides/template install --frozen-lockfile && pnpm --dir skills/teaching/part-slides/template test && pnpm --dir skills/teaching/part-slides/template run build
 uv run --no-project --python 3.12 --with pytest pytest skills/teaching/part-slides/tests -q
-# architecture (pnpm): run the pnpm lines first; the checks need both node_modules. The PostgreSQL tests need Docker, and are skipped without it
-pnpm --dir skills/architecture/arch-core/template install --frozen-lockfile && pnpm --dir skills/architecture/tests/prisma-project install --frozen-lockfile
+# architecture (pnpm): run the pnpm lines first; the checks need all three node_modules. The PostgreSQL tests need Docker, and are skipped without it
+pnpm --dir skills/architecture/arch-core/template install --frozen-lockfile && pnpm --dir skills/architecture/tests/prisma-project install --frozen-lockfile && pnpm --dir skills/architecture/tests/nestjs-project install --frozen-lockfile
 uv run --no-project --python 3.12 --with pytest pytest skills/architecture/tests -q
 ```
 

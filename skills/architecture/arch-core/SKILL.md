@@ -46,7 +46,7 @@ The checkers need Node.js 22.18 or later and TypeScript 5.9 or 6. With TypeScrip
 
 ## Connect a stack
 
-A stack is a web framework, a command line or a database. When a skill for it is installed, such as `arch-express`, add that skill's files to the project:
+A stack is a web framework, a command line or a database. When a skill for it is installed, such as `arch-nestjs`, add that skill's files to the project:
 
 ```bash
 python3 <skill>/scripts/scaffold.py <project-folder> --from <name of the stack's skill, or the path of its folder>

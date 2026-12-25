@@ -1,0 +1,134 @@
+import { Controller, Get, Logger, type Provider, type Type } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+import { NodeAdapter, type NestNodeApplication } from "@nestjs/platform-node";
+import { FailureAnswers, onlySignedIn, Public, type SignIn } from "#shared/nestjs-responses";
+
+export type ServerParts = {
+  /** From `endpointsOf`, and ordinary controllers for what a route table cannot say. */
+  readonly controllers: Type[];
+  /** What ordinary controllers need, as `{ provide: TOKEN, useValue: … }`. */
+  readonly providers?: Provider[];
+  readonly signIn: SignIn;
+  /** Throws when the system cannot work, such as without its database. `GET /health` asks it. */
+  isHealthy(): Promise<void>;
+  /** Web apps of ours that pass requests on to this server, such as "https://shop.example". */
+  readonly trustedOrigins?: string[];
+  /** Only when this server ends TLS itself. Behind a proxy or a platform, that is their work. */
+  readonly https?: { readonly key: Buffer; readonly cert: Buffer };
+};
+
+export async function createServer({ controllers, providers = [], signIn, isHealthy, trustedOrigins = [], https }: ServerParts): Promise<NestNodeApplication> {
+  const adapter = new NodeAdapter();
+  const system = { module: class SystemNestModule {}, controllers: [...controllers, healthCheck(isHealthy)], providers };
+  const app = await NestFactory.create<NestNodeApplication>(system, adapter, {
+    abortOnError: false,
+    bodyParser: false,
+    routeConflictPolicy: { duplicate: "error", shadow: "error" },
+    ...(https ? { httpsOptions: withLastingKeyExchange(https) } : {}),
+  });
+  app.useSecurityHeaders();
+  app.enableCsrfProtection({ trustedOrigins });
+  app.useBodyParser("json", { type: () => true });
+  app.useGlobalFilters(new FailureAnswers(adapter));
+  app.useGlobalGuards(onlySignedIn(signIn));
+  return app;
+}
+
+/** X25519 and P-256 alone are being retired, because a quantum computer could open recorded traffic later. */
+function withLastingKeyExchange<Certificate>(https: Certificate) {
+  return { ...https, ecdhCurve: "X25519MLKEM768:secp384r1" };
+}
+
+function healthCheck(isHealthy: () => Promise<void>): Type {
+  @Controller()
+  class HealthController {
+    @Public()
+    @Get("health")
+    async health() {
+      await isHealthy();
+      return { status: "ok" };
+    }
+  }
+  return HealthController;
+}
+
+// --- Work without a request
+
+export type Job = { readonly name: string; readonly everyMilliseconds: number; run(): Promise<void> };
+
+/** Runs each job again some time after its last run has ended, so that a job never overlaps itself. */
+export function startJobs(jobs: readonly Job[]) {
+  const stopping = new AbortController();
+  const busy = new Set<string>();
+  const loops = jobs.map(async (job) => {
+    while (!stopping.signal.aborted) {
+      busy.add(job.name);
+      await runOne(job);
+      busy.delete(job.name);
+      await wait(job.everyMilliseconds, stopping.signal);
+    }
+  });
+  return {
+    /** Waits for the runs in progress. A job that takes longer than the limit is named in the log and left behind. */
+    async stop(mostMilliseconds = 10_000): Promise<void> {
+      stopping.abort();
+      const allEnded = new AbortController();
+      await Promise.race([Promise.all(loops), wait(mostMilliseconds, allEnded.signal)]);
+      allEnded.abort();
+      if (busy.size > 0) new Logger("Jobs").error(`stopped without waiting for: ${[...busy].join(", ")}`);
+    },
+  };
+}
+
+/** For a job with a list, such as open sales: one that fails does not hold up the others, and is told at the end. */
+export async function forEachInTurn<Item>(items: readonly Item[], work: (item: Item) => Promise<unknown>): Promise<void> {
+  const failures: unknown[] = [];
+  for (const item of items) {
+    try {
+      await work(item);
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+  if (failures.length > 0) throw new Error(`${failures.length} of ${items.length} failed, the first with: ${String(failures[0])}`, { cause: failures[0] });
+}
+
+/** One round of every job, for a platform where nothing runs between two requests. */
+export async function runOnce(jobs: readonly Job[]): Promise<void> {
+  await Promise.all(jobs.map(runOne));
+}
+
+async function runOne(job: Job): Promise<void> {
+  try {
+    await job.run();
+  } catch (error) {
+    new Logger("Jobs").error(`${job.name} failed`, error);
+  }
+}
+
+function wait(milliseconds: number, ended: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (ended.aborted) return resolve();
+    const timer = setTimeout(resolve, milliseconds);
+    ended.addEventListener("abort", () => (clearTimeout(timer), resolve()), { once: true });
+  });
+}
+
+// --- The end of the program
+
+/** Runs `stop` once when the platform or a person ends the program. The exit code says whether it went well. */
+export function stopOnSignal(stop: () => Promise<void>): void {
+  let isStopping = false;
+  async function end(): Promise<void> {
+    if (isStopping) return;
+    isStopping = true;
+    try {
+      await stop();
+      process.exit(0);
+    } catch (error) {
+      new Logger("Stop").error("stopping failed", error);
+      process.exit(1);
+    }
+  }
+  for (const signal of ["SIGTERM", "SIGINT"] as const) process.on(signal, () => void end());
+}

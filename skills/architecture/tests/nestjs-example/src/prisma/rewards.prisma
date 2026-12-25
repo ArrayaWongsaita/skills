@@ -1,0 +1,11 @@
+// use prisma-8
+
+namespace rewards {
+  model Credit {
+    reference  String @id
+    customerId String
+    points     Int
+
+    @@index([customerId])
+  }
+}
