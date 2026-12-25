@@ -9,7 +9,7 @@ import { connect } from "node:tls";
 import { Controller, Get, Logger, Post, Req, Res } from "@nestjs/common";
 import type { NestNodeApplication } from "@nestjs/platform-node";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createServer, runOnce, runServer, startJobs, stopOnSignal } from "#hosts/nestjs-server.host";
+import { createServer, runServer, startJobs, stopOnSignal } from "#hosts/nestjs-server.host";
 import { fromBody, fromPath, fromQuery, fromSignIn, listOf, number, optional, orNone, text, type RoutesOf } from "#shared/http";
 import { byCookie, cookieIn, endpointsOf, Public, SignedInId } from "#shared/nestjs-responses";
 import { accept, reject, type Result } from "#shared/result";
@@ -451,12 +451,6 @@ describe("jobs", () => {
     expect(logged).toEqual([expect.stringMatching(/stopped without waiting for: stuck/)]);
   });
 
-  it("run once each, also when one fails", async () => {
-    const ran: string[] = [];
-    await runOnce([{ name: "broken", everyMilliseconds: 1, run: async () => Promise.reject(new Error("no")) }, { name: "fine", everyMilliseconds: 1, run: async () => void ran.push("fine") }]);
-    expect(ran).toEqual(["fine"]);
-    expect(logged.join()).toContain("broken failed");
-  });
 });
 
 describe("the end of the program", () => {

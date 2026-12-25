@@ -57,7 +57,7 @@ Never call first and save afterwards. When there are several outside steps, each
 
 **Check what the outside does with a reference that it already knows,** in the task, its documentation or its code. Asking again is safe only when it does nothing twice, also while the first call is still open, because a job does not see that somebody is waiting for it. The comment on the port makes this promise. When it does not promise that, ask it what became of the reference before you call again. When it cannot tell either, no job may repeat the call: list the open ones for a person, and say so in the report.
 
-**No answer is not a refusal.** The adapter catches a failed call, logs the cause with the reference, and returns `no-answer`. Without the log a wrong key looks like a slow service for ever. The status stays open and what it takes stays taken, because the step may have happened. A refusal that your module cannot explain is broken: the adapter throws.
+**No answer is not a refusal.** The adapter calls the service with `askOutside`, which waits 10 seconds at most, logs the cause, and gives `no-answer`. The status stays open and what it takes stays taken, because the step may have happened. A refusal that your module cannot explain is broken: the adapter throws.
 
 The example sells one seat to a buyer. Plain numbers keep it short; `arch-domain` gives them types of their own.
 
@@ -218,6 +218,54 @@ function answerFor(sale: Sale): Result<SaleView, ChargeRejection> {
 }
 ```
 
+```typescript
+// infrastructure/external/payments.adapter.ts
+import { askOutside } from "#shared/outside";
+import { accept, isRejected, reject } from "#shared/result";
+import type { Payments } from "../../application/tickets.ports";
+
+/** The card company, in its own words. */
+export type CardService = {
+  charge(payment: { readonly reference: string; readonly amount: number }): Promise<{ readonly receipt: string } | { readonly declined: true }>;
+};
+
+export function cardPayments(cards: CardService): Payments {
+  return {
+    async charge({ reference, priceSatang }) {
+      const asked = await askOutside(`charge ${reference}`, () => cards.charge({ reference, amount: priceSatang }));
+      if (isRejected(asked)) return asked;
+      if ("declined" in asked.value) return reject("payment-declined");
+      return accept(asked.value.receipt);
+    },
+  };
+}
+```
+
+**A service outside has one stand-in,** which keeps its promises. The program uses it until the real service is there, and so do all tests, through the adapter: replace what is outside the program, and never a port or an adapter of your own.
+
+```typescript
+// infrastructure/external/pretended-cards.adapter.ts
+import type { CardService } from "./payments.adapter";
+
+type Answer = Awaited<ReturnType<CardService["charge"]>>;
+
+/** Answers each reference once and for all. A test says how the service behaves from now on. */
+export function pretendedCards() {
+  const answers = new Map<string, Answer>();
+  const cards = {
+    now: "accepts" as "accepts" | "declines" | "breaks after the charge",
+    charged: () => [...answers.values()].filter((answer) => "receipt" in answer).length,
+    async charge({ reference }: { readonly reference: string }): Promise<Answer> {
+      const answer = answers.get(reference) ?? (cards.now === "declines" ? { declined: true } : { receipt: `receipt-${reference}` });
+      answers.set(reference, answer);
+      if (cards.now === "breaks after the charge") throw new Error("the line is down");
+      return answer;
+    },
+  };
+  return cards;
+}
+```
+
 The use case saves the intent. What goes on with the stored sale is a `.step`: it gets the sale and not its id, so there is nothing to look up and nothing to refuse that cannot happen. The use case calls it at once, and a job calls it again for each sale that was left open:
 
 ```typescript
@@ -301,7 +349,7 @@ The one exception: when nobody would miss a lost event, the use case publishes i
 
 ## 6. Tests and the report
 
-`<module>.public-api.spec.ts` runs on the store that the program uses. What is outside, such as the payment, is a few lines in the test. It has these tests and no others, because the domain has shown what it refuses:
+`<module>.public-api.spec.ts` runs on the store that the program uses, with the stand-in for what is outside. It has these tests and no others, because the domain has shown what it refuses:
 
 - Each function of the door once, when all goes well.
 - Twenty requests at once with `Promise.all`: twenty people for the last one, and twenty times the same request. Count the references that were charged and what is left, not only the answers, and never the calls: a job may ask again at any moment. A test that hangs has a `change` that asks the database outside its transaction.

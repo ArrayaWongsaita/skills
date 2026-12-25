@@ -114,11 +114,6 @@ export function startJobs(jobs: readonly Job[]) {
   };
 }
 
-/** One round of every job, for a platform where nothing runs between two requests. */
-export async function runOnce(jobs: readonly Job[]): Promise<void> {
-  await Promise.all(jobs.map(runOne));
-}
-
 async function runOne(job: Job): Promise<void> {
   try {
     await job.run();

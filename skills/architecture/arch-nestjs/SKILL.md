@@ -24,7 +24,7 @@ Two files come with it. Use them as they are; a change there changes every route
 | File | Gives |
 |---|---|
 | `src/shared/nestjs-responses.ts` | `endpointsOf` (a table becomes a controller), `byCookie`, `cookieIn`, `Public`, `SignedInId` |
-| `src/hosts/nestjs-server.host.ts` | `createServer`, `runServer`, `stopOnSignal`, `startJobs`, `runOnce` |
+| `src/hosts/nestjs-server.host.ts` | `createServer`, `runServer`, `stopOnSignal` |
 
 NestJS 12 is newer than what you remember. Look in the `.d.ts` files of the installed packages before you use something that is not on this page.
 
@@ -67,53 +67,59 @@ export const rewardsRoutes = {
 
 Not 408: a browser may send such a request again by itself.
 
-## 3. The server
+## 3. The program
+
+One function builds everything and runs it. The start file calls it, and so does every test of the whole, so what is tested is what runs:
 
 ```typescript
 // src/hosts/nestjs-box-office.host.ts
-import type { IncomingHttpHeaders } from "node:http";
-import { Controller, Header, Headers, HttpCode, Inject, Post } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import { createAccounts } from "#modules/accounts/accounts.public-api";
+import { prismaSessions } from "#modules/accounts/infrastructure/prisma/sessions.adapter";
+import { ACCOUNTS, SignOutController } from "#modules/accounts/presentation/nestjs/sign-out.controller";
+import { prismaPoints } from "#modules/rewards/infrastructure/prisma/points.adapter";
 import { rewardsRoutes } from "#modules/rewards/presentation/http/rewards.http";
+import { cardPayments, type CardService } from "#modules/tickets/infrastructure/external/payments.adapter";
+import { prismaSales } from "#modules/tickets/infrastructure/prisma/sales.adapter";
 import { ticketsRoutes } from "#modules/tickets/presentation/http/tickets.http";
-import { byCookie, cookieIn, endpointsOf } from "#shared/nestjs-responses";
-import type { createBoxOffice } from "./box-office.modules";
-import { createServer, type Job } from "./nestjs-server.host";
+import { byCookie, endpointsOf } from "#shared/nestjs-responses";
+import { openDatabase, ping } from "../prisma/database";
+import { createBoxOffice } from "./box-office.modules";
+import { createServer, runServer, type Running } from "./nestjs-server.host";
 
-type BoxOffice = ReturnType<typeof createBoxOffice>;
-export type Sessions = { personOf(token: string): Promise<string | null>; end(token: string): Promise<void> };
-type Parts = { readonly boxOffice: BoxOffice; readonly sessions: Sessions; isHealthy(): Promise<void>; readonly trustedOrigins?: readonly string[] };
+type BoxOfficeParts = {
+  readonly databaseUrl: string;
+  readonly cards: CardService;
+  readonly port?: number;
+  readonly webApps?: readonly string[];
+  readonly jobsEveryMilliseconds?: number;
+};
 
-export function createBoxOfficeServer({ boxOffice: { tickets, rewards }, sessions, ...settings }: Parts) {
-  return createServer({
-    ...settings,
-    controllers: [endpointsOf("Tickets", tickets, ticketsRoutes), endpointsOf("Rewards", rewards, rewardsRoutes), SignOutController],
-    providers: [{ provide: SESSIONS, useValue: sessions }],
-    signIn: byCookie("session", (token) => sessions.personOf(token)),
+export async function runBoxOffice({ databaseUrl, cards, port, webApps, jobsEveryMilliseconds: everyMilliseconds = 1_000 }: BoxOfficeParts): Promise<Running> {
+  const database = openDatabase(databaseUrl);
+  const accounts = createAccounts({ sessions: prismaSessions(database) });
+  const { tickets, rewards } = createBoxOffice({
+    sales: prismaSales(database),
+    points: prismaPoints(database),
+    payments: cardPayments(cards),
+    ids: { nextSaleId: randomUUID },
   });
-}
-
-export function boxOfficeJobs({ tickets }: BoxOffice, everyMilliseconds = 1_000): readonly Job[] {
-  return [
+  const server = await createServer({
+    controllers: [endpointsOf("Tickets", tickets, ticketsRoutes), endpointsOf("Rewards", rewards, rewardsRoutes), SignOutController],
+    providers: [{ provide: ACCOUNTS, useValue: accounts }],
+    signIn: byCookie("session", (token) => accounts.personOf(token)),
+    isHealthy: () => ping(database),
+    trustedOrigins: webApps,
+  });
+  const jobs = [
     { name: "send events", everyMilliseconds, run: () => tickets.publishEvents() },
     { name: "finish open sales", everyMilliseconds, run: () => tickets.finishOpenSales() },
   ];
-}
-
-const SESSIONS = Symbol("Sessions");
-
-@Controller()
-class SignOutController {
-  constructor(@Inject(SESSIONS) private readonly sessions: Sessions) {}
-
-  @Post("sign-out")
-  @HttpCode(204)
-  @Header("set-cookie", "session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax")
-  async signOut(@Headers() headers: IncomingHttpHeaders): Promise<void> {
-    const token = cookieIn(headers, "session");
-    if (token !== null) await this.sessions.end(token);
-  }
+  return runServer(server, { port, jobs, closeLast: () => database.close() });
 }
 ```
+
+**Jobs** are what has to happen without a request. One starts again some time after its last run has ended, and one that throws is logged and runs again. Several copies of the program can all run them: a receiver remembers the reference of an event, and a step asks again with the same one, so it is only double work.
 
 `createServer` already does all of this. Do not write it a second time in a controller, a guard or a filter:
 
@@ -123,7 +129,32 @@ class SignOutController {
 - `GET /health` asks `isHealthy`, which throws when the system cannot work. With a database it runs the smallest query.
 - A change that a page of another site asks for is refused (403).
 
-**An ordinary controller** is for what a table cannot say: a cookie, a file, a stream, a redirect. It stands in `src/modules/<module>/presentation/nestjs/<name>.controller.ts`, or in the host when it belongs to no module, as above. It is closed like every other route; `@Public()` opens a method. `@SignedInId()` gives who asks, in a closed method only. A file that is uploaded (`multipart/form-data`) reaches the controller unread. `request.rawBody` has the bytes of every other body, for the signature of a webhook. Every parameter of a constructor has its `@Inject(TOKEN)`, because `emitDecoratorMetadata` is off. Its refusals go out with `refusalBody` and a `StatusByReason`, as the contract says.
+**An ordinary controller** is for what a table cannot say: a cookie, a file, a stream, a redirect.
+
+```typescript
+// src/modules/accounts/presentation/nestjs/sign-out.controller.ts
+import type { IncomingHttpHeaders } from "node:http";
+import { Controller, Header, Headers, HttpCode, Inject, Post } from "@nestjs/common";
+import { cookieIn } from "#shared/nestjs-responses";
+import type { Accounts } from "../../accounts.public-api";
+
+export const ACCOUNTS = Symbol("Accounts");
+
+@Controller()
+export class SignOutController {
+  constructor(@Inject(ACCOUNTS) private readonly accounts: Accounts) {}
+
+  @Post("sign-out")
+  @HttpCode(204)
+  @Header("set-cookie", "session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax")
+  async signOut(@Headers() headers: IncomingHttpHeaders): Promise<void> {
+    const token = cookieIn(headers, "session");
+    if (token !== null) await this.accounts.end(token);
+  }
+}
+```
+
+It is closed like every other route; `@Public()` opens a method. `@SignedInId()` gives who asks, in a closed method only. A file that is uploaded (`multipart/form-data`) reaches the controller unread. `request.rawBody` has the bytes of every other body, for the signature of a webhook. Every parameter of a constructor has its `@Inject(TOKEN)`, because `emitDecoratorMetadata` is off. Its refusals go out with `refusalBody` and a `StatusByReason`, as the contract says.
 
 ## 4. A web app on another address
 
@@ -134,88 +165,42 @@ Do not turn on CORS for it. `cors: { origin: true, credentials: true }` lets the
 
 ## 5. Whose thing it is
 
-The guard knows who asks. Whether it is theirs is a rule of the module, so each function that takes an id also takes who asks, and answers about someone else's thing as if it did not exist. One test walks over every route with an id, and a new one does not compile until it stands in the list:
+The guard knows who asks. Whether it is theirs is a rule of the module, so each function that takes an id also takes who asks, and answers about someone else's thing as if it did not exist. One test walks over every closed route with an id, also over the next one that is added:
 
 ```typescript
-type Routes = typeof ticketsRoutes;
-type WithAnId = { [Name in keyof Routes]: Routes[Name]["route"] extends `${string}/:${string}` ? Name : never }[keyof Routes];
+const rightBodies: Readonly<Record<string, object>> = { renameSale: { name: "Front row" } };
+const withAnId = Object.entries(ticketsRoutes).filter(([, row]) => row.route.includes("/:") && !("openTo" in row));
 
-const rightBodies: Record<WithAnId, object> = { showSale: {}, renameSale: { name: "Front row" }, cancelSale: {} };
-
-it.each(Object.entries(rightBodies))("%s answers about the sale of someone else as if it did not exist", async (name, body) => {
-  const [method = "", path = ""] = ticketsRoutes[name as WithAnId].route.split(" ");
+it.each(withAnId)("%s answers about the sale of someone else as if it did not exist", async (name, { route }) => {
+  const askAs = (who: string, id: string) => ask(who, route.replace(/:\w+/, id), rightBodies[name]);
   const saleId = await saleOf("ann");
-  const askAs = (who: string, id: string) => ask(who, method, path.replace(/:\w+/, id), body);
-  const before = await ask("ann", "GET", `/sales/${saleId}`);
+  const before = await ask("ann", `GET /sales/${saleId}`);
   expect(await askAs("ben", saleId)).toEqual(await askAs("ben", "no-such-sale"));
-  expect(await ask("ann", "GET", `/sales/${saleId}`)).toEqual(before);
+  expect(await ask("ann", `GET /sales/${saleId}`)).toEqual(before);
   expect((await askAs("ann", saleId)).status).toBeLessThan(300);
 });
 ```
 
-The last line matters: when ann's own request is refused, the one of ben proves nothing. Write a test of its own for a route with two ids, and for an id that comes from the body.
+The last line matters: when ann's own request is refused, such as for a missing body, the one of ben proves nothing. Write a test of its own for a route with two ids, and for an id that comes from the body.
 
-## 6. Jobs
-
-What has to happen without a request is a list of jobs in the host: sending the events, and finishing what was left open.
-
-- **A server that is always on:** `runServer` starts them. A job starts again some time after its last run has ended, and one that throws is logged and runs again. No controller starts one.
-- **A platform where timers stand still between two requests,** such as Vercel: `waitUntil(runOnce(jobs))` for what a request left behind, because a bare `runOnce` may stop halfway. For the rest a schedule calls an ordinary `@Public()` route in the host, which compares the `Authorization` header with a secret from the environment, and refuses when that secret is empty. This follows the documentation of the platform; nobody has tried it with this skill, so say that in the report.
-- **Several copies of the program** can all run the jobs, because a receiver remembers the reference of an event. It is only double work. With PostgreSQL, one copy at a time does it when the job runs inside this lock. Each locked job keeps one connection for itself while it runs, and its work needs another. So the pool must have more connections than there are locked jobs, or they wait for each other for ever.
-
-```typescript
-// src/hosts/one-copy.host.ts
-import type { Database } from "../prisma/database";
-
-/** Does the work, unless another copy of the program is doing it right now. */
-export async function onOneCopy(database: Database, work: string, run: () => Promise<void>): Promise<void> {
-  await database.transaction(async (transaction) => {
-    const lock = transaction.raw.sql`select pg_try_advisory_xact_lock(hashtext(${work})) as "isFree"`.returnsRow({ isFree: "pg/bool@1" }).build();
-    const [answer] = await transaction.query(lock);
-    if (answer?.isFree) await run();
-  });
-}
-```
-
-Every call to the outside gets a time limit in its adapter, such as `signal: AbortSignal.timeout(10_000)` for `fetch`. Without one a job or a request can hang for minutes.
-
-## 7. Start, stop, build
+## 6. Start, stop, build
 
 ```typescript
 // src/hosts/nestjs-box-office-start.host.ts
-import { randomUUID } from "node:crypto";
-import { createAccounts } from "#modules/accounts/accounts.public-api";
-import { prismaSessions } from "#modules/accounts/infrastructure/prisma/sessions.adapter";
-import { prismaPoints } from "#modules/rewards/infrastructure/prisma/points.adapter";
-import { cardPayments } from "#modules/tickets/infrastructure/external/payments.adapter";
-import { prismaSales } from "#modules/tickets/infrastructure/prisma/sales.adapter";
-import { openDatabase, ping } from "../prisma/database";
-import { createBoxOffice } from "./box-office.modules";
-import { boxOfficeJobs, createBoxOfficeServer } from "./nestjs-box-office.host";
-import { runServer, stopOnSignal } from "./nestjs-server.host";
+import { pretendedCards } from "#modules/tickets/infrastructure/external/pretended-cards.adapter";
+import { runBoxOffice } from "./nestjs-box-office.host";
+import { stopOnSignal } from "./nestjs-server.host";
 
 const { DATABASE_URL = "", PORT = "3000", WEB_APP } = process.env;
 
-const database = openDatabase(DATABASE_URL);
-const boxOffice = createBoxOffice({
-  sales: prismaSales(database),
-  points: prismaPoints(database),
-  payments: cardPayments(),
-  ids: { nextSaleId: randomUUID },
-});
-const server = await createBoxOfficeServer({
-  boxOffice,
-  sessions: createAccounts({ sessions: prismaSessions(database) }),
-  isHealthy: () => ping(database),
-  trustedOrigins: WEB_APP ? [WEB_APP] : [],
-});
-const running = await runServer(server, { port: Number(PORT), jobs: boxOfficeJobs(boxOffice), closeLast: () => database.close() });
+console.warn("Pretended: the card company. It accepts every charge, and no money moves.");
+const running = await runBoxOffice({ databaseUrl: DATABASE_URL, cards: pretendedCards(), port: Number(PORT), webApps: WEB_APP ? [WEB_APP] : [] });
 stopOnSignal(running.close);
 ```
 
+It reads the environment and builds nothing. A stand-in warns when the program starts, and stands in the report; otherwise it reaches real users, and nobody has noticed.
+
 - **`close`** takes no new request, finishes those in progress and the jobs, and then closes the database. A job that is stuck gets 10 seconds, stands in the log and is left behind. `stopOnSignal` ends the program after 20 seconds with exit code 1, whatever still hangs, so the platform has to wait longer than that before it kills it. A stream that stays open has to end itself.
-- **A program or a test that needs an address** gets it from `runServer` as well: `{ url, close }`, on a free port when none is given.
-- **A stand-in** for something that does not exist yet, such as the payment service or the sign-in, is named `pretended…`, logs a warning when the program starts, and stands in the report. Otherwise it reaches real users, and nobody has noticed.
 - **Build:** Node cannot run these sources directly. Put into `package.json`, and add `dist/` to `.gitignore`:
 
 ```json
@@ -223,18 +208,49 @@ stopOnSignal(running.close);
 "start": "node dist/box-office.js"
 ```
 
-## 8. Two rules about cryptography
+## 7. Two rules about cryptography
 
 - **Sign-in is a random token in a cookie** (`HttpOnly`, `Secure`, `SameSite=Lax`), and the server stores only its hash. Not a JWT: it stays valid after a sign-out, and its usual signatures (ES256, EdDSA, RS256) do not hold against a quantum computer.
 - **When this program ends TLS itself,** give `createServer` the `https` key and certificate. A client that knows `X25519MLKEM768`, as current browsers do, then gets a key exchange that a quantum computer cannot open. Older ones fall back to P-384, which it could open later. Behind a proxy or a platform this is their setting; say so in the report.
 
-## 9. Tests and the report
+## 8. Tests and the report
 
-Test against the real server: `await server.init()`, then `server.inject({ method, url, headers, payload })`, without a port. `Logger.overrideLogger(false)` keeps the output quiet in tests only. A whole host shows what no lower test can:
+```typescript
+// test/nestjs-box-office.spec.ts
+import { Logger } from "@nestjs/common";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { runBoxOffice } from "#hosts/nestjs-box-office.host";
+import type { Running } from "#hosts/nestjs-server.host";
+import { pretendedCards } from "#modules/tickets/infrastructure/external/pretended-cards.adapter";
+import { freshDatabase } from "../src/prisma/test-database";
+
+const fresh = freshDatabase();
+let boxOffice: Running;
+
+beforeEach(async () => {
+  Logger.overrideLogger(false);
+  boxOffice = await runBoxOffice({ databaseUrl: fresh.url, cards: pretendedCards(), jobsEveryMilliseconds: 20 });
+});
+afterEach(() => boxOffice.close());
+
+async function ask(who: string, route: string, body?: object) {
+  const [method = "", path = ""] = route.split(" ");
+  const answer = await fetch(`${boxOffice.url}${path}`, { method, headers: { cookie: `session=token-of-${who}` }, body: JSON.stringify(body) });
+  return { status: answer.status, body: await answer.json() };
+}
+
+it("sells a seat to the person who asks, and brings the points a moment later", async () => {
+  await fresh.database.orm.tickets.Show.create({ id: "opera", title: "Opera", seats: 5, priceSatang: 5000 });
+  expect(await ask("ann", "POST /sales", { showId: "opera" })).toMatchObject({ status: 201, body: { showId: "opera" } });
+  await expect.poll(() => ask("ann", "GET /points")).toEqual({ status: 200, body: { points: 10 } });
+});
+```
+
+A whole program shows what no lower test can:
 
 - each route once, accepted, with its status and its whole answer
 - the walk of section 5
-- one event, from the request that causes it to the answer of the module that receives it
+- one event, from the request that causes it to the answer of the module that receives it: `expect.poll` asks until a job has been by
 
 What the domain refuses, what `createServer` does and what the table says is not tested here again.
 
@@ -254,7 +270,7 @@ Who can reach the server
 ## When not to
 
 - An existing NestJS project that does not follow the contract stays as it is. Say what it would take, and ask.
-- WebSockets, GraphQL and message brokers are not covered here.
+- WebSockets, GraphQL and message brokers are not covered here, nor a platform where nothing runs between two requests, such as Vercel: the jobs need a program that is always on.
 
 ## Reporting problems with this skill
 

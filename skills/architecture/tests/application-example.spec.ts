@@ -1,34 +1,29 @@
 // The example of arch-application/SKILL.md, run in the sample project by test_template_checks.py.
-import { expect, it } from "vitest";
-import { accept, isAccepted, reject, type Result } from "#shared/result";
-import type { Payments, SaleStore } from "./application/tickets.ports";
-import type { ReceiptNumber, SeatSold } from "./domain/sale.entity";
-import type { ChargeRejection } from "./domain/sale-settled.rule";
+import { beforeEach, expect, it, vi } from "vitest";
+import { reject, type Result } from "#shared/result";
+import type { SaleStore } from "./application/tickets.ports";
+import type { SeatSold } from "./domain/sale.entity";
+import { cardPayments } from "./infrastructure/external/payments.adapter";
+import { pretendedCards } from "./infrastructure/external/pretended-cards.adapter";
 import { inMemorySales } from "./infrastructure/in-memory/sales.adapter";
 import { createTickets, type Tickets } from "./tickets.public-api";
 
-function boxOffice({ seats = 5, answers = [] as string[] } = {}) {
+beforeEach(() => void vi.spyOn(console, "error").mockImplementation(() => undefined));
+
+function boxOffice({ seats = 5 } = {}) {
   const sales = inMemorySales(["opera", "circus"].map((id) => ({ id, seats, priceSatang: 5000 })));
-  const known = new Map<string, Result<ReceiptNumber, ChargeRejection>>();
+  const cards = pretendedCards();
   const published: SeatSold[] = [];
-  const payments: Payments = {
-    async charge({ reference }) {
-      const answer = answers.shift();
-      const first = known.get(reference) ?? (answer === "declined" ? reject("payment-declined") : accept(`receipt-${reference}`));
-      known.set(reference, first);
-      return answer === "silent" ? reject("no-answer") : first;
-    },
-  };
   let lastNumber = 0;
   const ids = { nextSaleId: () => `sale-${(lastNumber += 1)}` };
-  const door = (changed: Partial<SaleStore> = {}, publish = async (event: SeatSold) => void published.push(event)) =>
+  const door = (changed: Partial<SaleStore> = {}, publish = async (event: SeatSold) => void published.push(event), payments = cardPayments(cards)) =>
     createTickets({ sales: { ...sales, ...changed }, payments, listeners: { "seat-sold": publish }, ids });
   const seatsTaken = async (showId = "opera") => {
     let taken = 0;
     await sales.change({ showId, buyerId: "nobody" }, (found) => ((taken = found.seatsTaken), reject("only-looking")));
     return taken;
   };
-  return { sales, door, published, seatsTaken, charged: () => [...known.values()].filter(isAccepted).length };
+  return { sales, door, published, seatsTaken, cards, charged: cards.charged };
 }
 
 const told = (results: readonly Result<unknown, string>[]) => results.map((result) => (result.accepted ? "accepted" : result.reason));
@@ -70,17 +65,21 @@ it("refuses a show that does not exist", async () => {
 });
 
 it("gives the seat back after a decline, and the buyer can try again", async () => {
-  const { door, seatsTaken, charged } = boxOffice({ answers: ["declined"] });
+  const { door, seatsTaken, charged, cards } = boxOffice();
+  cards.now = "declines";
   expect(told([await buy(door())])).toEqual(["payment-declined"]);
   expect(await seatsTaken()).toBe(0);
+  cards.now = "accepts";
   expect(told([await buy(door())])).toEqual(["accepted"]);
   expect([await seatsTaken(), charged()]).toEqual([1, 1]);
 });
 
 it("keeps the seat while the payment has no answer, and finishes the sale later, asked twice at once", async () => {
-  const { sales, door, seatsTaken, charged, published } = boxOffice({ answers: ["silent"] });
+  const { sales, door, seatsTaken, charged, published, cards } = boxOffice();
+  cards.now = "breaks after the charge";
   expect(told([await buy(door())])).toEqual(["no-answer"]);
   expect(await seatsTaken()).toBe(1);
+  cards.now = "accepts";
   await Promise.all([door().finishOpenSales(), door().finishOpenSales()]);
   await door().publishEvents();
   expect([await seatsTaken(), charged(), await sales.unfinishedSales(), published.length]).toEqual([1, 1, [], 1]);
@@ -88,8 +87,10 @@ it("keeps the seat while the payment has no answer, and finishes the sale later,
 
 it("never starts a new sale when the job comes during a declined one, in whatever order the store answers", async () => {
   for (let seed = 0; seed < 500; seed += 1) {
-    const { door, seatsTaken, charged, sales } = boxOffice({ answers: ["declined"] });
-    const tickets = door(slowed(sales, seed));
+    const { door, seatsTaken, charged, sales, cards } = boxOffice();
+    const declinesOnce = cardPayments({ charge: (payment) => [cards.charge(payment), (cards.now = "accepts")][0] as ReturnType<typeof cards.charge> });
+    cards.now = "declines";
+    const tickets = door(slowed(sales, seed), undefined, declinesOnce);
     const job = async () => {
       for (let rounds = 0; rounds < 10; rounds += 1) await tickets.finishOpenSales();
     };

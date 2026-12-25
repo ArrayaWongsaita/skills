@@ -12,9 +12,9 @@ architecture/
   stacks/<stack>.json               one registration file per connected stack
 src/
   hosts/
-    <system>.modules.ts             opens the stores and builds the modules
-    <stack>-<system>.host.ts        puts the modules on one stack
-  shared/                           words, result, identifier, events, jobs, http, and what several modules share
+    <system>.modules.ts             builds the modules, and hands the events of one to another
+    <stack>-<system>.host.ts        one function that opens the stores and runs it all on one stack
+  shared/                           words, result, identifier, events, jobs, outside, http, and what several modules share
   modules/
     module-map.json                 which module may use which, without circles
     <module>/
@@ -25,7 +25,7 @@ src/
       presentation/
         http/                       what HTTP means for this module, for every HTTP stack
         <stack>/                    routes, controllers, pages or commands
-test/                               tests that run a whole host
+test/                               tests that run the whole program
 ```
 
 A module without business rules has no `domain/`. `module-map.json` lists every module with the modules it may use, such as `{ "catalog": [], "ordering": ["catalog"] }`.
@@ -58,7 +58,7 @@ Every file ends with its kind, and a folder accepts only the kinds in this table
 | `presentation/<stack>/` | the kinds in the stack's registration file |
 | `<module>/` | `.public-api`, named after the module and the only file there |
 | `src/hosts/` | `.modules` `.host` |
-| `src/shared/` | `.value` `.ports` `.adapters`, and the files `words`, `result`, `identifier`, `events`, `jobs`, `http` and `<stack>-responses` |
+| `src/shared/` | `.value` `.ports` `.adapters`, and the files `words`, `result`, `identifier`, `events`, `jobs`, `outside`, `http` and `<stack>-responses` |
 
 `.spec` may follow any kind, and vitest may keep its `__snapshots__/` beside a test. Files ending in `.tsx`, stylesheets and images belong only in the folders of a stack.
 
@@ -102,9 +102,9 @@ Each thing is tested once, in the lowest place where it can go wrong:
 | a rule: what it refuses, its limits, what it changes | the `.spec` beside its file in `domain/` |
 | the steps: many requests at once, a breakdown halfway, a job, an event | `<module>.public-api.spec.ts`, on the store that the program uses |
 | a query: a join, an order, nothing found | the `.spec` of its adapter |
-| a route: one accepted request, and who may not ask | a whole host, in `test/` |
+| a route: one accepted request, and who may not ask | the program as it runs, in `test/` |
 
-The spec of a rule is a table that can be held against the task: when, and what comes out. Every change brings its tests, and they stay; `pnpm check` reports a `.rule` without a `.spec`. What a lower place shows is not asked again in a higher one. The status of a refusal stands in the route table.
+The spec of a rule is a table that can be held against the task: when, and what comes out. Every change brings its tests, and they stay; `pnpm check` reports a `.rule` without a `.spec`. What a lower place shows is not asked again in a higher one. Only a service outside the program is replaced, by one stand-in for all tests. The status of a refusal stands in the route table.
 
 ## Stacks
 

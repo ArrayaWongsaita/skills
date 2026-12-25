@@ -204,7 +204,7 @@ return z.array(RankedSale).parse(await database.query(ranked));
 
 ## 5. The host opens it once
 
-In `src/hosts/<system>.modules.ts`, `openDatabase(url)` stands where the stores are opened, and each adapter gets the result. Nothing opens a connection when a file is imported. The host takes the address as an argument or from `DATABASE_URL`, and closes the database when the program ends. `ping(database)` throws when it does not answer, for the health check of a server. `openDatabase(url, 20)` allows more than the 10 connections of one copy; all copies together must stay below the limit of the server.
+The function of the host that runs the program takes the address, calls `openDatabase(url)`, gives the result to each adapter, and closes it when the program ends. Nothing opens a connection when a file is imported. `ping(database)` throws when it does not answer, for the health check of a server. `openDatabase(url, 20)` allows more than the 10 connections of one copy; all copies together must stay below the limit of the server.
 
 ## 6. Tests on the real database
 
@@ -214,8 +214,10 @@ The tests of the module run on PostgreSQL, through its door:
 // src/modules/tickets/tickets.public-api.spec.ts
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
-import { accept, isAccepted } from "#shared/result";
+import { isAccepted } from "#shared/result";
 import { freshDatabase } from "../../prisma/test-database";
+import { cardPayments } from "./infrastructure/external/payments.adapter";
+import { pretendedCards } from "./infrastructure/external/pretended-cards.adapter";
 import { prismaSales } from "./infrastructure/prisma/sales.adapter";
 import { createTickets } from "./tickets.public-api";
 
@@ -227,28 +229,28 @@ async function boxOfficeWith(seats: number) {
   await Show.create({ id: "circus", title: "Circus", seats: 1, priceSatang: 5_000 });
   await Sale.create({ id: "elsewhere", showId: "circus", buyerId: "ann", priceSatang: 5_000, status: "paid", receipt: "r-1" });
   await Sale.create({ id: "over", showId: "opera", buyerId: "ben", priceSatang: 10_000, status: "declined", receipt: null });
-  const charged = new Set<string>();
+  const cards = pretendedCards();
   const published: string[] = [];
   const tickets = createTickets({
     sales: prismaSales(fresh.database),
-    payments: { charge: async ({ reference }) => (charged.add(reference), accept(`receipt-${reference}`)) },
+    payments: cardPayments(cards),
     listeners: { "seat-sold": async ({ buyerId }) => void published.push(buyerId) },
     ids: { nextSaleId: randomUUID },
   });
-  return { tickets, charged, published };
+  return { tickets, cards, published };
 }
 
 it("sells the last seat to one of twenty who ask at once, and charges nobody else", async () => {
-  const { tickets, charged } = await boxOfficeWith(1);
+  const { tickets, cards } = await boxOfficeWith(1);
   const answers = await Promise.all(Array.from({ length: 20 }, (_, number) => tickets.buySeat({ showId: "opera", buyerId: `buyer-${number}` })));
-  expect([answers.filter(isAccepted).length, charged.size]).toEqual([1, 1]);
+  expect([answers.filter(isAccepted).length, cards.charged()]).toEqual([1, 1]);
 });
 
 it("sells one seat to a buyer who asks twenty times at once, and tells it once", async () => {
-  const { tickets, charged, published } = await boxOfficeWith(5);
+  const { tickets, cards, published } = await boxOfficeWith(5);
   const answers = await Promise.all(Array.from({ length: 20 }, () => tickets.buySeat({ showId: "opera", buyerId: "ann" })));
   await tickets.publishEvents();
-  expect([answers.filter(isAccepted).length, charged.size, published]).toEqual([20, 1, ["ann"]]);
+  expect([answers.filter(isAccepted).length, cards.charged(), published]).toEqual([20, 1, ["ann"]]);
 });
 ```
 

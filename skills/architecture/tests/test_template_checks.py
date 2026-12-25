@@ -195,6 +195,8 @@ IMPORTS = {
         f"{ORDERING}/application/b.use-case.ts", USES.format("vi", "vitest"), "application-knows-only-domain-and-ports"),
     "use case uses the HTTP helpers": (
         f"{ORDERING}/application/e.use-case.ts", USES.format("textFrom", "#shared/http"), "application-knows-only-domain-and-ports"),
+    "use case asks a service outside": (
+        f"{ORDERING}/application/f.use-case.ts", USES.format("askOutside", "#shared/outside"), "application-knows-only-domain-and-ports"),
     "use case calls a use case": (
         f"{ORDERING}/application/c.use-case.ts", USES.format("buyProduct", "./buy-product.use-case"), "use-cases-do-not-call-each-other"),
     "step calls a use case": (

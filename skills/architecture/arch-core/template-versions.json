@@ -20,7 +20,7 @@
   "b55572f027b0a5b5c6e17c969a1403c5ceeda1396f6cf1b15ed6aa7b9fbf7879",
   "fd782acea833506854b5db3c6f5d30dffae4621b42c8936bb0318e4178707d95",
   "925a88736c5784c95dcedc4f3e6a3cf8e4cf252fb3cbc4edb786f85138ecab79",
-  "5e7b385207b4d3828367970d35dc48c0d4ab39f2eb8b4c5ac8035355b52287c3"
+  "3d57d0bf81fd385f213369fda7c89c8908afb40673f4b5bbaee1d8ea757d76c4"
  ],
  "cspell.json": [
   "db3c1114e8e4101e8af1d69cc009beda67fbebfb857ee8f41d232ad798ee2019"
@@ -54,7 +54,7 @@
  "scripts/check-file-names.mjs": [
   "b2ef9abb3719a7f985d7ae2dc018c7cef9ca7fbaf0d8e9e4fa52af8ffde4702f",
   "fc3f3509e815dbd5257a026d1d98a696b8a6e9ccbb93d0e90e26e676dacb9ee1",
-  "73b7cf9b1d7d28c22e322344139bbccff8bd34816ff885ec1896a0f78c7c1fc9"
+  "e302e21f0099dc79a976c2bc9a3605e7fbac2d9508f141b27ee89118f6b250fe"
  ],
  "scripts/house-rules.mjs": [
   "16ac8f94ccadf57715b4cfcadcc90c6aed40a53b31ddf8d916e1f94c81af3f2d",
@@ -91,6 +91,12 @@
  ],
  "src/shared/jobs.ts": [
   "f52753ed86ccf0c8d646381e19d9be28f4eeef490808b59cf76c2506c62617a4"
+ ],
+ "src/shared/outside.spec.ts": [
+  "241611ceffc9fef11aaeebe18b3deb4126db360757e67a7057db3f267eae7393"
+ ],
+ "src/shared/outside.ts": [
+  "c5c06ef6ae12adb1b05c1b465b8daf676628facc53e63359a27e4f85460931dd"
  ],
  "src/shared/predicates/is-missing.predicate.spec.ts": [
   "7d455ba83dcbd99e6a1f2d470844a54ecb056649437dde3481a45c06912a2ea9"
