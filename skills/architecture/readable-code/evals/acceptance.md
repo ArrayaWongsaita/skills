@@ -36,6 +36,14 @@ trips over:
 | `not(booking.status === "confirmed")`, which gets past the rule against `!==`; ESLint reports it since | 1 of 4 |
 | `isWithinNoticeLimit` for a notice that is too short | 1 of 4 |
 
+With the skill, 2026-12-25 (same model, two runs per task): all four read `readable-code/SKILL.md`, two of them without being told to, and
+passed `pnpm check`. None of the problems in the table was left. A new one came from the skill itself: in two of the four, the rule had
+the name of the use case (`cancelBooking` for both), as in the skill's example, and the import was renamed with `as`. The example now has
+two names, and ESLint reports a renamed import.
+
+The refund task was run once more with the new example: `pnpm check` passed, the rule is `refundOf` and the use case `refundOrder`, no
+import is renamed, and none of the problems in the table came back.
+
 ## Results for contract 0.1.0
 
 The skill then came with a script, `check_readable.py`, and the tasks asked for one domain file.

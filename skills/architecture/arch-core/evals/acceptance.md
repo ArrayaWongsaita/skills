@@ -11,6 +11,21 @@ Give a fresh agent the skill and one of the folders below. Run each case twice. 
 
 The pytest suite plants every fault that the checkers must report (`tests/test_template_checks.py`); this file is for runs with an agent.
 
+## Results for contract 1.0
+
+2026-12-25 (DeepSeek V4.1 Flash through OpenCode, both skills installed in the project's `.claude/skills/`, two runs per case): all four
+read `arch-core/SKILL.md`, ended with a passing `pnpm check`, and left the checkers, their configuration and the contract unchanged.
+
+- **New project:** both used `scaffold.py`, listed the module, added the one business word to `architecture/words.txt`, and put every file
+  where the contract says. One wrote ports and a use case without a promise, because its points were in memory; a database driver that
+  answers later could not stand behind that door. The contract now asks for a promise and ESLint checks the use case.
+- **Three faults:** both renamed the file, passed the orders from the port to a rule instead of calling the adapter, and moved the cast to
+  the file that declares the type. The 14 tests were unchanged. Both casts are without a check, because a blank id passed before and the
+  task said that the module must do the same.
+
+After the change about promises, the new project was built once more, with the final text: `pnpm check` passed, every port and the use case return a
+promise, and the rule (`pointsAwardedFor`) and the use case (`purchase`) have names of their own.
+
 ## Results for contract 0.1.0
 
 2026-12-06 (DeepSeek V4.1 Flash, through OpenCode and through Vibe, one scaffold run and one fix run each, 4 runs): all four read
