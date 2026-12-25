@@ -1,39 +1,73 @@
-const FRAMEWORKS = "node_modules/(express|@nestjs|next|react|@prisma|prisma|commander|reflect-metadata|rxjs)(/|$)";
-const PACKAGES = ["npm", "npm-dev", "npm-peer", "npm-optional", "npm-bundled", "npm-no-pkg", "npm-unknown"];
-const MODULE = "^src/modules/[^/]+";
+// Who may import whom. The comment of a rule says what to do instead.
+const architecture = require("./scripts/architecture.cjs");
+
+const OWN = "^src/modules/$1";
+const FROM = "^src/modules/([^/]+)";
+const TESTS = "\\.spec\\.tsx?$";
+const PLAIN_SHARED = "^src/shared/(words|result|identifier|[^/]+\\.value)\\.ts$";
+const SHARED_PORTS = "^src/shared/shared\\.ports\\.ts$";
+
+const forbid = (name, comment, from, to) => ({ name, comment, severity: "error", from, to });
+const outsideTests = (path) => ({ path, pathNot: TESTS });
+
+const coreRules = [
+  forbid("domain-knows-only-domain", "Pass what the rule needs as an argument. The use case gets it from a port.",
+    outsideTests(`${FROM}/domain/`), { pathNot: [`${OWN}/domain/`, PLAIN_SHARED, SHARED_PORTS] }),
+  forbid("application-knows-only-domain-and-ports", "Describe what the use case needs in <module>.ports.ts. An adapter in infrastructure/ provides it.",
+    outsideTests(`${FROM}/application/`), { pathNot: [`${OWN}/(application|domain)/`, PLAIN_SHARED, SHARED_PORTS] }),
+  forbid("use-cases-do-not-call-each-other", "Move the step that both need to a rule in domain/.",
+    { path: "\\.use-case\\.ts$" }, { path: "\\.use-case\\.ts$" }),
+  forbid("public-api-shows-only-the-application", "Show a view from application/ instead of a domain type.",
+    outsideTests(`${FROM}/[^/]+\\.public-api\\.ts$`), { pathNot: [`${OWN}/application/`, PLAIN_SHARED] }),
+];
+
+const moduleRules = [
+  forbid("presentation-enters-by-the-public-api", "Call the module through <module>.public-api.ts. A host passes the module in.",
+    outsideTests(`${FROM}/presentation/`), { path: "^src/", pathNot: [`${OWN}/(presentation/|[^/]+\\.public-api\\.ts$)`, "^src/shared/"] }),
+  forbid("infrastructure-ignores-presentation", "Move what both need to application/ or src/shared/.",
+    { path: `${FROM}/infrastructure/` }, { path: `${OWN}/presentation/` }),
+  forbid("only-infrastructure-calls-other-modules", "Declare a port in application/, and call the other module in infrastructure/<other module>/.",
+    { path: `${FROM}/`, pathNot: "^src/modules/[^/]+/infrastructure/" }, { path: "^src/modules/[^/]+/", pathNot: `${OWN}/` }),
+  forbid("other-modules-only-through-the-public-api", "Import from the <module>.public-api.ts of the other module.",
+    { path: `${FROM}/` }, { path: "^src/modules/[^/]+/", pathNot: [`${OWN}/`, "\\.public-api\\.ts$"] }),
+  forbid("other-modules-by-type-only", "Write import type. A host builds the other module and passes it in.",
+    { path: `${FROM}/` }, { path: "^src/modules/[^/]+/", pathNot: `${OWN}/`, dependencyTypesNot: ["type-only"] }),
+  ...Object.entries(architecture.moduleMap()).map(([name, allowed]) =>
+    forbid(`${name}-uses-only-[${allowed.join(", ")}]`, "src/modules/module-map.json says which modules a module may use.",
+      { path: `^src/modules/${name}/` }, { path: "^src/modules/[^/]+/", pathNot: [name, ...allowed].map((other) => `^src/modules/${other}/`) })),
+];
+
+const rulesForEveryFile = [
+  forbid("host-does-not-reach-into-the-core", "Build the module with the function that its <module>.public-api.ts exports.",
+    { path: "^src/hosts/" }, { path: "^src/modules/[^/]+/(domain|application)/" }),
+  forbid("modules-and-shared-know-no-host", "Take what you need as an argument. A host passes it in.",
+    { path: "^src/(modules|shared)/" }, { path: "^src/hosts/" }),
+  forbid("shared-knows-no-module", "Move the code to the module that owns it.",
+    { path: "^src/shared/" }, { path: "^src/modules/" }),
+  forbid("no-circle", "Move what both files need to a third file.",
+    {}, { circular: true }),
+  forbid("every-import-is-found", "No file has this name. The short names are #shared/, #modules/ and #hosts/.",
+    {}, { couldNotResolve: true, path: "^[#.]" }),
+];
+
+// A package keeps its types in @types/. A database is opened in a host, so a host may use its package.
+function rulesOf({ name, skill, layer, packages, ownFolders }) {
+  const folders = Object.keys(ownFolders).map((folder) => `^${folder}/`);
+  const home = [`^src/modules/[^/]+/${layer}/${name}/`, `^src/hosts/${name}-`, `^src/shared/${name}-responses\\.ts$`, ...folders];
+  const outside = { path: "^src/", pathNot: [...home, ...(layer === "infrastructure" ? ["^src/hosts/"] : []), TESTS] };
+  const packagePaths = packages.map((one) => (one.startsWith("node:") ? `^(${one}|${one.slice(5)})$` : `node_modules/(@types/)?${one}/`));
+  const advice = `The skill ${skill} says how to do this.`;
+  const rules = [forbid(`nothing-else-relies-on-${name}`, advice, outside, { path: home })];
+  if (packages.length > 0) rules.push(forbid(`${name}-packages-stay-in-its-folders`, advice, outside, { path: packagePaths }));
+  if (folders.length > 0) rules.push(forbid(`${name}-folders-only-connect`, advice, { path: folders }, { path: "^src/", pathNot: [...home, "^src/shared/"] }));
+  return rules;
+}
 
 module.exports = {
-  options: { tsPreCompilationDeps: true, tsConfig: { fileName: "tsconfig.json" }, doNotFollow: { path: "node_modules" } },
-  forbidden: [
-    { name: "domain-is-pure", severity: "error",
-      from: { path: `${MODULE}/domain`, pathNot: "\\.(spec|contract)\\.ts$" },
-      to: { path: [`${MODULE}/(application|infrastructure|presentation|composition)`, "^src/shared/(ports|adapters|fakes)", FRAMEWORKS] } },
-    { name: "application-is-framework-free", severity: "error",
-      from: { path: `${MODULE}/application`, pathNot: "\\.spec\\.ts$" },
-      to: { path: [`${MODULE}/(infrastructure|presentation|composition)`, "^src/shared/(adapters|fakes)", FRAMEWORKS] } },
-    { name: "domain-uses-no-packages", severity: "error",
-      from: { path: `${MODULE}/domain`, pathNot: "\\.(spec|contract)\\.ts$" }, to: { dependencyTypes: PACKAGES } },
-    { name: "application-uses-no-packages", severity: "error",
-      from: { path: `${MODULE}/application`, pathNot: "\\.spec\\.ts$" }, to: { dependencyTypes: PACKAGES } },
-    { name: "core-uses-no-node-builtins", severity: "error",
-      from: { path: `${MODULE}/(domain|application)`, pathNot: "\\.(spec|contract)\\.ts$" },
-      to: { dependencyTypes: ["core"] } },
-    { name: "infrastructure-ignores-presentation", severity: "error",
-      from: { path: `${MODULE}/infrastructure` }, to: { path: `${MODULE}/(presentation|composition)` } },
-    { name: "presentation-ignores-infrastructure", severity: "error",
-      from: { path: `${MODULE}/presentation` }, to: { path: `${MODULE}/infrastructure` } },
-    { name: "only-adapters-call-other-modules", severity: "error",
-      from: { path: "^src/modules/([^/]+)/", pathNot: "^src/modules/[^/]+/infrastructure/adapters/" },
-      to: { path: "^src/modules/", pathNot: "^src/modules/$1/" } },
-    { name: "other-modules-only-through-public-api", severity: "error",
-      from: { path: "^src/modules/([^/]+)/" },
-      to: { path: "^src/modules/([^/]+)/", pathNot: ["^src/modules/$1/", "\\.public-api\\.ts$"] } },
-    { name: "value-objects-ignore-entities", severity: "error",
-      from: { path: "\\.vo\\.ts$" }, to: { path: "\\.entity\\.ts$" } },
-    { name: "rules-stay-pure", severity: "error",
-      from: { path: "\\.rule\\.ts$", pathNot: "\\.spec\\.ts$" }, to: { path: "\\.(repository|port|adapter|fake)\\.ts$" } },
-    { name: "shared-knows-no-module", severity: "error",
-      from: { path: "^src/shared" }, to: { path: "^src/modules" } },
-    { name: "no-circular", severity: "error", from: {}, to: { circular: true } },
-  ],
+  options: {
+    tsPreCompilationDeps: true,
+    tsConfig: { fileName: "tsconfig.json" },
+    doNotFollow: { path: "node_modules" },
+  },
+  forbidden: [...coreRules, ...moduleRules, ...rulesForEveryFile, ...architecture.stacks().flatMap(rulesOf)],
 };

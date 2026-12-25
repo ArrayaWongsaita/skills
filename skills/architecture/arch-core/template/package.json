@@ -7,7 +7,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "names": "node scripts/check-file-names.mjs",
-    "arch": "depcruise src --config .dependency-cruiser.cjs",
+    "arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long",
     "check": "pnpm run typecheck && pnpm run names && pnpm run arch && pnpm run test"
   },
   "devDependencies": {
