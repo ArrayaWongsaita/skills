@@ -139,6 +139,13 @@ def test_the_example_passes_the_static_checks(finished):
     check_statically(finished)
 
 
+@pytest.mark.parametrize("name", ["@prisma/orm-postgres/runtime", "prisma/config", "pg"])
+def test_the_import_checker_keeps_prisma_out_of_the_routes(project, name):
+    write(project, {f"{TICKETS}/presentation/http/probe.http.ts": f'import * as used from "{name}";\n\nexport const probe = used;\n'})
+    code, out = run(project, "node_modules/.bin/depcruise", "src", "--config", ".dependency-cruiser.cjs")
+    assert code != 0 and "prisma-packages-stay-in-its-folders" in out, out
+
+
 CROSSING = {
     "a relation": ({TABLES: "namespace tickets {\n  model Sale {\n    id String @id\n    buyerId String\n    buyer buyers.Buyer @relation(fields: [buyerId], references: [id])\n  }\n}\n"}, "tickets.Sale -> buyers.Buyer"),
     "the ORM": ({f"{TICKETS}/infrastructure/prisma/bad.adapter.ts": "export const x = (database: any) => database.orm.buyers.Buyer.all();\n"}, "bad.adapter.ts -> buyers"),
