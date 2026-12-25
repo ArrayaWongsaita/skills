@@ -1,4 +1,6 @@
+import os
 import re
+import subprocess
 
 import pytest
 
@@ -108,7 +110,7 @@ def test_the_skill_has_the_reporting_section(skill_md):
 def test_waiting_starts_a_turn_with_a_session_id_opencode_takes():
     """opencode rejects a session id that does not start with "ses"."""
     waiting = reference("waiting.md")
-    assert "--session ses_<unit>" in waiting and "--session <id>" not in waiting
+    assert "--session ses_<run><unit>" in waiting and "--session <id>" not in waiting
 
 
 def test_waiting_says_a_failed_turn_with_a_cause_may_be_finished():
@@ -119,3 +121,32 @@ def test_waiting_says_a_failed_turn_with_a_cause_may_be_finished():
 def test_clean_up_stops_only_the_server_listening_on_a_port(everything):
     # A bare `lsof -ti tcp:<port>` also lists processes only connected to it, such as another worker.
     assert "lsof -ti tcp:<port> -sTCP:LISTEN" in everything
+
+
+def test_a_session_id_carries_the_run_so_it_never_continues_an_earlier_runs_session():
+    waiting = reference("waiting.md")
+    assert "ses_<unit>" not in waiting and "new for each run" in waiting
+
+
+def blocked_env() -> dict:
+    """The settings run-loop.md tells the foreman to start a turn with."""
+    line = next(line for line in reference("run-loop.md").splitlines() if line.startswith("env GIT_"))
+    return dict(word.split("=", 1) for word in line.split() if "=" in word)
+
+
+@pytest.mark.parametrize("url, transport", [("git@host.invalid:a/b.git", "ssh"), ("https://host.invalid/a/b.git", "https")])
+def test_the_blocked_environment_refuses_a_real_remote_before_connecting(url, transport):
+    result = subprocess.run(["git", "ls-remote", url], env={**os.environ, **blocked_env()}, capture_output=True, text=True)
+    assert result.returncode != 0
+    assert f"transport '{transport}' not allowed" in result.stderr
+
+
+def test_the_blocked_environment_still_reaches_a_stand_in_on_disk(tmp_path):
+    env = {**os.environ, **blocked_env()}
+    subprocess.run(["git", "init", "-q", "--bare", str(tmp_path / "r.git")], env=env, check=True)
+    url = "git@host.invalid:a/b.git"
+    subprocess.run(["git", "-c", f"url.{tmp_path}/r.git.insteadOf={url}", "ls-remote", url], env=env, check=True)
+
+
+def test_waiting_points_at_the_blocked_environment():
+    assert "Keep a worker away from real remotes" in reference("waiting.md")

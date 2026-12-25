@@ -26,6 +26,19 @@ Add `overrule?` to the lines the user is most likely to want to change. Write th
 5. **Fix.** Send the failure back to the same worker session. Take the unit over yourself when the fix is smaller than the message that would ask for it, or when the worker has failed the same check twice. If you cannot fix it within the caps in the brief, it is a serious problem.
 6. **Record.** Update `progress.md`, and `decisions.md` for any decision you took.
 
+## Keep a worker away from real remotes
+
+A rule in the message is not enough: one command run before the worker's own test setup is in place reaches the real host with the user's SSH key or saved login. When a unit runs git commands that name a remote and the brief does not allow a push or a fetch, set this in the environment of the command that starts the turn:
+
+```bash
+env GIT_ALLOW_PROTOCOL=file GIT_SSH_COMMAND=/usr/bin/false GIT_TERMINAL_PROMPT=0 \
+  python3 <opencode-delegate>/scripts/opencode_turn.py …
+```
+
+Git then refuses every `ssh` and `https` remote before it connects (`transport 'ssh' not allowed`). A stand-in still works when it is a folder on disk, also through `url.<folder>.insteadOf`; for one served on localhost use `GIT_ALLOW_PROTOCOL=file:http`. Unsetting `SSH_AUTH_SOCK` blocks nothing, because ssh reads the key files itself.
+
+This covers git only. `gh`, `curl` and a plain `ssh` still reach the network with the user's login, so name them in the message as not allowed, and look for them in the log when you verify. Have the worker print `$GIT_ALLOW_PROTOCOL` first: if it is empty, the setting did not reach its shell, so stop the turn.
+
 ## A serious problem
 
 Something from the stop list in `brief.md`. Do not ask now.
