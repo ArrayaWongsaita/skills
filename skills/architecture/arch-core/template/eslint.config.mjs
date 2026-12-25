@@ -6,7 +6,7 @@ const DOMAIN = "src/{modules/*/domain/**/*,shared/*.value}.ts";
 const APPLICATION = "src/{modules/*/application/**/*,shared/*.ports}.ts";
 const USE_CASES = "src/modules/*/application/**/*.use-case.ts";
 const VIEWS = "src/modules/*/application/**/*.view.ts";
-const TESTS = ["**/*.spec.ts", "test/**/*.ts"];
+const TESTS = ["**/*.{spec,examples}.ts", "test/**/*.ts"];
 
 const avoid = (selector, message) => ({ selector, message });
 

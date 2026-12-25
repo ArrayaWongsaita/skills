@@ -51,7 +51,7 @@ Every file ends with its kind, and a folder accepts only the kinds in this table
 
 | Folder | Kinds |
 |---|---|
-| `domain/` | `.entity` what a thing is, `.value` a checked value, `.rule` one decision and named after it, `.events` what has happened and others may hear of |
+| `domain/` | `.entity` what a thing is, `.value` a checked value, `.rule` one decision and named after it, `.events` what has happened and others may hear of, `.examples` one thing in each of its statuses, for the tests |
 | `application/` | `.use-case` the steps of one request, `.ports` what the module needs, `.view` what a caller sees |
 | `infrastructure/<technology>/` | `.adapter`. The technology is `in-memory`, a connected stack, the module it calls, or `external` for a service outside the program |
 | `presentation/http/` | `.http` the table of routes |
@@ -104,7 +104,7 @@ Each thing is tested once, in the lowest place where it can go wrong:
 | a query: a join, an order, nothing found | the `.spec` of its adapter |
 | a route: one accepted request, and who may not ask | a whole host, in `test/` |
 
-Every change brings its tests, and they stay; `pnpm check` reports a `.rule` without a `.spec`. What a lower place shows is not asked again in a higher one. The status of a refusal stands in the route table.
+The spec of a rule is a table that can be held against the task: when, and what comes out. Every change brings its tests, and they stay; `pnpm check` reports a `.rule` without a `.spec`. What a lower place shows is not asked again in a higher one. The status of a refusal stands in the route table.
 
 ## Stacks
 

@@ -1,18 +1,26 @@
 import { expect, it } from "vitest";
-import type { BuyerAtShow, PayingSale } from "./sale.entity";
+import { accept } from "#shared/result";
+import type { BuyerAtShow } from "./sale.entity";
+import { declined, paid, paying } from "./sale.examples";
 import { saleStarted } from "./sale-started.rule";
 
-const key = { id: "sale-2", showId: "opera", buyerId: "ann" };
-const earlier: PayingSale = { id: "sale-1", showId: "opera", buyerId: "ann", priceSatang: 5000, status: "paying" };
-const found = (changes: Partial<BuyerAtShow> = {}): BuyerAtShow => ({ show: { id: "opera", seats: 2, priceSatang: 5000 }, seatsTaken: 1, salesOfBuyer: [], ...changes });
+const next = { id: "sale-2", showId: "opera", buyerId: "ann" };
+const oneSeatFree: BuyerAtShow = { show: { id: "opera", seats: 2, priceSatang: 5000 }, seatsTaken: 1, salesOfBuyer: [] };
+const full: BuyerAtShow = { ...oneSeatFree, seatsTaken: 2 };
+const started = { ...paying, id: next.id };
 
-it("starts a sale at the price of the show while a seat is free", () => {
-  expect(saleStarted(key, found())).toMatchObject({ value: { sale: { ...key, status: "paying", priceSatang: 5000 }, events: [] } });
-  expect(saleStarted(key, found({ seatsTaken: 2 }))).toMatchObject({ reason: "show-is-sold-out" });
-  expect(saleStarted(key, found({ show: null }))).toMatchObject({ reason: "show-is-unknown" });
+it.each([
+  { when: "starts a sale at the price of the show while a seat is free", found: oneSeatFree, sale: started },
+  { when: "starts a new one after one that was declined", found: { ...oneSeatFree, salesOfBuyer: [declined] }, sale: started },
+  { when: "gives back the sale that is being paid, also when the show is full", found: { ...full, salesOfBuyer: [paying] }, sale: paying },
+  { when: "gives back the sale that is paid, also when the show is full", found: { ...full, salesOfBuyer: [paid] }, sale: paid },
+])("$when", ({ found, sale }) => {
+  expect(saleStarted(next, found)).toEqual(accept({ sale, events: [] }));
 });
 
-it("gives back the sale that the buyer has, also when the show is full, unless it was declined", () => {
-  expect(saleStarted(key, found({ seatsTaken: 2, salesOfBuyer: [earlier] }))).toMatchObject({ value: { sale: earlier } });
-  expect(saleStarted(key, found({ salesOfBuyer: [{ ...earlier, status: "declined" }] }))).toMatchObject({ value: { sale: { id: "sale-2" } } });
+it.each([
+  { when: "every seat is taken", found: full, reason: "show-is-sold-out" },
+  { when: "nobody knows the show", found: { ...oneSeatFree, show: null }, reason: "show-is-unknown" },
+])("is refused when $when", ({ found, reason }) => {
+  expect(saleStarted(next, found)).toMatchObject({ reason });
 });

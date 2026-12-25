@@ -53,7 +53,8 @@ def run(root, *command):
 # --- File names: file -> part of the message
 
 NAMES = {
-    f"{ORDERING}/domain/refund.ts": "end the name with .entity.ts or .value.ts or .rule.ts or .events.ts",
+    f"{ORDERING}/domain/refund.ts": "end the name with .entity.ts or .value.ts or .rule.ts or .events.ts or .examples.ts",
+    f"{ORDERING}/application/order.examples.ts": "end the name with .use-case.ts",
     f"{ORDERING}/domain/price.adapter.ts": "end the name with .entity.ts",
     f"{ORDERING}/domain/order.entity.tsx": "end the name with .entity.ts",
     f"{ORDERING}/domain/discount.rule.ts": "write its tests beside it, in discount.rule.spec.ts",
@@ -180,6 +181,8 @@ IMPORTS = {
         f"{ORDERING}/domain/j.rule.ts", USES.format("tell", "#shared/events"), "domain-knows-only-domain"),
     "domain does the work of a job": (
         f"{ORDERING}/domain/k.rule.ts", USES.format("forEachInTurn", "#shared/jobs"), "domain-knows-only-domain"),
+    "a rule uses an example of the tests": (
+        f"{ORDERING}/domain/l.rule.ts", USES.format("order", "./order.examples"), "examples-are-for-tests"),
     "value uses an entity": (
         f"{ORDERING}/domain/h.value.ts", USES_TYPE.format("Order", "./order.entity"), "values-know-no-entity"),
     "domain uses a port": (
@@ -823,7 +826,8 @@ def test_a_kind_of_event_without_a_line_among_the_listeners_does_not_compile(tmp
 
 def test_the_domain_example_compiles_and_the_mistakes_it_prevents_do_not(tmp_path):
     assert {Path(file).name for file in DOMAIN_EXAMPLE} == {
-        "seat-count.value.ts", "guest-list.value.ts", "calendar-day.value.ts", "reservation.entity.ts", "seats-held.rule.ts", "reservation-paid.rule.ts"}
+        "seat-count.value.ts", "guest-list.value.ts", "calendar-day.value.ts", "reservation.entity.ts", "seats-held.rule.ts", "reservation-paid.rule.ts",
+        "reservation.examples.ts", "reservation-paid.rule.spec.ts"}
     mistakes = f"{ORDERING}/domain/mistakes.rule.ts"
     lines = [
         'import type { HeldReservation, Reservation } from "./reservation.entity";',
@@ -840,8 +844,8 @@ def test_the_domain_example_compiles_and_the_mistakes_it_prevents_do_not(tmp_pat
 def test_the_domain_example_does_what_the_skill_says(tmp_path):
     spec = f"{ORDERING}/domain/example.spec.ts"
     text = (Path(__file__).parent / "domain-example.spec.ts").read_text(encoding="utf-8")
-    code, out, err = run(make_project(tmp_path / "project", DOMAIN_EXAMPLE | {spec: text}), "node_modules/.bin/vitest", "run", spec)
-    assert code == 0, out + err
+    code, out, err = run(make_project(tmp_path / "project", DOMAIN_EXAMPLE | {spec: text}), "node_modules/.bin/vitest", "run", spec, f"{ORDERING}/domain/reservation-paid.rule.spec.ts")
+    assert code == 0 and "2 passed (2)" in out, out + err
 
 
 def test_the_application_example_passes_the_check_and_survives_clashes_and_breakdowns(tmp_path):

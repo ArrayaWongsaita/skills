@@ -194,9 +194,47 @@ When two ways lead to the same outcome, such as a payment that is declined and a
 
 ## 6. Tests and the report
 
-- For every `…From` function, one table of what it refuses: `NaN`, `Infinity`, `0`, `-1`, `1.5` and one above the most for a number, blank for a text, 30 February for a day.
-- For every limit in a rule, the last value that passes and the first that does not: the third loan and the fourth, the due moment and one millisecond later.
-- For every status, each step that it does not allow, and each step after the thing has ended by itself.
+The spec of a rule is a table that a reader can hold against the task without opening the rule: when, and what comes out. What it is about comes from the examples of the module, one for each status:
+
+```typescript
+// reservation.examples.ts
+import type { HeldReservation, PaidReservation, ReleasedReservation } from "./reservation.entity";
+import type { SeatCount } from "./seat-count.value";
+
+const reserved = { id: "reservation-1", showId: "opera", seats: 2 as SeatCount, heldAt: new Date("2026-05-01T10:00:00Z") };
+
+export const held: HeldReservation = { ...reserved, status: "held" };
+export const paid: PaidReservation = { ...reserved, status: "paid", paidAt: reserved.heldAt, payment: "payment-1" };
+export const released: ReleasedReservation = { ...reserved, status: "released", releasedAt: reserved.heldAt };
+```
+
+```typescript
+// reservation-paid.rule.spec.ts
+import { expect, it } from "vitest";
+import { accept } from "#shared/result";
+import { timeAfter } from "#shared/words";
+import { held, paid, released } from "./reservation.examples";
+import { reservationPaid } from "./reservation-paid.rule";
+
+const lastMoment = timeAfter(held.heldAt, { minutes: 15 });
+
+it("is paid until the last moment of the hold", () => {
+  const payment = { paidAt: lastMoment, payment: "payment-1" };
+  expect(reservationPaid(held, payment)).toEqual(accept({ ...held, ...payment, status: "paid" }));
+});
+
+it.each([
+  { when: "the hold has run out", reservation: held, paidAt: timeAfter(lastMoment, { milliseconds: 1 }), reason: "hold-has-run-out" },
+  { when: "it is paid already", reservation: paid, paidAt: lastMoment, reason: "reservation-is-already-paid" },
+  { when: "it was released", reservation: released, paidAt: lastMoment, reason: "reservation-is-released" },
+])("is refused when $when", ({ reservation, paidAt, reason }) => {
+  expect(reservationPaid(reservation, { paidAt, payment: "payment-1" })).toMatchObject({ reason });
+});
+```
+
+- Every spec of the module uses these examples, also that of its door. A row changes what it is about, `{ ...paid, showId: "circus" }`, and shows each value that its answer is worked out from.
+- There is a row for each refusal, for the last value that passes a limit and the first that does not, for each status that the step does not allow, and for what has ended by itself. A moment is written from the limit, as `lastMoment` is.
+- For every `…From` function, a table of what it refuses: `NaN`, `Infinity`, `0`, `-1`, `1.5` and one above the most for a number, blank for a text, 30 February for a day.
 
 End your final report with this part. When there is nothing to list, write "none":
 

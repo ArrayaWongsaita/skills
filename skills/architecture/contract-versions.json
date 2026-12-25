@@ -17,8 +17,8 @@
   },
   {
    "version": "2.0.0",
-   "hash": "5a4d3cb6b962ac5462763edaf18c7bc49657cf77600af86b8583728f5741c7ad",
-   "note": "an identifier needs no conversion, all events of a module in one line, each thing is tested once, a rule has its spec beside it, no .contract files, no spell checker, no client over HTTP, no optional field or parameter in the core, a use case may take only its needs, one place for the work of jobs, moments in words, an event says what happened, a folder for services outside the program, what each kind of file is for, where to look, and a README"
+   "hash": "f9836a98b3924d2d5186b29a001114cf748fbb42e7553bafc0dd7a7082928114",
+   "note": "an identifier needs no conversion, all events of a module in one line, each thing is tested once, a rule has its spec beside it, no .contract files, no spell checker, no client over HTTP, no optional field or parameter in the core, a use case may take only its needs, one place for the work of jobs, moments in words, an event says what happened, a folder for services outside the program, what each kind of file is for, where to look, examples for the specs, and a README"
   }
  ]
 }

@@ -3,7 +3,7 @@ const architecture = require("./scripts/architecture.cjs");
 
 const OWN = "^src/modules/$1";
 const FROM = "^src/modules/([^/]+)";
-const TESTS = "\\.spec\\.tsx?$";
+const TESTS = "\\.(spec|examples)\\.tsx?$";
 const PLAIN_SHARED = "^src/shared/(words|result|identifier|[^/]+\\.value)\\.ts$";
 const EVENTS_AND_JOBS = "^src/shared/(events|jobs)\\.ts$";
 const SHARED_PORTS = "^src/shared/[^/]+\\.ports\\.ts$";
@@ -47,6 +47,8 @@ const rulesForEveryFile = [
     { path: "^src/(modules|shared)/" }, { path: "^src/hosts/" }),
   forbid("shared-knows-no-module", "Move the code to the module that owns it.",
     { path: "^src/shared/" }, { path: "^src/modules/" }),
+  forbid("examples-are-for-tests", "Only a .spec uses the .examples of a module.",
+    outsideTests("^src/"), { path: "\\.examples\\.ts$" }),
   forbid("no-circle", "Move what both files need to a third file.",
     {}, { circular: true }),
   forbid("every-import-is-found", "No file has this name. The short names are #shared/, #modules/ and #hosts/.",

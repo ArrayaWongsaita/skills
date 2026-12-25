@@ -11,7 +11,7 @@ const CODE = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"];
 function placesOf(modules, stacks) {
   const technologies = ["in-memory", "external", ...modules];
   return [
-    { folder: `${MODULE}/domain`, kinds: ["entity", "value", "rule", "events"] },
+    { folder: `${MODULE}/domain`, kinds: ["entity", "value", "rule", "events", "examples"] },
     { folder: `${MODULE}/application`, kinds: ["use-case", "ports", "view"] },
     ...technologies.map((technology) => ({ folder: `${MODULE}/infrastructure/${technology}`, kinds: ["adapter"] })),
     { folder: `${MODULE}/presentation/http`, kinds: ["http"] },
