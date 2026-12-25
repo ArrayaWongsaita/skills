@@ -74,6 +74,7 @@ LEFT_ALONE = [
     "src/modules/.cache/a.json",
     f"{ORDERING}/domain/__snapshots__/order.entity.spec.ts.snap",
     "src/shared/clock.ports.ts",
+    f"{ORDERING}/infrastructure/external/payments.adapter.ts",
 ]
 
 
@@ -144,6 +145,10 @@ DECLARATIONS = {
     "name of a folder of the contract": (
         {"architecture/stacks/http.json": '{"skill": "arch-http", "layer": "presentation", "packages": [], "kinds": ["routes"]}'},
         'architecture/stacks/http.json: "http" is a folder of the contract',
+    ),
+    "name of the folder for services outside": (
+        {"architecture/stacks/external.json": '{"skill": "arch-mail", "layer": "infrastructure", "packages": [], "kinds": ["adapter"]}'},
+        'architecture/stacks/external.json: "external" is a folder of the contract',
     ),
 }
 

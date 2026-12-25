@@ -42,7 +42,7 @@ function moduleMap() {
 function problemWith({ name, skill, layer, packages, kinds, ownFolders, ...others }) {
   const unknown = Object.keys(others)[0];
   if (unknown) return `"${unknown}" is not a field. The fields are ${FIELDS.join(", ")}`;
-  if (["http", "in-memory"].includes(name)) return `"${name}" is a folder of the contract, so a stack cannot use this name`;
+  if (["http", "in-memory", "external"].includes(name)) return `"${name}" is a folder of the contract, so a stack cannot use this name`;
   if (typeof skill !== "string") return `"skill" names the skill that teaches this stack`;
   if (!["presentation", "infrastructure"].includes(layer)) return `"layer" is "presentation" or "infrastructure"`;
   if (!isListOfText(packages)) return `"packages" is a list of npm packages, or []`;

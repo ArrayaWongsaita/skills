@@ -198,7 +198,7 @@ import { randomUUID } from "node:crypto";
 import { createAccounts } from "#modules/accounts/accounts.public-api";
 import { prismaSessions } from "#modules/accounts/infrastructure/prisma/sessions.adapter";
 import { prismaPoints } from "#modules/rewards/infrastructure/prisma/points.adapter";
-import { cardPayments } from "#modules/tickets/infrastructure/cards/payments.adapter";
+import { cardPayments } from "#modules/tickets/infrastructure/external/payments.adapter";
 import { prismaSales } from "#modules/tickets/infrastructure/prisma/sales.adapter";
 import { openDatabase } from "../prisma/database";
 import { createBoxOffice } from "./box-office.modules";
