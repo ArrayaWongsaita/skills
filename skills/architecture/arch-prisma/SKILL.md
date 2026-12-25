@@ -78,7 +78,7 @@ namespace tickets {
 import { isRejected, type Result } from "#shared/result";
 import { allStoredAs, aloneWith, storedAs, type Database, type Transaction } from "../../../../prisma/database";
 import type { SaleStore } from "../../application/tickets.ports";
-import type { BuyerAtShow, BuyerId, PayingSale, Sale, SaleChange, SaleId, ShowId, TicketsEvent } from "../../domain/sale.entity";
+import { STATUSES_THAT_TAKE_A_SEAT, type BuyerAtShow, type BuyerId, type PayingSale, type Sale, type SaleChange, type SaleId, type ShowId, type TicketsEvent } from "../../domain/sale.entity";
 
 export function prismaSales(database: Database): SaleStore {
   const { Sale, Event } = database.orm.tickets;
@@ -104,7 +104,7 @@ export function prismaSales(database: Database): SaleStore {
 async function buyerAtShow(transaction: Transaction, showId: ShowId, buyerId: BuyerId): Promise<BuyerAtShow> {
   const { Show, Sale } = transaction.orm.tickets;
   const show = await Show.where({ id: showId }).first();
-  const { seatsTaken } = await Sale.where({ showId }).where((sale) => sale.status.neq("declined")).aggregate((sales) => ({ seatsTaken: sales.count() }));
+  const { seatsTaken } = await Sale.where({ showId }).where((sale) => sale.status.in(STATUSES_THAT_TAKE_A_SEAT)).aggregate((sales) => ({ seatsTaken: sales.count() }));
   const salesOfBuyer = allStoredAs<Sale>(await Sale.where({ showId, buyerId }).all());
   return { show, seatsTaken, salesOfBuyer };
 }
@@ -142,7 +142,7 @@ async function save<Decision extends Result<SaleChange, string>>(transaction: Tr
 
 A list for a screen has a port of its own beside the store, because it shows columns that no decision needs. The use case calls only this port, not the store as well. The port gives the rows as the query finds them, with a moment as a `Date`. The use case makes the view of each, and adds what a rule works out: `{ ...loan, dueAt: loan.dueAt.toISOString(), daysLeft: daysLeftOf(loan.dueAt, now) }`. So neither the port nor the query changes for a field that is worked out.
 
-A number that a decision works out too, such as the seats that are left, comes from the same function of the domain, and the query brings what that function needs. `Show.include("sales", (sales) => sales.where((sale) => sale.status.neq("declined")).count())` gives each show with its number. One statement reads several kinds of children in this way, and none multiplies the others, as two joins do. Worked out in SQL, the rule stands twice, and only one of them is changed later.
+A number that a decision works out too, such as the seats that are left, comes from the same function of the domain, and the query brings what that function needs. `Show.include("sales", (sales) => sales.where((sale) => sale.status.in(STATUSES_THAT_TAKE_A_SEAT)).count())` gives each show with its number. One statement reads several kinds of children in this way, and none multiplies the others, as two joins do. Never write the set of statuses or a limit into the query: import it from the domain. Otherwise the rule stands twice, and only one of them is changed later.
 
 A list that joins two tables:
 

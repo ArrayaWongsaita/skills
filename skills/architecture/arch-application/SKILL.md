@@ -84,6 +84,12 @@ export type SeatSold = { readonly name: "seat-sold"; readonly saleId: string; re
 export type TicketsEvent = SeatSold;
 export type SaleChange = { readonly sale: Sale; readonly events: readonly TicketsEvent[] };
 
+export const STATUSES_THAT_TAKE_A_SEAT: readonly Sale["status"][] = ["paying", "paid"];
+
+export function takesSeat({ status }: Sale): boolean {
+  return STATUSES_THAT_TAKE_A_SEAT.includes(status);
+}
+
 export function isPaid(sale: Sale): sale is PaidSale {
   return sale.status === "paid";
 }
@@ -100,8 +106,8 @@ export function isSettled(sale: Sale): sale is PaidSale | DeclinedSale {
 ```typescript
 // domain/sale-started.rule.ts
 import { accept, reject, type Result } from "#shared/result";
-import { isMissing, isPresent, not } from "#shared/words";
-import { isDeclined, type BuyerAtShow, type Sale, type SaleChange, type SaleKey, type Show } from "./sale.entity";
+import { isMissing, isPresent } from "#shared/words";
+import { takesSeat, type BuyerAtShow, type SaleChange, type SaleKey, type Show } from "./sale.entity";
 
 export type StartRejection = "show-is-unknown" | "show-is-sold-out";
 
@@ -111,10 +117,6 @@ export function saleStarted(key: SaleKey, { show, seatsTaken, salesOfBuyer }: Bu
   if (isMissing(show)) return reject("show-is-unknown");
   if (isSoldOut(show, seatsTaken)) return reject("show-is-sold-out");
   return accept({ sale: { status: "paying", ...key, priceSatang: show.priceSatang }, events: [] });
-}
-
-function takesSeat(sale: Sale): boolean {
-  return not(isDeclined(sale));
 }
 
 function isSoldOut(show: Show, seatsTaken: number): boolean {
