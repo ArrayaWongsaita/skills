@@ -9,8 +9,6 @@ Each skill lives in `skills/<category>/<name>/`:
 - `references/`: the briefs and contracts that `SKILL.md` links to.
 - `scripts/`: stdlib Python, 3.11 or later. Each script puts its own folder on `sys.path`.
 - `tests/`: pytest. `conftest.py` puts `scripts/` on `sys.path`.
-- `template/` (part-slides): the React app the skill copies into a course, with its own vitest tests.
-- `template-versions.json` (part-slides): every version of each template file, so `scaffold.py` can bring a course's unchanged copy up to date. After you change a file in `template/`, run `python3 skills/teaching/part-slides/scripts/record_template_versions.py` and commit the JSON with the change. A test fails until you do.
 - `evals/acceptance.md`: the acceptance checks.
 - `skills/architecture/`: the architecture skill family. `arch-core/template/contract.md` is the versioned contract, `contract-versions.json` records each version, a skill that relies on the contract or on another skill carries `reviewed-against.json`, and `scripts/` and `tests/` check them.
 
@@ -31,11 +29,6 @@ uv run --no-project --python 3.12 --with pytest pytest skills/meta/opencode-dele
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/vibe-delegate/tests -q
 # foreman
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/foreman/tests -q
-# course-builder
-uv run --no-project --python 3.12 --with pytest pytest skills/teaching/course-builder/tests -q
-# part-slides (pnpm): run the pnpm lines first; its end-to-end pytest needs the template's node_modules
-pnpm --dir skills/teaching/part-slides/template install --frozen-lockfile && pnpm --dir skills/teaching/part-slides/template test && pnpm --dir skills/teaching/part-slides/template run build
-uv run --no-project --python 3.12 --with pytest pytest skills/teaching/part-slides/tests -q
 # architecture (pnpm): run the pnpm line first; the template checks need its node_modules
 pnpm --dir skills/architecture/arch-core/template install --frozen-lockfile
 uv run --no-project --python 3.12 --with pytest pytest skills/architecture/tests -q
@@ -46,7 +39,7 @@ Tests never call GitHub or a model provider.
 ## Conventions
 
 - **Language:** code, comments, docs, commit messages and issues are in English.
-- **Commits:** use Conventional Commits with the skill as the scope, such as `fix(part-slides): …` or `feat(report-skill-issue): …`. Make one commit per change.
+- **Commits:** use Conventional Commits with the skill as the scope, such as `fix(foreman): …` or `feat(report-skill-issue): …`. Make one commit per change.
 
 ## A new skill
 
