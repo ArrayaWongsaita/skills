@@ -36,7 +36,8 @@ const started = await sales.change({ showId, buyerId }, (found) => saleStarted({
 - **The first part names what the decision depends on.** Requests with a name in common wait for each other, so each one decides on what the one before it has saved. Every limit has its own name: with places per course and three courses per student, an enrolment names the course and the student.
 - **`found` is what is stored about these names now.** The decision relies on nothing else that can change, and least of all on what the use case has read before. A count behind a limit includes the unfinished ones. A list in it has no order: who is first is a rule of the domain, by a moment or a number that is stored.
 - **The decision is a function of the domain.** It gives back the whole change, or a refusal and nothing is saved. It cannot wait, so no payment and no other module is called while other requests are waiting.
-- **The module has one `change` for all its decisions.** It always finds the same and saves the same way: a change lists the things as they are afterwards, the ids of those that are gone, and the events. So a new use case brings a function of the domain and its steps, and the store stays as it is. A name that only some decisions need is optional in the first part.
+- **All decisions of a module save in the same way:** a change lists the things as they are afterwards, the ids of those that are gone, and the events. Most of them also ask the same, so they share one `change`. A new use case then brings a function of the domain and its steps, and the store stays as it is.
+- **No name in the first part is optional.** A list that nobody has loaded looks empty, and a taken seat looks free. A decision that has other names, such as one about all sales of a show, gets a function of its own beside `change`, with its own `found` and the same way to save.
 - Two `change` calls for one decision are a fault: the process can stop between them.
 - When a request has only an id, read the thing first, to learn the names that never change. `finishSale` takes the show and the buyer from the sale. It refuses only that the thing is missing: whose it is and in which state is said by the decision, and nowhere else.
 
@@ -54,9 +55,9 @@ A payment service, an outside API and another module are all outside: they canno
 
 Never call first and save afterwards. When there are several outside steps, each has its own status. A call that only reads needs no intent.
 
-**Check what the outside does with a reference that it already knows,** in the task, its documentation or its code. Asking again is safe only when it does nothing twice. When it does not promise that, ask it what became of the reference before you call again. When it cannot tell either, no job may repeat the call: list the open ones for a person, and say so in the report.
+**Check what the outside does with a reference that it already knows,** in the task, its documentation or its code. Asking again is safe only when it does nothing twice, also while the first call is still open, because a job does not see that somebody is waiting for it. The comment on the port makes this promise. When it does not promise that, ask it what became of the reference before you call again. When it cannot tell either, no job may repeat the call: list the open ones for a person, and say so in the report.
 
-**No answer is not a refusal.** The adapter catches a failed call and returns `no-answer`. The status stays open and what it takes stays taken, because the step may have happened. A refusal that your module cannot explain is broken: the adapter throws.
+**No answer is not a refusal.** The adapter catches a failed call, logs the cause, and returns `no-answer`. Without the log a wrong key looks like a slow service for ever. The status stays open and what it takes stays taken, because the step may have happened. A refusal that your module cannot explain is broken: the adapter throws.
 
 The example sells one seat to a buyer. Plain numbers keep it short; `arch-domain` gives them types of their own.
 
@@ -169,7 +170,7 @@ export type Sales = {
 };
 
 export type Payments = {
-  /** Charges once for each reference: asked again, it gives the first answer. "no-answer" says nothing about the money. */
+  /** Charges once for each reference: asked again, also while the first call is open, it gives the first answer. "no-answer" says nothing about the money. */
   charge(payment: { readonly reference: SaleId; readonly priceSatang: number }): Promise<Result<ReceiptNumber, ChargeRejection>>;
 };
 

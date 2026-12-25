@@ -58,7 +58,7 @@ function isSellable(count: number): boolean {
 - Arithmetic gives a plain number again. The function that calculates stands in the file that owns the type of the result. When the result has a limit, as 5 + 5 seats has, it goes through `…From` again, as in `seatsTogether`. When it has none, such as a total or a fee, the function casts it: the mosts of its parts keep it exact, and a refusal that can never come is one more line to think about.
 - A text that a person writes, such as a name or a reason, is checked the same way: not blank, and not longer than a most. An `Identifier` needs no check: one that does not exist is not found.
 - One function in the domain turns the whole request into values or refuses, as `seatsHeld` does below.
-- A limit judges once, on the way in. What the module's own store has saved is only cast when it comes back, so it stays readable when the limit becomes stricter. What others write, such as a file or a table that is filled by hand, comes in like a request: the adapter sends it through `…From` and throws when it does not fit. Never cut it to fit.
+- A limit judges once, on the way in. What the module's own store has saved is only cast when it comes back, so it stays readable when the limit becomes stricter. What others write, such as a file or a table that is filled by hand, comes in like a request: the adapter sends it through `…From` and throws when it does not fit. Never cut it to fit. What another module of the program gives was judged there, so its limits do not stand here a second time.
 
 A list is checked in a loop, and the refusal says which line it was. The array that the function makes for itself may grow. A function that calls itself for each line crashes on a long list:
 
@@ -151,7 +151,7 @@ function hasRunOut(held: HeldReservation, moment: Date): boolean {
 
 Refuse the other statuses first, each with its own reason. After that the compiler knows which one is left, and `paid` cannot be forgotten. When all other statuses have the same reason, ask for the right one instead: `if (isHeld(reservation)) return accept(…)`, and refuse on the last line.
 
-Spread the old thing only when the step adds fields. When a step takes fields away, write out the ones that stay: `{ ...released, status: "held" }` compiles, but the object still has its `releasedAt`, and a store would save it.
+Spread the old thing when the step adds fields. When it takes one away, take that one out by name and spread the rest, as `heldAgain({ releasedAt, ...reservation }: ReleasedReservation)` does. `{ ...released, status: "held" }` compiles too, but the object still has its `releasedAt`, and a store would save it. Never list the fields that stay: every new one would have to be added there.
 
 Some things change without a step: a hold runs out, a contract ends. Nobody saves that, so the stored status still says `held`. Give every function that changes the thing the current moment or day, and refuse what has ended, as `hasRunOut` does above. When the end moves other things too, such as a kept copy that goes to the next one in line, one function brings all that was found up to date for a moment, and every decision begins with it. A decision that leaves it out is right only when a job has just come by.
 
