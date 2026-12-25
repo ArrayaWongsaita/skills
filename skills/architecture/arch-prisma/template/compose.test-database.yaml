@@ -3,6 +3,7 @@
 services:
   test-database:
     image: postgres:17-alpine
+    command: postgres -c max_connections=300
     environment:
       POSTGRES_PASSWORD: test
     ports:

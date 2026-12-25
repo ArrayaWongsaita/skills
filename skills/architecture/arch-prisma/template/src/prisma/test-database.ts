@@ -1,14 +1,19 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
-import { promisify } from "node:util";
+import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { parseEnv, promisify } from "node:util";
 import pg from "pg";
 import { afterAll, beforeAll } from "vitest";
 import { openDatabase, type Database } from "./database";
 
-if (existsSync(".env")) process.loadEnvFile(".env");
+// Why: only this one value. A test must never know the DATABASE_URL that may stand beside it.
+const fromFile = existsSync(".env") ? parseEnv(readFileSync(".env", "utf8"))["TEST_DATABASE_URL"] : undefined;
+const SERVER = process.env["TEST_DATABASE_URL"] ?? fromFile ?? "postgresql://postgres:test@127.0.0.1:55432/postgres";
 
-const SERVER = process.env["TEST_DATABASE_URL"] ?? "postgresql://postgres:test@127.0.0.1:55432/postgres";
+// Why: every test file has a pool of its own, and the server gives out a limited number of connections.
+const FEW_CONNECTIONS = 5;
 
 /** Gives the test file that calls it a new database, built by the migrations, and drops it afterwards. Read `database` inside a test. */
 export function freshDatabase(): { readonly database: Database; readonly url: string } {
@@ -19,8 +24,8 @@ export function freshDatabase(): { readonly database: Database; readonly url: st
 
   beforeAll(async () => {
     await onServer(`create database ${name}`);
-    await promisify(execFile)("pnpm", ["exec", "prisma", "db", "migrate", "--db", url.href, "--no-advance-ref"]);
-    database = openDatabase(url.href);
+    await runPrisma(["db", "migrate", "--no-advance-ref"], url.href);
+    database = openDatabase(url.href, FEW_CONNECTIONS);
   }, 60_000);
 
   afterAll(async () => {
@@ -37,11 +42,19 @@ export function freshDatabase(): { readonly database: Database; readonly url: st
   };
 }
 
+/** Runs the command of Prisma that the project has installed. The address goes in as a variable, so no message shows its password. */
+export async function runPrisma(command: readonly string[], databaseUrl = ""): Promise<void> {
+  const packageFile = createRequire(import.meta.url).resolve("prisma/package.json");
+  const { bin } = JSON.parse(readFileSync(packageFile, "utf8")) as { readonly bin: { readonly prisma: string } };
+  await promisify(execFile)(process.execPath, [join(dirname(packageFile), bin.prisma), ...command], { env: { ...process.env, DATABASE_URL: databaseUrl } });
+}
+
 async function onServer(statement: string): Promise<void> {
   const client = new pg.Client({ connectionString: SERVER });
   try {
     await client.connect();
   } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "ECONNREFUSED")) throw error;
     const { host } = new URL(SERVER);
     throw new Error(`No test server answers at ${host}. Start it with: docker compose -f compose.test-database.yaml up -d --wait\nOr set TEST_DATABASE_URL.`, { cause: error });
   }

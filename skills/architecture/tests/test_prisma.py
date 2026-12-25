@@ -37,6 +37,14 @@ def example():
     return files
 
 
+def raw_sql_example():
+    """The block of SKILL.md with raw SQL stands inside a function, so it has no path."""
+    text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+    block, = re.findall(r"```typescript\n(const RankedSale = .*?)```", text, re.DOTALL)
+    return ('import { z } from "zod";\nimport type { Database } from "../../../../prisma/database";\n\n'
+            f"export async function rankedSales(database: Database, showId: string) {{\n{block}}}\n")
+
+
 def write(root, files):
     for rel, text in files.items():
         path = root / rel
@@ -68,9 +76,10 @@ def emit(root):
     assert code == 0, out
 
 
-def plan(root, name):
-    code, out = run(root, "node_modules/.bin/prisma", "migration", "plan", "--name", name)
+def plan(root, name, *options):
+    code, out = run(root, "node_modules/.bin/prisma", "migration", "plan", "--name", name, *options)
     assert code == 0, out
+    return next((root / "migrations/app").glob(f"*_{name}"))
 
 
 @pytest.fixture(scope="session")
@@ -136,16 +145,44 @@ CROSSING = {
     "raw SQL": ({f"{TICKETS}/infrastructure/prisma/bad.adapter.ts": 'export const x = (database: any) => database.raw.sql`select * from "buyers"."Buyer"`;\n'}, "bad.adapter.ts -> buyers"),
     "raw SQL without quotes": ({f"{TICKETS}/infrastructure/prisma/bad.adapter.ts": "export const x = (database: any) => database.raw.sql`select * from buyers.buyer`;\n"}, "bad.adapter.ts -> buyers"),
 }
+BAD = f"{TICKETS}/infrastructure/prisma/bad.adapter.ts"
+CROSSING |= {way: ({BAD: code}, "bad.adapter.ts -> buyers") for way, code in {
+    "taking the namespace out of the ORM": "export const x = (database: any) => {\n  const { buyers } = database.orm;\n  return buyers.Buyer.all();\n};\n",
+    "taking two namespaces out of the builder": "export const x = (database: any) => {\n  const { tickets, buyers } = database.sql;\n  return [tickets, buyers.Buyer.select()];\n};\n",
+    "the ORM under another name": "export const x = (database: any) => {\n  const db = database.orm;\n  return db.buyers.Buyer.all();\n};\n",
+    "raw SQL with a comma": "export const x = (database: any) => database.raw.sql`select * from tickets.sale s, buyers.\"Buyer\" b`;\n",
+}.items()}
+WITH_BUYERS = {"src/modules/module-map.json": '{ "tickets": [], "buyers": [] }\n', "src/prisma/buyers.prisma": "// use prisma-8\n\nnamespace buyers {\n  model Buyer {\n    id String @id\n  }\n}\n"}
 
 
 @pytest.mark.parametrize("way", CROSSING)
 def test_a_step_into_the_tables_of_another_module_is_reported(project, way):
     files, message = CROSSING[way]
     tables = {TABLES: f"// use prisma-8\n\n{files[TABLES]}"} if TABLES in files else files
-    write(project, tables | {"src/modules/module-map.json": '{ "tickets": [], "buyers": [] }\n', "src/prisma/buyers.prisma": "// use prisma-8\n\nnamespace buyers {\n  model Buyer {\n    id String @id\n  }\n}\n"})
+    write(project, tables | WITH_BUYERS)
     emit(project)
     code, out = run(project, "node_modules/.bin/vitest", "run", TABLE_CHECKS)
     assert code != 0 and message in out, out
+
+
+def test_words_about_another_module_are_no_query(project):
+    write(project, WITH_BUYERS | {BAD: "// The names come from buyers. This list has only their ids.\n/* Join buyers.Buyer? No: ask the module. */\nexport const x = (buyers: readonly string[]) => {\n  if (buyers.length === 0) throw new Error(\"No names came from buyers.\");\n  return buyers.map((id) => id);\n};\n"})
+    emit(project)
+    code, out = run(project, "node_modules/.bin/vitest", "run", TABLE_CHECKS)
+    assert code == 0, out
+
+
+@pytest.mark.parametrize("line", ['import pg from "pg";', "import pg from 'pg';", "import postgres from '@prisma/orm-postgres/runtime';", 'const pg = await import("pg");'])
+def test_prisma_outside_its_folders_is_reported(project, line):
+    write(project, {f"{TICKETS}/infrastructure/letters/letters.adapter.ts": f"{line}\nexport const x = 1;\n"})
+    code, out = run(project, "node_modules/.bin/vitest", "run", TABLE_CHECKS)
+    assert code != 0 and "letters.adapter.ts" in out, out
+
+
+def test_types_that_were_not_emitted_are_reported(project):
+    replace(project, "src/prisma/contract.d.ts", "seatsLeft", "seatsGone")
+    code, out = run(project, "node_modules/.bin/vitest", "run", TABLE_CHECKS)
+    assert code != 0 and "prisma contract emit" in out, out
 
 
 def test_a_namespace_that_no_module_has_is_reported(project):
@@ -210,7 +247,7 @@ def on_postgresql(root, server, *files):
 @pytest.fixture(scope="session")
 def with_promises(finished, tmp_path_factory):
     root = Path(shutil.copytree(finished, tmp_path_factory.mktemp("promises") / "project", symlinks=True))
-    write(root, {PROMISES: (TESTS / "prisma-example.spec.ts").read_text(encoding="utf-8")})
+    write(root, {PROMISES: (TESTS / "prisma-example.spec.ts").read_text(encoding="utf-8"), f"{TICKETS}/infrastructure/prisma/ranked-sales.adapter.ts": raw_sql_example()})
     return root
 
 
@@ -223,11 +260,61 @@ def test_the_whole_check_passes_reads_with_a_join_and_leaves_no_database_behind(
     assert left.stdout == ""
 
 
-def test_a_changed_table_without_a_migration_fails(project, server):
-    replace(project, TABLES, "title ", "hall String\n    title ")
+def test_a_changed_table_without_a_migration_fails_without_showing_the_password(project, server):
+    replace(project, TABLES, "title ", "hall String?\n    title ")
     emit(project)
     code, out = on_postgresql(project, server, f"{TICKETS}/infrastructure/prisma")
-    assert code != 0, out
+    assert code != 0 and "PATH_UNREACHABLE" in out, out
+    assert ":test@" not in out
+
+
+def psql(server, database, statement):
+    done = subprocess.run(["docker", "exec", server[0], "psql", "-U", "postgres", "-d", database, "-v", "ON_ERROR_STOP=1", "-Atc", statement], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    return done.stdout.strip()
+
+
+def migrate(root, server, database):
+    return run(root, "node_modules/.bin/prisma", "db", "migrate", "--no-advance-ref", DATABASE_URL=f"{server[1].rpartition('/')[0]}/{database}")
+
+
+def test_a_second_migration_fills_a_required_column_for_the_rows_that_exist(project, server):
+    database = "with_rows"
+    psql(server, "postgres", f"create database {database}")
+    code, out = migrate(project, server, database)
+    assert code == 0, out
+    psql(server, database, """insert into tickets."Show" (id, title, "seatsLeft", "priceSatang", version) values ('old', 'Old', 5, 100, 0)""")
+    first, = (project / "migrations/app").glob("*_first")
+    replace(project, TABLES, "title ", "hall String\n    title ")
+    emit(project)
+    text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+    assert "--from <the newest folder in migrations/app>" in text and "--backfill" in text
+    second = plan(project, "hall", "--from", first.name, "--backfill", "Show.hall")
+    migration = f"migrations/app/{second.name}/migration.ts"
+    filled, = re.findall(r"```typescript\n(const { sql } = .*?)```", text, re.DOTALL)
+    head, check, fill = filled.strip().split("\n// …\n")
+    replace(project, migration, "export default class", 'import postgres from "@prisma/orm-postgres/runtime";\nimport { contractFromJson } from "@prisma/orm-postgres/static";\n' + head + "\nexport default class")
+    replace(project, migration, "check: () => placeholder('Show.hall:check'),", check)
+    replace(project, migration, "run: () => placeholder('Show.hall:run'),", fill)
+    code, out = run(project, "node", migration)
+    assert code == 0, out
+    code, out = migrate(project, server, database)
+    assert code == 0, out
+    assert psql(server, database, """select hall from tickets."Show" where id = 'old'""") == "main"
+
+
+def test_a_wrong_password_is_told_as_such(finished, server):
+    code, out = run(finished, "node_modules/.bin/vitest", "run", f"{TICKETS}/infrastructure/prisma", TEST_DATABASE_URL=server[1].replace(":test@", ":wrong@"))
+    assert code != 0 and "password authentication failed" in out and "No test server answers" not in out, out
+
+
+def test_the_tests_never_see_the_address_of_the_real_database(project, server):
+    write(project, {
+        ".env": f"DATABASE_URL=postgresql://real.example/shop\nTEST_DATABASE_URL={server[1]}\n",
+        "src/hosts/address.spec.ts": 'import { expect, it } from "vitest";\nimport { freshDatabase } from "../prisma/test-database";\n\nconst fresh = freshDatabase();\n\nit("knows only the test server", async () => {\n  expect(process.env["DATABASE_URL"]).toBeUndefined();\n  expect(await fresh.database.orm.tickets.Show.all()).toEqual([]);\n});\n',
+    })
+    code, out = run(project, "node_modules/.bin/vitest", "run", "src/hosts/address.spec.ts")
+    assert code == 0, out
 
 
 # What is removed -> file, code, what stands there instead, a test that has to fail
@@ -236,7 +323,9 @@ SAFEGUARDS = {
     "the version of the show": (STORE, "Show.where({ id, version })", "Show.where({ id })", "lets one of twenty"),
     "the version of the sale": (STORE, "Sale.where({ id: sale.id, version })", "Sale.where({ id: sale.id })", "refuses a sale that was saved"),
     "the count of changed rows": (DATABASE, "if (changedRows !== 1) throw", "if (changedRows < 0) throw", "lets one of twenty"),
-    "the transaction": (DATABASE, "database.transaction(save)", "save(database as unknown as Transaction)", "after the first write"),
+    "the transaction": (DATABASE, "database.transaction(", "((run: (it: Transaction) => Promise<Saved>) => run(database as unknown as Transaction))(", "after the first write"),
+    "a swallowed error": (DATABASE, "await assertStillAlive(transaction);", "", "an error was caught inside the save"),
+    "the order of the events": (STORE, ".orderBy((event) => event.position.asc())", "", "in the order in which they happened"),
     "a key that is taken": (DATABASE, '"23505", ', "", "tells a taken key as a clash"),
     "a stopped transaction": (DATABASE, '"40P01"', '"40P99"', "when PostgreSQL stops one"),
     "errors that are no clash": (DATABASE, "throw error;", 'return reject("changed-meanwhile");', "throws when the database is gone"),

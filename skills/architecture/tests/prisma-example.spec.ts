@@ -5,6 +5,7 @@ import { freshDatabase } from "../../prisma/test-database";
 import { salePaid, saleStarted, type PayingSale, type ReceiptNumber, type SaleChange, type SaleId, type Show, type ShowId } from "./domain/sale.entity";
 import { prismaSaleLists } from "./infrastructure/prisma/sale-lists.adapter";
 import { prismaSales } from "./infrastructure/prisma/sales.adapter";
+import { rankedSales } from "./infrastructure/prisma/ranked-sales.adapter";
 import { createTickets } from "./tickets.public-api";
 
 const fresh = freshDatabase();
@@ -119,4 +120,60 @@ it("lists the sales of a show with its title, tells an unknown show from one wit
   expect(await lists.salesOfShow("nobody" as ShowId)).toBeNull();
   await fresh.database.orm.tickets.Sale.create({ id: "odd-listed", showId: "listed", buyerId: "ann", priceSatang: 1, status: "refunded", version: 1 });
   await expect(lists.salesOfShow("listed" as ShowId)).rejects.toThrow("refunded");
+});
+
+it("throws when an error was caught inside the save, because PostgreSQL then stores nothing", async () => {
+  await addShow("swallowed");
+  const row = { id: "swallowed-sale", showId: "swallowed", buyerId: "ann", priceSatang: 1, status: "paying", receipt: null, version: 1 };
+  const save = savedWhole(fresh.database, async (transaction) => {
+    await transaction.orm.tickets.Sale.create(row);
+    await transaction.orm.tickets.Sale.create(row).catch(() => undefined);
+    return "saved";
+  });
+  await expect(save).rejects.toThrow();
+  expect(await storedSales("swallowed")).toBe(0);
+});
+
+it("keeps an amount of money that needs more than 32 bits", async () => {
+  await fresh.database.orm.tickets.Show.create({ id: "dear", title: "The dear", seatsLeft: 5, priceSatang: 3_000_000_000, version: 0 });
+  const sales = prismaSales(fresh.database);
+  const show = (await sales.showOf("dear" as ShowId))!;
+  expect(await sales.save(started("dear-sale", show))).toMatchObject({ accepted: true });
+  expect((await sales.saleOf("dear-sale" as SaleId))!.priceSatang).toBe(3_000_000_000);
+});
+
+it("gives the events in the order in which they happened, also after old ones are gone", async () => {
+  const sales = prismaSales(fresh.database);
+  const sell = async (id: string) => {
+    const saved = await sales.save(started(id, await addShow(`show-of-${id}`)));
+    if (!saved.accepted) throw new Error(saved.reason);
+    await sales.save(salePaid(saved.value, `receipt-${id}` as ReceiptNumber));
+  };
+  const waiting = async () => (await sales.unpublishedEvents()).map(({ saleId }) => saleId).filter((id) => id.startsWith("event-"));
+  for (const number of [1, 2, 3, 4]) await sell(`event-${number}`);
+  for (const event of (await sales.unpublishedEvents()).filter(({ saleId }) => ["event-1", "event-2"].includes(saleId))) await sales.markPublished(event);
+  await fresh.database.execute(fresh.database.raw.sql`vacuum`.affectedCount().build());
+  for (const number of [5, 6]) await sell(`event-${number}`);
+  expect(await waiting()).toEqual(["event-3", "event-4", "event-5", "event-6"]);
+});
+
+it("opens few connections, so that many test files can run at once", async () => {
+  const slow = fresh.database.raw.sql`select 1 as one from pg_sleep(0.3)`.returnsRow({ one: "pg/int4@1" }).build();
+  const watcher = openDatabase(fresh.url);
+  const count = watcher.raw.sql`select count(*) as open from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid()`.returnsRow({ open: "pg/int8@1" }).build();
+  const all = Promise.all(Array.from({ length: 20 }, () => fresh.database.query(slow)));
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  const open = Number((await watcher.query(count))[0]!.open);
+  await all;
+  await watcher.close();
+  expect(open).toBeLessThanOrEqual(5);
+});
+
+it("ranks the sales of a show with the raw SQL of the skill", async () => {
+  await addShow("ranked");
+  for (const [id, priceSatang] of [["cheap", 1], ["best", 3], ["middle", 2]] as const) {
+    await fresh.database.orm.tickets.Sale.create({ id, showId: "ranked", buyerId: id, priceSatang, status: "paying", receipt: null, version: 1 });
+  }
+  const ranked = await rankedSales(fresh.database, "ranked");
+  expect([...ranked].sort((one, other) => one.place - other.place)).toEqual([{ saleId: "best", place: 1 }, { saleId: "middle", place: 2 }, { saleId: "cheap", place: 3 }]);
 });

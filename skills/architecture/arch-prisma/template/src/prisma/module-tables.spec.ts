@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process";
 import { globSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { expect, it } from "vitest";
+import { runPrisma } from "./test-database";
 
 type Model = { readonly relations?: Readonly<Record<string, { readonly to: { readonly model: string; readonly namespace: string } }>> };
 type Contract = { readonly domain: { readonly namespaces: Readonly<Record<string, { readonly models?: Readonly<Record<string, Model>> }>> } };
@@ -13,14 +13,16 @@ const namespaces = Object.entries(contract.domain.namespaces)
   .filter(({ models }) => models.length > 0);
 
 const namespaceOf = (moduleName: string) => moduleName.replaceAll("-", "_");
+const linesOf = (file: string) => readFileSync(file, "utf8").split(/\r?\n/);
 const codeFiles = (pattern: string) => globSync(pattern).map((file) => ({ file: file.split(sep).join("/"), code: readFileSync(file, "utf8") }));
 
-it("finds contract.json and contract.d.ts as the .prisma files describe them", () => {
+it("finds contract.json and contract.d.ts as the .prisma files describe them", async () => {
   const folder = mkdtempSync(join(tmpdir(), "contract-"));
   try {
-    execFileSync("pnpm", ["exec", "prisma", "contract", "emit", "--output-path", folder], { stdio: "pipe" });
-    const emitted = JSON.parse(readFileSync(join(folder, "contract.json"), "utf8")) as Contract;
-    expect(contract, "run: pnpm exec prisma contract emit").toEqual(emitted);
+    await runPrisma(["contract", "emit", "--output-path", folder]);
+    for (const file of ["contract.json", "contract.d.ts"]) {
+      expect(linesOf(join("src/prisma", file)), "run: pnpm exec prisma contract emit").toEqual(linesOf(join(folder, file)));
+    }
   } finally {
     rmSync(folder, { recursive: true });
   }
@@ -50,12 +52,23 @@ it("finds no query on the tables of another module", () => {
 });
 
 it("finds Prisma only in the adapters, in src/prisma/ and in a host", () => {
-  const importsPrisma = /from "(@prisma\/|prisma\/|pg")/;
+  const importsPrisma = /\b(from|import|require)\s*\(?\s*["'](@prisma\/|prisma\/|pg["'])/;
   const elsewhere = codeFiles("src/**/*.{ts,tsx}").filter(({ file, code }) => !/^src\/(prisma|hosts)\/|\/infrastructure\/prisma\//.test(file) && importsPrisma.test(code));
   expect(elsewhere.map(({ file }) => file), "pass plain data out of the adapter").toEqual([]);
 });
 
-/** `orm.name`, `const { … } = sql.name`, and in raw SQL `"name"."Table"` or `from name.table`. */
+/** Finds the tables of `name` in the ORM and the SQL builder, also when either has got another name, and in raw SQL. */
 function reads(code: string, name: string): boolean {
-  return new RegExp(`\\b(orm|sql)\\s*\\.\\s*${name}\\b|\\b(orm|sql)\\["${name}"\\]|"${name}"\\s*\\.|\\b(from|join|into|update)\\s+${name}\\s*\\.`, "i").test(code);
+  const withoutComments = code.replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, "");
+  const renamed = [...withoutComments.matchAll(/(\w+)\s*=\s*[\w.]*\b(?:orm|sql)\s*[;,\n]|\b(?:orm|sql)\s*:\s*(\w+)/g)].map(([, variable, field]) => variable ?? field);
+  const tables = `\\b(?:${["orm", "sql", ...renamed].join("|")})\\b`;
+  const rawSql = (withoutComments.match(/\bsql\s*`[^`]*`/g) ?? []).join("\n");
+  return [
+    `${tables}\\s*\\.\\s*${name}\\b`,
+    `${tables}\\[["']${name}["']\\]`,
+    `\\{[^{}]*\\b${name}\\b[^{}]*\\}\\s*=\\s*[\\w.]*${tables}(?!\\s*[.[])`,
+    `${tables}\\s*:\\s*\\{[^{}]*\\b${name}\\b`,
+    `"${name}"\\s*\\.\\s*"`,
+    `\\b(?:from|join|into|update)\\s+${name}\\s*\\.\\s*"?\\w`,
+  ].some((way) => new RegExp(way, "i").test(withoutComments)) || new RegExp(`\\b${name}"?\\s*\\.\\s*"?\\w`, "i").test(rawSql);
 }

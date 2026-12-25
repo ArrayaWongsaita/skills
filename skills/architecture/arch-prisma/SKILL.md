@@ -34,7 +34,7 @@ namespace tickets {
     id          String @id
     title       String
     seatsLeft   Int
-    priceSatang Int
+    priceSatang BigInt(as: number)
     version     Int
     sales       Sale[]
   }
@@ -43,7 +43,7 @@ namespace tickets {
     id          String  @id
     showId      String
     buyerId     String
-    priceSatang Int
+    priceSatang BigInt(as: number)
     status      String
     receipt     String?
     version     Int
@@ -53,16 +53,18 @@ namespace tickets {
   }
 
   model SeatSoldEvent {
-    saleId  String @id
-    showId  String
-    buyerId String
+    position BigInt(as: number) @id @default(autoincrement())
+    saleId   String             @unique
+    showId   String
+    buyerId  String
   }
 }
 ```
 
 - What belongs to another module is a plain id without a relation, such as `buyerId`. No query touches the tables of another module: ask its public API, once for the whole list and not once for each row. `src/prisma/module-tables.spec.ts` reports what crosses.
-- The unpublished events are a table of the module, because they are saved with the change.
-- What makes two requests the same gets a unique key when no guard protects it.
+- Money and other large numbers are `BigInt(as: number)`. An `Int` ends at 2,147,483,647, which is about 21 million baht in satang, and the store in memory does not show that.
+- The unpublished events are a table of the module, because they are saved with the change. `position` keeps their order, which a table alone does not. When one sale can have events of several kinds, the unique key is the name of the event and `saleId` together; otherwise the second event refuses the save.
+- What makes two requests the same gets a unique key when no guard protects it. The use case then reads by that key first: without it, the second request is told `changed-meanwhile` each time it asks.
 
 ## 3. The store
 
@@ -117,7 +119,7 @@ export function prismaSales(database: Database): Sales {
       return rows.map(saleFrom).filter(isPaying);
     },
     async unpublishedEvents() {
-      const rows = await SeatSoldEvent.all();
+      const rows = await SeatSoldEvent.orderBy((event) => event.position.asc()).all();
       return rows.map(eventFrom);
     },
     async markPublished({ saleId }) {
@@ -153,7 +155,7 @@ function isOpen(sale: Sale): sale is PayingSale | PaidSale {
 ```
 
 - Every update has `id` and `version` in its `where`, and its count goes through `assertChanged`. Write the guard first.
-- Inside `savedWhole` use only `transaction`, never `database`, and call nothing outside.
+- Inside `savedWhole` use only `transaction`, never `database`, and call nothing outside. Never catch an error there: after the first one PostgreSQL stores nothing of the transaction, so `savedWhole` throws. To leave out a row that exists, look for it first.
 - A row becomes a domain type in one function for each type, field by field. A value that the domain does not know is an error, not a cast. When the domain has a function that makes the value, such as `feeFrom`, use it.
 - A column that the domain does not have, such as `title`, is left alone by `save`.
 
@@ -200,13 +202,16 @@ export function prismaSaleLists(database: Database): SaleLists {
       );
       if (isEmpty(rows)) return null;
       return rows.flatMap(({ showTitle, saleId, buyerId, status }) => {
-        if (saleId === null || buyerId === null || status === null) return [];
+        if (saleId === null) return [];
+        if (buyerId === null || status === null) throw new Error(`The sale ${saleId} has no buyer or no status`);
         return [{ showTitle, saleId, buyerId, status: saleStatusFrom(status, saleId) }];
       });
     },
   };
 }
 ```
+
+Only the missing id says that there is no sale. For the builder every column of the other side can be `null`; a row is never left out because of another column.
 
 The builder checks names and types when it compiles, so these rows need no Zod. A text that means one of a few values, such as the status, goes through the same check as in the store. The store in memory gets the same port, for the fast tests. When the list needs names that another module owns, the use case takes the ids from this list and asks once, through a port that `infrastructure/<other module>/` provides.
 
@@ -225,7 +230,7 @@ return z.array(RankedSale).parse(await database.query(ranked));
 
 ## 5. The host opens it once
 
-In `src/hosts/<system>.modules.ts`, `openDatabase(url)` stands where the stores are opened, and each adapter gets the result. Nothing opens a connection when a file is imported. The host takes the address as an argument or from `DATABASE_URL`, and closes the database when the program ends.
+In `src/hosts/<system>.modules.ts`, `openDatabase(url)` stands where the stores are opened, and each adapter gets the result. Nothing opens a connection when a file is imported. The host takes the address as an argument or from `DATABASE_URL`, and closes the database when the program ends. `openDatabase(url, 20)` allows more than the 10 connections of one copy; all copies together must stay below the limit of the server.
 
 ## 6. Tests on the real database
 
@@ -268,6 +273,17 @@ export function salesContract(salesWith: (shows: readonly Show[]) => Promise<Sal
     await sales.markPublished(change.events[0]!);
     expect(await sales.unpublishedEvents()).toEqual([]);
   });
+
+  it("gives the events in the order in which they happened", async () => {
+    const show = showNamed("ordered");
+    const sales = await salesWith([show]);
+    for (const id of ["first", "second", "third"]) {
+      const saved = await sales.save(startedFor((await sales.showOf(show.id))!, id));
+      if (!isAccepted(saved)) throw new Error(saved.reason);
+      await sales.save(salePaid(saved.value, `receipt-${id}` as ReceiptNumber));
+    }
+    expect((await sales.unpublishedEvents()).map(({ saleId }) => saleId)).toEqual(["first", "second", "third"]);
+  });
 }
 ```
 
@@ -288,7 +304,15 @@ salesContract(async (shows) => {
 });
 ```
 
-- `freshDatabase()` builds a database for this test file with the migrations, and drops it at the end.
+```typescript
+// src/modules/tickets/infrastructure/in-memory/sales.adapter.spec.ts
+import { salesContract } from "../sales.contract";
+import { inMemorySales } from "./sales.adapter";
+
+salesContract(async (shows) => inMemorySales(shows));
+```
+
+- `freshDatabase()` builds a database for this test file with the migrations, and drops it at the end. A run that is stopped halfway leaves one named `test_…` behind, which nothing reads. A test of the host gives it `fresh.url`.
 - On a real database nobody knows which of two requests wins. Count: one accepted, one charge, one seat less. Do not expect the first one to win, or an id that the winner has made.
 - Run the clash tests of `arch-application` through the public API on `prismaSales` too, with more requests at once than there are seats.
 - Test a list with rows, one without rows, and one of something that does not exist.
@@ -296,15 +320,29 @@ salesContract(async (shows) => {
 ## 7. Change a table
 
 1. Change `src/prisma/<module>.prisma`, then `pnpm exec prisma contract emit`.
-2. `pnpm exec prisma migration plan --name <what-changes>`.
-3. Read the SQL in the new folder under `migrations/`. A new column that must have a value needs one for the old rows; a renamed column must not be a dropped one and a new one.
-4. `pnpm check`, then commit the `.prisma` file, `contract.json`, `contract.d.ts` and `migrations/` together.
+2. The first migration: `pnpm exec prisma migration plan --name <what-changes>`. Every later one also says where it starts: `--from <the newest folder in migrations/app>`. When Prisma offers `--from @empty`, do not take it: that plans all tables again. The tests still pass with it, because their databases are new, and the real one refuses it.
+3. Say what happens to the rows that exist. The tests do not show a mistake here, because their tables are empty.
+   - A new column that must have a value: add `--backfill <Table>.<column>`, and write the value as below. Without it, the migration fails on a table with rows.
+   - A new name: add `--rename <Table>.<old>:<Table>.<new>`. Otherwise the old column is dropped with its data.
+   - Old copies of the program still run while the new version starts. Add in one release, and remove or rename in a later one.
+4. Read the SQL in the new folder, and run it on a database that is at the migration before it and has rows.
+5. `pnpm check`, then commit the `.prisma` file, `contract.json`, `contract.d.ts` and `migrations/` together.
+
+`--backfill` leaves two gaps in `migration.ts` of the new folder. Add the first line above the class, with the imports `postgres` from `@prisma/orm-postgres/runtime` and `contractFromJson` from `@prisma/orm-postgres/static`. `check` finds a row that still needs a value and `run` fills them all. Then `node migrations/app/<folder>/migration.ts` writes the SQL.
+
+```typescript
+const { sql } = postgres({ contract: contractFromJson<End>(endContract) });
+// …
+check: () => sql.tickets.Show.select("id").where((show, is) => is.eq(show.hall, null)).limit(1),
+// …
+run: () => sql.tickets.Show.update({ hall: "main" }).where((show, is) => is.eq(show.hall, null)),
+```
 
 Never change a migration that a real database has already run. Run `db migrate`, `db update` or `db init` only on a database of your own tests, or on one that the user named for it. Never reset or drop a database that you did not create.
 
 ## The report
 
-Say how to start the test server and which command brings a real database up to date (`pnpm exec prisma db migrate --db <address>`), and list the migrations that you added, with what they do to rows that exist.
+Say how to start the test server and which command brings a real database up to date (`pnpm exec prisma db migrate --no-advance-ref`, with the address in `DATABASE_URL` and not in the command, where the password would show), and list the migrations that you added, with what they do to rows that exist.
 
 ## When not to
 
