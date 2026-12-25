@@ -26,6 +26,8 @@ It creates what is missing, replaces what the project has not changed, runs `pnp
 
 `src/modules/module-map.json` belongs to the project, so it stays under `kept` once the project has written in it. The contract, `docs/architecture/contract.md`, is always replaced; another document with that name stops the script. When the MAJOR version of the contract differs, the script stops and says what to do.
 
+Commit what the script brought by itself, also for a stack, before you write a line: a review of the next commit then shows only your own work.
+
 ## What the project gets
 
 - `docs/architecture/contract.md`: the rules. Read it before you write or move a file.
@@ -57,6 +59,10 @@ They are the registration in `architecture/stacks/` and the configuration that o
 ## Which skill for which work
 
 A layer or a stack can have a skill of its own. Use the one whose description matches the folder you are in, and `readable-code` for names and conditions in `domain/` and `application/`. When none is installed for a folder, follow the contract.
+
+## The report
+
+Begin your final report, and the description of a pull request, with the files to read first. They stand in the order in which they explain the change, at most six: the rule, its steps, the store, the route, the host. GitHub shows them by name, and what stands last is read least.
 
 ## Limits
 
