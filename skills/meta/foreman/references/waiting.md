@@ -19,10 +19,12 @@ Decide at intake which your harness offers, and write it in `brief.md`:
 ```bash
 python3 <opencode-delegate>/scripts/opencode_turn.py --detach \
   --status-file <work>/turns/<unit>-<n>.status --out <work>/turns/<unit>-<n>.log \
-  --dir <project> --session ses_<unit> "<message>"
+  --dir <project> --session ses_<run><unit> "<message>"
 ```
 
-The session id is `ses_` and the unit's name in letters and digits (opencode takes no id that does not start with `ses`), the same for every turn of the unit.
+The session id is `ses_`, then the run's slug, then the unit's name, in letters and digits only (`ses_shopdocs1203p11`; opencode takes no id that does not start with `ses`). It is the same for every turn of the unit. The slug has to be new for each run, so add the date when the job's name could come back: opencode keeps old sessions, and an id used by an earlier run continues that run's session in its old folder.
+
+When the unit's work runs git against a remote, start the turn with real remotes blocked (`run-loop.md`, Keep a worker away from real remotes).
 
 The call returns at once with `started status-file=… log=… pid=…`. Put the status file, the log and the pid in the unit's row in `progress.md`. One status file per turn: `<n>` counts the turns of the unit, so an old file is never mistaken for a new result.
 
