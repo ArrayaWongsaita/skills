@@ -1,7 +1,7 @@
 # Design: architecture contract 1.0, with one skill per stack
 
 - Date: 2026-12-25
-- Status: Approved by the owner on 2026-12-25. What changed after that is listed under "Changes made while planning". No skill has changed yet.
+- Status: Approved by the owner on 2026-12-25. `arch-core` and `readable-code` are built (item 1 of the build order); the rest is not. What changed after the approval is listed under "Changes made while planning" and "Changes made while building".
 - Size: several projects, built one at a time (see Build order). The first plan covers `arch-core` and `readable-code` only.
 - Replaces, in `2026-12-06-architecture-skill-family-design.md`: the layout of the project template, the settled house rules, the names of the presentation and infrastructure skills, and the build order. The rest of that document still holds, including `arch-design`, the documentation scheme and the `foreman` change.
 
@@ -300,6 +300,20 @@ A trial of the new template showed these points. None reverses a decision above.
 | `pnpm-workspace.yaml` sets `strictDepBuilds: false` | pnpm 12 ended with an error when a package such as esbuild has an install script, so every stack would have to edit that file |
 | `scaffold.py` lists `retired` files and what the project's own `package.json` lacks | a project moved from 0.1.0 could keep a `check` script that never runs ESLint |
 | A project needs Node.js 22.18 or later | the new checkers need it |
+
+## Changes made while building
+
+None reverses a decision above either.
+
+| Change | Why |
+|---|---|
+| A comparison inside `not(...)` is reported in the core | an agent without the skill wrote `not(booking.status === "confirmed")`, which got past the rule against `!==` |
+| Plain data is what JSON can carry, so a moment leaves a module as ISO text | the same door has to work over HTTP |
+| A use case returns a promise, and so does a port that loads, saves or calls something | an agent wrote both without promises, because its store was in memory; no database driver that answers later and no HTTP client fits such a door |
+| No import in the core is renamed with `as` | two agents gave a rule and a use case the same name |
+| The rule that `presentation/` enters by the door looks at imports of `src/` only | it also reported `node:crypto` and packages such as `server-only` |
+| `vitest` leaves hidden folders out | a skill installed in the project's `.claude/skills/` brought its own tests, and `pnpm check` ran them |
+| A type alias in the use case's file can still hide a domain type from the check of the return type | following aliases would also report a rejection that a rule in `domain/` owns; the skill lists it as a limit |
 
 ## Left to the builder
 
