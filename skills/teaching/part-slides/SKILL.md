@@ -48,11 +48,11 @@ Follow `references/research.md`: research only this Part's subject, write `<work
 
 ## Step 3: the plan list
 
-Follow `references/plan-list.md`: the story and one table per topic, each slide in words with its picture in words. Run `python3 <skill>/scripts/plan_check.py <work>/plan.md` and fix each `problem` before you show it, and again after every edit. The user edits it until they approve; then write `Status: approved` in `<work>/plan.md`. **Do not build before that.** (A `course-builder` wave worker, which has no user, is the one exception: `references/plan-list.md`, Presenting it.)
+Follow `references/plan-list.md`: the story and one table per topic, each slide in words with its picture in words. Run `python3 <skill>/scripts/plan_check.py <work>/plan.md` and fix each `problem` before you show it, and again after every edit. The user edits it until they approve; then write `Status: approved` in `<work>/plan.md`. **Do not build before that.** (A worker that was handed the build and has no user is the one exception: its coordinator approves. `references/plan-list.md`, Presenting it.)
 
 ## Step 4: build
 
-Follow `references/slides.md` to write `<web>/src/parts/part-NN.tsx` and `part-NN.data.ts` (and `<web>/src/visuals/part-NN.tsx` for the Part's drawings), then `references/check-and-revise.md` to build, read the check page, look at the screenshots, read the slides cold, fix, and give the user the link. Never deploy: the run ends with a built `dist/` the user deploys where they like.
+Follow `references/slides.md` to write `<web>/src/parts/part-NN.tsx` and `part-NN.data.ts` (and `<web>/src/visuals/part-NN.tsx` for the Part's drawings), then `references/check-and-revise.md` to build, read the check page, type the Part's commands in order (`scripts/walk_part.py`), look at the screenshots, read the slides cold, fix, and give the user the link. Never deploy: the run ends with a built `dist/` the user deploys where they like.
 
 ## Step 5: revise
 
@@ -87,4 +87,4 @@ A subagent's `Skill problem:` line goes in too. On resume, read the file first. 
 - `references/research.md`: researching one Part, the research file, the "what I understood" summary
 - `references/plan-list.md`: what a Part looks like, the small Part, split first, coverage, the budgets, the plan file, presenting and editing it
 - `references/slides.md`: the files, the layouts and their props, pictures, code, writing the text
-- `references/check-and-revise.md`: handing the build to a worker, build, the check page, screenshots, the newcomer read, revising, course notes
+- `references/check-and-revise.md`: handing the build to a worker, build, the check page, typing the commands, screenshots, the newcomer read, revising, course notes

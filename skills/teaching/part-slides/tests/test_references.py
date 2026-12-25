@@ -42,7 +42,7 @@ def test_the_briefs_name_the_commands_the_scripts_really_have(skill_dir):
         assert flag in text, flag
     # A flag is checked against the script named on its line: sync_listings.py when it is named, else scaffold.py.
     for line in text.splitlines():
-        script = next((name for name in ("sync_listings.py", "screenshots.mjs") if name in line), "scaffold.py")
+        script = next((name for name in ("sync_listings.py", "screenshots.mjs", "walk_part.py") if name in line), "scaffold.py")
         source = _read(skill_dir, "template/scripts/screenshots.mjs" if script == "screenshots.mjs" else f"scripts/{script}")
         quote = "'" if script == "screenshots.mjs" else '"'
         for flag in re.findall(r"(?<![-\w])(--[a-z][a-zA-Z-]*)", line):
@@ -328,3 +328,29 @@ def test_the_whole_program_repeats_its_helpers_and_shows_no_path_of_the_authors_
     assert "written out again" in example
     assert "path of your machine" in plan
     assert "after your last edit" in _read(skill_dir, "references/check-and-revise.md")
+
+def test_a_delegated_build_has_someone_who_approves_and_a_place_for_a_notice(skill_dir):
+    plan = _read(skill_dir, "references/plan-list.md")
+    assert "Any other delegated build" in plan and "never approves its own plan" in plan
+    assert "| picture | notice |" in plan
+    assert "coordinator approves" in _read(skill_dir, "SKILL.md")
+    assert "Never write it about yourself" in _read(skill_dir, "references/slides.md")
+
+
+def test_any_chapter_may_have_a_prediction_and_its_picture_hides_the_answer(skill_dir):
+    assert "**One prediction in any chapter.**" in _read(skill_dir, "references/plan-list.md")
+    assert "`hide` prop" in _read(skill_dir, "references/slides.md")
+
+
+def test_the_briefs_record_output_from_a_terminal_and_say_choices_are_lettered(skill_dir):
+    assert "from a terminal, not through a pipe" in _read(skill_dir, "references/research.md")
+    slides = _read(skill_dir, "references/slides.md")
+    assert "lettered a, b, c" in slides and "`command?`" in slides
+
+
+def test_the_check_reference_explains_every_finding_the_page_can_report(skill_dir):
+    kinds = re.search(r"export type FindingKind = ([^;]+);", _read(skill_dir, "template/src/check/findings.ts")).group(1)
+    check = _read(skill_dir, "references/check-and-revise.md")
+    unexplained = [kind for kind in re.findall(r"'([\w-]+)'", kinds) if f"`{kind}`" not in check]
+    assert set(unexplained) <= {"font-missing", "console-error", "highlight"}  # their detail says all there is
+    assert "walk_part.py --url" in check
