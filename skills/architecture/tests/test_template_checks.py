@@ -193,7 +193,7 @@ IMPORTS = {
         f"{ORDERING}/presentation/web/a.routes.ts", USES.format("buyProduct", "../../application/buy-product.use-case"),
         "presentation-enters-by-the-public-api"),
     "adapter uses presentation": (
-        f"{ORDERING}/infrastructure/in-memory/a.adapter.ts", USES.format("orderingStatuses", "../../presentation/http/ordering.http"),
+        f"{ORDERING}/infrastructure/in-memory/a.adapter.ts", USES.format("orderingRoutes", "../../presentation/http/ordering.http"),
         "infrastructure-ignores-presentation"),
     "adapter reaches into another module": (
         f"{ORDERING}/infrastructure/catalog/a.adapter.ts", USES_TYPE.format("CatalogNeeds", "#modules/catalog/application/catalog.ports"),
@@ -671,14 +671,93 @@ def test_every_lint_rule_that_is_on_was_seen_to_fire(lint, file):
 # --- Types, and the whole check
 
 
-def test_a_refusal_without_a_status_does_not_compile(tmp_path):
-    root = make_project(tmp_path / "project")
-    statuses = root / f"{ORDERING}/presentation/http/ordering.http.ts"
-    text = statuses.read_text(encoding="utf-8")
-    assert '  "product-not-found": 404,\n' in text
-    statuses.write_text(text.replace('  "product-not-found": 404,\n', ""), encoding="utf-8")
-    code, out, err = run(root, "node_modules/.bin/tsc", "--noEmit")
-    assert code != 0 and "product-not-found" in out, out + err
+RIGHT_ROUTE = """{
+    route: "POST /sales/:saleId/seat",
+    takes: { buyerId: fromSignIn, saleId: fromPath, seat: fromBody(number), note: fromBody(optional(text)) },
+    refuses: { "seat-is-taken": 409, "sale-is-unknown": 404 },
+  }"""
+# What is changed in the right route, and what the compiler has to name.
+WRONG_ROUTES = {
+    "refusal without a status": (', "sale-is-unknown": 404', "", "sale-is-unknown"),
+    "status without a refusal": ('404 }', '404, "show-is-closed": 409 }', "show-is-closed"),
+    "field that is missing": (", seat: fromBody(number)", "", "seat"),
+    "optional field that is missing": (", note: fromBody(optional(text))", "", "note"),
+    "field that the function does not take": ("saleId: fromPath,", "saleId: fromPath, price: fromBody(number),", "price"),
+    "field of the wrong type": ("fromBody(number)", "fromBody(text)", "Reader<number>"),
+    "function that can refuse, with nothing": ('{ "seat-is-taken": 409, "sale-is-unknown": 404 }', '"nothing"', "sale-is-unknown"),
+    "optional field read as if it were always there": ("fromBody(optional(text))", "fromBody(text)", "SourceFor<string | undefined>"),
+    "number from the path": ("seat: fromBody(number)", "seat: fromPath", "Reader<number>"),
+    "function that needs a request, with nothing": (RIGHT_ROUTE.splitlines()[2].strip(), 'takes: "nothing",', "SourcesOf<"),
+    "method that does not exist": ("POST", "BUY", "BUY /sales"),
+}
+
+
+@pytest.fixture(scope="module")
+def compiled_routes(tmp_path_factory):
+    door = f"{ORDERING}/presentation/http/moves.http.ts"
+    head = 'import { fromBody, fromPath, fromSignIn, number, optional, text, type RoutesOf } from "#shared/http";\nimport type { Moves } from "./moves.http";\n\n'
+    module = """import type { Result } from "#shared/result";
+
+export type Moves = {
+  moveSeat(request: { readonly buyerId: string; readonly saleId: string; readonly seat: number; readonly note?: string }): Promise<Result<string, "seat-is-taken" | "sale-is-unknown">>;
+};
+"""
+    table = lambda route, name="moveSeat": f"{head}export const routes = {{\n  {name}: {route},\n}} satisfies RoutesOf<Moves>;\n"
+    files = {f"{ORDERING}/presentation/http/right.http.ts": table(RIGHT_ROUTE), f"{ORDERING}/presentation/http/unknown.http.ts": table(RIGHT_ROUTE, "sellSeat")}
+    for number, (old, new, _) in enumerate(WRONG_ROUTES.values()):
+        assert old in RIGHT_ROUTE
+        files[f"{ORDERING}/presentation/http/wrong-{number}.http.ts"] = table(RIGHT_ROUTE.replace(old, new, 1))
+    root = make_project(tmp_path_factory.mktemp("routes") / "project", {door: module} | files)
+    _, out, _ = run(root, "node_modules/.bin/tsc", "--noEmit", "--pretty", "false")
+    return out
+
+
+def errors_of(out, name):
+    return "\n".join(line for line in out.splitlines() if f"/http/{name}.http.ts(" in line)
+
+
+@pytest.mark.parametrize("mistake", WRONG_ROUTES)
+def test_a_wrong_route_does_not_compile(compiled_routes, mistake):
+    errors = errors_of(compiled_routes, f"wrong-{list(WRONG_ROUTES).index(mistake)}")
+    assert WRONG_ROUTES[mistake][2] in errors, compiled_routes
+
+
+def test_a_right_route_compiles_and_one_for_an_unknown_function_does_not(compiled_routes):
+    assert errors_of(compiled_routes, "right") == "" and "sellSeat" in errors_of(compiled_routes, "unknown"), compiled_routes
+
+
+# The type of a function in a module's door, and which rows for it are right.
+SHAPES = {
+    "() => Promise<readonly string[]>": {'takes: "nothing", refuses: "nothing"': True, 'takes: {}, refuses: "nothing"': False, 'takes: "nothing", refuses: {}': False},
+    "() => Promise<Result<string, never>>": {'takes: "nothing", refuses: {}': True, 'takes: "nothing", refuses: "nothing"': False},
+    '() => Promise<Result<string, "a"> | undefined>': {'takes: "nothing", refuses: { a: 409 }': True, 'takes: "nothing", refuses: "nothing"': False},
+    '() => Result<string, "a">': {'takes: "nothing", refuses: "nothing"': False},
+    '(request: { readonly id: string }) => Promise<Result<void, "a"> | Result<string, "b">>': {"takes: { id: fromPath }, refuses: { a: 404, b: 409 }": True, "takes: { id: fromPath }, refuses: { a: 404 }": False},
+    "(id: string) => Promise<string>": {'takes: "nothing", refuses: "nothing"': False},
+    "(one: { readonly id: string }, two: { readonly id: string }) => Promise<string>": {'takes: "nothing", refuses: "nothing"': False},
+    "(request?: { readonly page?: number }) => Promise<string>": {'takes: { page: fromQuery(optional(number)) }, refuses: "nothing"': True, 'takes: "nothing", refuses: "nothing"': False},
+    "(request: { readonly lines: readonly { readonly id: string; readonly note?: string }[] }) => Promise<string>": {
+        'takes: { lines: fromBody(listOf(fields({ id: text, note: optional(text) }))) }, refuses: "nothing"': True,
+        'takes: { lines: fromBody(listOf(fields({ id: text }))) }, refuses: "nothing"': False,
+        'takes: { lines: fromBody(listOf(fields({ id: text, note: text }))) }, refuses: "nothing"': False,
+    },
+    "(request: { readonly limit: number | null; readonly most?: number | null }) => Promise<string>": {
+        'takes: { limit: fromBody(orNone(number)), most: fromBody(optional(orNone(number))) }, refuses: "nothing"': True,
+        'takes: { limit: fromBody(orNone(number)), most: fromBody(orNone(number)) }, refuses: "nothing"': False,
+    },
+}
+
+
+def test_the_compiler_accepts_right_rows_and_refuses_wrong_ones_for_every_shape_of_a_function(tmp_path):
+    head = 'import { fields, fromBody, fromPath, fromQuery, listOf, number, optional, orNone, text, type RoutesOf } from "#shared/http";\nimport type { Result } from "#shared/result";\n\nexport const used: readonly unknown[] = [fields, fromBody, fromPath, fromQuery, listOf, number, optional, orNone, text];\nexport type Used = Result<string, string>;\n'
+    rows = [(shape, row, is_right) for shape, of_the_shape in SHAPES.items() for row, is_right in of_the_shape.items()]
+    files = {
+        f"{ORDERING}/presentation/http/shape-{number}.http.ts": f'{head}type Door = {{ readonly ask: {shape} }};\nexport const routes = {{ ask: {{ route: "POST /a/:id", openTo: "everyone", {row} }} }} satisfies RoutesOf<Door>;\n'
+        for number, (shape, row, _) in enumerate(rows)
+    }
+    _, out, _ = run(make_project(tmp_path / "project", files), "node_modules/.bin/tsc", "--noEmit", "--pretty", "false")
+    judged = [(shape, row, errors_of(out, f"shape-{number}") == "") for number, (shape, row, _) in enumerate(rows)]
+    assert judged == rows, out
 
 
 def test_the_domain_example_compiles_and_the_mistakes_it_prevents_do_not(tmp_path):
