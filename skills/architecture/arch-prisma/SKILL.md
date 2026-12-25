@@ -222,7 +222,11 @@ import { createTickets } from "./tickets.public-api";
 const fresh = freshDatabase();
 
 async function boxOfficeWith(seats: number) {
-  await fresh.database.orm.tickets.Show.create({ id: "opera", title: "Opera", seats, priceSatang: 10_000 });
+  const { Show, Sale } = fresh.database.orm.tickets;
+  await Show.create({ id: "opera", title: "Opera", seats, priceSatang: 10_000 });
+  await Show.create({ id: "circus", title: "Circus", seats: 1, priceSatang: 5_000 });
+  await Sale.create({ id: "elsewhere", showId: "circus", buyerId: "ann", priceSatang: 5_000, status: "paid", receipt: "r-1" });
+  await Sale.create({ id: "over", showId: "opera", buyerId: "ben", priceSatang: 10_000, status: "declined", receipt: null });
   const charged = new Set<string>();
   const published: string[] = [];
   const tickets = createTickets({
@@ -249,6 +253,7 @@ it("sells one seat to a buyer who asks twenty times at once, and tells it once",
 ```
 
 - `freshDatabase()` builds a database for this test file with the migrations, and drops it at the end. Every test begins with empty tables, so it stores what it needs, also what a migration has put in. A run that is stopped halfway leaves a database named `test_…` behind, which nothing reads. A test of the host gives it `fresh.url`.
+- **The database of a test holds what must not count:** a sale of the same buyer for another show, and one that was declined. In a database with one show, a query that has lost its `where` still gives the right answer.
 - On a real database nobody knows which of two requests wins. Count: one accepted, one charge. Do not expect the first one to win, or an id that the winner has made.
 - PostgreSQL promises no order without `orderBy`, but mostly gives the rows as they came in, so a forgotten one is found late. `fresh.database` turns such rows round. A list that comes back the wrong way in a test needs an `orderBy`. Two rows can have the same moment, so "who came first" is a number that only goes up: beside the `id`, `position BigInt(as: number) @unique @default(autoincrement())`.
 - An adapter has a `.spec` of its own only for its queries. Test a list with rows, one without rows, and one of something that does not exist.
