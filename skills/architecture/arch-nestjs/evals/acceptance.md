@@ -67,3 +67,8 @@ Four runs on 2026-12-26 with the same model and message.
 What the runs stumbled over, changed since then: `trustedOrigins` did not take a `readonly` list, so each run copied it, and pnpm left the
 line `esbuild: set this to true or false`, which one run did not clean up. Three runs tested the sale of someone else on the one route that has
 an id, and one walked over the table as the skill says.
+
+After a review the text and the template changed: a limit for the whole stop, files and raw bodies, the walk over the routes with an id, and the
+advice about locks, CORS and TLS. Two more runs on the same day used that final text: `pnpm check` and the build 0, no probe failed, the same
+shape of code, and both set the line about `esbuild` to `false`. Neither wrote the walk of section 5; the task has one route with an id. The runs
+did not try an upload, a webhook, PostgreSQL or several copies. The tests of this repo try all of these but the signature of a webhook.
