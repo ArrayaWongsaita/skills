@@ -812,7 +812,8 @@ def test_a_kind_of_event_without_a_line_among_the_listeners_does_not_compile(tmp
 
 
 def test_the_domain_example_compiles_and_the_mistakes_it_prevents_do_not(tmp_path):
-    assert {Path(file).name for file in DOMAIN_EXAMPLE} == {"seat-count.value.ts", "guest-list.value.ts", "calendar-day.value.ts", "reservation.entity.ts"}
+    assert {Path(file).name for file in DOMAIN_EXAMPLE} == {
+        "seat-count.value.ts", "guest-list.value.ts", "calendar-day.value.ts", "reservation.entity.ts", "seats-held.rule.ts", "reservation-paid.rule.ts"}
     mistakes = f"{ORDERING}/domain/mistakes.rule.ts"
     lines = [
         'import type { HeldReservation, Reservation } from "./reservation.entity";',

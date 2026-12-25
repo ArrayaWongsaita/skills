@@ -2,7 +2,8 @@
 import { expect, it } from "vitest";
 import { accept, isAccepted, reject, type Result } from "#shared/result";
 import type { Payments, Sales } from "./application/tickets.ports";
-import type { ChargeRejection, ReceiptNumber, SeatSold } from "./domain/sale.entity";
+import type { ReceiptNumber, SeatSold } from "./domain/sale.entity";
+import type { ChargeRejection } from "./domain/sale-settled.rule";
 import { inMemorySales } from "./infrastructure/in-memory/sales.adapter";
 import { createTickets, type Tickets } from "./tickets.public-api";
 

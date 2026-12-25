@@ -57,7 +57,7 @@ function isSellable(count: number): boolean {
 - Rules and entities use `SeatCount`, never `number`, for what came from outside. A plain number then does not compile.
 - Arithmetic gives a plain number again. The function that calculates stands in the file that owns the type of the result. When the result has a limit, as 5 + 5 seats has, it goes through `…From` again, as in `seatsTogether`. When it has none, such as a total or a fee, the function casts it: the mosts of its parts keep it exact, and a refusal that can never come is one more line to think about.
 - A text that a person writes, such as a name or a reason, is checked the same way: not blank, and not longer than a most. An `Identifier` needs no check: one that does not exist is not found.
-- One function in the domain turns the whole request into values or refuses, as `holdSeats` does below.
+- One function in the domain turns the whole request into values or refuses, as `seatsHeld` does below.
 - A limit judges once, on the way in. What the module's own store has saved is only cast when it comes back, so it stays readable when the limit becomes stricter. What others write, such as a file or a table that is filled by hand, comes in like a request: the adapter sends it through `…From` and throws when it does not fit. Never cut it to fit.
 
 A list is checked in a loop, and the refusal says which line it was. The array that the function makes for itself may grow. A function that calls itself for each line crashes on a long list:
@@ -88,47 +88,60 @@ A type holds only what its status has. No field is there "for later", as `null`:
 ```typescript
 // reservation.entity.ts
 import type { Identifier } from "#shared/identifier";
-import { accept, reject, type Result } from "#shared/result";
-import { isMissing } from "#shared/words";
-import { seatCountFrom, type SeatCount } from "./seat-count.value";
+import type { SeatCount } from "./seat-count.value";
 
 export type ReservationId = Identifier<"Reservation">;
 export type ShowId = Identifier<"Show">;
 export type PaymentReference = Identifier<"Payment">;
 
 type Reserved = { readonly id: ReservationId; readonly showId: ShowId; readonly seats: SeatCount; readonly heldAt: Date };
-type Paid = { readonly paidAt: Date; readonly payment: PaymentReference };
+export type Payment = { readonly paidAt: Date; readonly payment: PaymentReference };
 
 export type HeldReservation = Reserved & { readonly status: "held" };
-export type PaidReservation = Reserved & Paid & { readonly status: "paid" };
+export type PaidReservation = Reserved & Payment & { readonly status: "paid" };
 export type ReleasedReservation = Reserved & { readonly status: "released"; readonly releasedAt: Date };
 export type Reservation = HeldReservation | PaidReservation | ReleasedReservation;
 
+export function isPaid(reservation: Reservation): reservation is PaidReservation {
+  return reservation.status === "paid";
+}
+
+export function isReleased(reservation: Reservation): reservation is ReleasedReservation {
+  return reservation.status === "released";
+}
+```
+
+```typescript
+// seats-held.rule.ts
+import { accept, reject, type Result } from "#shared/result";
+import { isMissing } from "#shared/words";
+import type { HeldReservation, ReservationId, ShowId } from "./reservation.entity";
+import { seatCountFrom } from "./seat-count.value";
+
 export type SeatRequest = { readonly showId: ShowId; readonly seats: number };
+
+export function seatsHeld(id: ReservationId, request: SeatRequest, heldAt: Date): Result<HeldReservation, "seat-count-is-invalid"> {
+  const seats = seatCountFrom(request.seats);
+  if (isMissing(seats)) return reject("seat-count-is-invalid");
+  return accept({ status: "held", id, showId: request.showId, seats, heldAt });
+}
+```
+
+```typescript
+// reservation-paid.rule.ts
+import { accept, reject, type Result } from "#shared/result";
+import { isPaid, isReleased, type HeldReservation, type PaidReservation, type Payment, type Reservation } from "./reservation.entity";
+
 export type PaymentRejection = "reservation-is-already-paid" | "reservation-is-released" | "hold-has-run-out";
 
 const HOLD_MINUTES = 15;
 const MILLISECONDS_PER_MINUTE = 60_000;
 
-export function holdSeats(id: ReservationId, request: SeatRequest, heldAt: Date): Result<HeldReservation, "seat-count-is-invalid"> {
-  const seats = seatCountFrom(request.seats);
-  if (isMissing(seats)) return reject("seat-count-is-invalid");
-  return accept({ status: "held", id, showId: request.showId, seats, heldAt });
-}
-
-export function paymentOf(reservation: Reservation, paid: Paid): Result<PaidReservation, PaymentRejection> {
+export function reservationPaid(reservation: Reservation, payment: Payment): Result<PaidReservation, PaymentRejection> {
   if (isPaid(reservation)) return reject("reservation-is-already-paid");
   if (isReleased(reservation)) return reject("reservation-is-released");
-  if (hasRunOut(reservation, paid.paidAt)) return reject("hold-has-run-out", { holdMinutes: HOLD_MINUTES });
-  return accept({ ...reservation, ...paid, status: "paid" });
-}
-
-function isPaid(reservation: Reservation): reservation is PaidReservation {
-  return reservation.status === "paid";
-}
-
-function isReleased(reservation: Reservation): reservation is ReleasedReservation {
-  return reservation.status === "released";
+  if (hasRunOut(reservation, payment.paidAt)) return reject("hold-has-run-out", { holdMinutes: HOLD_MINUTES });
+  return accept({ ...reservation, ...payment, status: "paid" });
 }
 
 function hasRunOut(held: HeldReservation, moment: Date): boolean {
@@ -171,9 +184,11 @@ function isRealDay(text: string): boolean {
 
 `new Date("2026-02-30")` does not fail: it moves on to March. That is why `isRealDay` compares the day with the text it came from.
 
-## 5. One decision, one function
+## 5. One decision, one function, one file
 
 The domain function gets everything the decision needs, and returns the new state or the refusal. The use case turns ids into things, asks once, and saves. A use case with a row of business refusals holds a decision that belongs here.
+
+Each decision has a `.rule` file that is named after it, as `reservationPaid` above, with its rejections, its limits and the questions that only it asks. The `.entity` file says what a thing is: its types, and the questions that several rules ask, such as `isPaid`. So the names of the files show what the module decides, and a new decision leaves the old files as they are.
 
 When two ways lead to the same outcome, such as a payment that is declined and a ticket that is given back, which both free a seat, both call the one function that decides it. Written twice, the two drift apart, and each has tests that pass. In the same way a number is either stored, such as the seats that are left, or counted from what is stored. When a rule does both, it has to prove each time that they agree.
 

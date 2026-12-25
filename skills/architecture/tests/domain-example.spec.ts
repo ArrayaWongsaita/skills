@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import { isRejected, type Result } from "#shared/result";
 import { calendarDayFrom, dayOf } from "./calendar-day.value";
 import { guestListFrom } from "./guest-list.value";
-import { holdSeats, paymentOf, type HeldReservation } from "./reservation.entity";
+import type { HeldReservation } from "./reservation.entity";
+import { reservationPaid } from "./reservation-paid.rule";
 import { seatCountFrom, seatsTogether, type SeatCount } from "./seat-count.value";
+import { seatsHeld } from "./seats-held.rule";
 
 const heldAt = new Date("2026-05-01T10:00:00Z");
 const minutesLater = (minutes: number) => new Date(heldAt.getTime() + minutes * 60_000);
@@ -16,7 +18,7 @@ function valueOf<Value>(result: Result<Value, string>): Value {
 }
 
 function hold(seats: number): Result<HeldReservation, string> {
-  return holdSeats("reservation-1", { showId: "show-1", seats }, heldAt);
+  return seatsHeld("reservation-1", { showId: "show-1", seats }, heldAt);
 }
 
 describe("seats", () => {
@@ -47,11 +49,11 @@ describe("a guest list", () => {
 describe("a reservation", () => {
   it("is paid until the hold runs out, and once", () => {
     const held = valueOf(hold(2));
-    const paid = valueOf(paymentOf(held, { paidAt: minutesLater(15), payment }));
+    const paid = valueOf(reservationPaid(held, { paidAt: minutesLater(15), payment }));
     expect(paid).toMatchObject({ status: "paid", seats: 2, payment });
-    expect(paymentOf(held, { paidAt: new Date(minutesLater(15).getTime() + 1), payment })).toMatchObject({ reason: "hold-has-run-out", details: { holdMinutes: 15 } });
-    expect(paymentOf(paid, { paidAt: minutesLater(5), payment })).toMatchObject({ reason: "reservation-is-already-paid" });
-    expect(paymentOf({ ...held, status: "released", releasedAt: heldAt }, { paidAt: heldAt, payment })).toMatchObject({ reason: "reservation-is-released" });
+    expect(reservationPaid(held, { paidAt: new Date(minutesLater(15).getTime() + 1), payment })).toMatchObject({ reason: "hold-has-run-out", details: { holdMinutes: 15 } });
+    expect(reservationPaid(paid, { paidAt: minutesLater(5), payment })).toMatchObject({ reason: "reservation-is-already-paid" });
+    expect(reservationPaid({ ...held, status: "released", releasedAt: heldAt }, { paidAt: heldAt, payment })).toMatchObject({ reason: "reservation-is-released" });
   });
 });
 

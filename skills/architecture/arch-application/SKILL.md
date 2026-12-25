@@ -63,8 +63,6 @@ The example sells one seat to a buyer. Plain numbers keep it short; `arch-domain
 ```typescript
 // domain/sale.entity.ts
 import type { Identifier } from "#shared/identifier";
-import { accept, isAccepted, reject, type Rejected, type Result } from "#shared/result";
-import { isMissing, isPresent, not } from "#shared/words";
 
 export type ShowId = Identifier<"Show">;
 export type BuyerId = Identifier<"Buyer">;
@@ -73,7 +71,7 @@ export type ReceiptNumber = Identifier<"Receipt">;
 
 export type Show = { readonly id: ShowId; readonly seats: number; readonly priceSatang: number };
 
-type SaleKey = { readonly id: SaleId; readonly showId: ShowId; readonly buyerId: BuyerId };
+export type SaleKey = { readonly id: SaleId; readonly showId: ShowId; readonly buyerId: BuyerId };
 type SaleDetails = SaleKey & { readonly priceSatang: number };
 export type PayingSale = SaleDetails & { readonly status: "paying" };
 export type PaidSale = SaleDetails & { readonly status: "paid"; readonly receipt: ReceiptNumber };
@@ -84,26 +82,6 @@ export type BuyerAtShow = { readonly show: Show | null; readonly seatsTaken: num
 export type SeatSold = { readonly name: "seat-sold"; readonly saleId: string; readonly showId: string; readonly buyerId: string };
 export type TicketsEvent = SeatSold;
 export type SaleChange = { readonly sale: Sale; readonly events: readonly TicketsEvent[] };
-
-export type StartRejection = "show-is-unknown" | "show-is-sold-out";
-export type ChargeRejection = "payment-declined" | "no-answer";
-
-export function saleStarted(key: SaleKey, { show, seatsTaken, salesOfBuyer }: BuyerAtShow): Result<SaleChange, StartRejection> {
-  const earlier = salesOfBuyer.find(takesSeat);
-  if (isPresent(earlier)) return accept({ sale: earlier, events: [] });
-  if (isMissing(show)) return reject("show-is-unknown");
-  if (isSoldOut(show, seatsTaken)) return reject("show-is-sold-out");
-  return accept({ sale: { status: "paying", ...key, priceSatang: show.priceSatang }, events: [] });
-}
-
-export function saleSettled(saleId: SaleId, charge: Result<ReceiptNumber, ChargeRejection>, { salesOfBuyer }: BuyerAtShow): Result<SaleChange, "sale-is-unknown"> {
-  const sale = salesOfBuyer.find(({ id }) => id === saleId);
-  if (isMissing(sale)) return reject("sale-is-unknown");
-  if (isSettled(sale)) return accept({ sale, events: [] });
-  if (isAccepted(charge)) return accept({ sale: { ...sale, status: "paid", receipt: charge.value }, events: [seatSold(sale)] });
-  if (isRefused(charge)) return accept({ sale: { ...sale, status: "declined" }, events: [] });
-  return accept({ sale, events: [] });
-}
 
 export function isPaid(sale: Sale): sale is PaidSale {
   return sale.status === "paid";
@@ -116,6 +94,23 @@ export function isDeclined(sale: Sale): sale is DeclinedSale {
 export function isSettled(sale: Sale): sale is PaidSale | DeclinedSale {
   return isPaid(sale) || isDeclined(sale);
 }
+```
+
+```typescript
+// domain/sale-started.rule.ts
+import { accept, reject, type Result } from "#shared/result";
+import { isMissing, isPresent, not } from "#shared/words";
+import { isDeclined, type BuyerAtShow, type Sale, type SaleChange, type SaleKey, type Show } from "./sale.entity";
+
+export type StartRejection = "show-is-unknown" | "show-is-sold-out";
+
+export function saleStarted(key: SaleKey, { show, seatsTaken, salesOfBuyer }: BuyerAtShow): Result<SaleChange, StartRejection> {
+  const earlier = salesOfBuyer.find(takesSeat);
+  if (isPresent(earlier)) return accept({ sale: earlier, events: [] });
+  if (isMissing(show)) return reject("show-is-unknown");
+  if (isSoldOut(show, seatsTaken)) return reject("show-is-sold-out");
+  return accept({ sale: { status: "paying", ...key, priceSatang: show.priceSatang }, events: [] });
+}
 
 function takesSeat(sale: Sale): boolean {
   return not(isDeclined(sale));
@@ -123,6 +118,24 @@ function takesSeat(sale: Sale): boolean {
 
 function isSoldOut(show: Show, seatsTaken: number): boolean {
   return seatsTaken >= show.seats;
+}
+```
+
+```typescript
+// domain/sale-settled.rule.ts
+import { accept, isAccepted, reject, type Rejected, type Result } from "#shared/result";
+import { isMissing } from "#shared/words";
+import { isSettled, type BuyerAtShow, type ReceiptNumber, type Sale, type SaleChange, type SaleId, type SeatSold } from "./sale.entity";
+
+export type ChargeRejection = "payment-declined" | "no-answer";
+
+export function saleSettled(saleId: SaleId, charge: Result<ReceiptNumber, ChargeRejection>, { salesOfBuyer }: BuyerAtShow): Result<SaleChange, "sale-is-unknown"> {
+  const sale = salesOfBuyer.find(({ id }) => id === saleId);
+  if (isMissing(sale)) return reject("sale-is-unknown");
+  if (isSettled(sale)) return accept({ sale, events: [] });
+  if (isAccepted(charge)) return accept({ sale: { ...sale, status: "paid", receipt: charge.value }, events: [seatSold(sale)] });
+  if (isRefused(charge)) return accept({ sale: { ...sale, status: "declined" }, events: [] });
+  return accept({ sale, events: [] });
 }
 
 function isRefused(charge: Rejected<ChargeRejection>): boolean {
@@ -138,7 +151,8 @@ function seatSold({ id, showId, buyerId }: Sale): SeatSold {
 // application/tickets.ports.ts
 import type { ListenersOf } from "#shared/events";
 import type { Result } from "#shared/result";
-import type { BuyerAtShow, BuyerId, ChargeRejection, PayingSale, ReceiptNumber, Sale, SaleChange, SaleId, ShowId, TicketsEvent } from "../domain/sale.entity";
+import type { BuyerAtShow, BuyerId, PayingSale, ReceiptNumber, Sale, SaleChange, SaleId, ShowId, TicketsEvent } from "../domain/sale.entity";
+import type { ChargeRejection } from "../domain/sale-settled.rule";
 
 export type StoredEvent = { readonly position: number; readonly event: TicketsEvent };
 
@@ -167,7 +181,8 @@ export type TicketsNeeds = { readonly sales: Sales; readonly payments: Payments;
 ```typescript
 // application/start-sale.use-case.ts
 import { accept, isRejected, type Result } from "#shared/result";
-import { saleStarted, type BuyerId, type ShowId, type StartRejection } from "../domain/sale.entity";
+import type { BuyerId, ShowId } from "../domain/sale.entity";
+import { saleStarted, type StartRejection } from "../domain/sale-started.rule";
 import type { StartedSaleView } from "./sale.view";
 import type { TicketsNeeds } from "./tickets.ports";
 
@@ -184,7 +199,8 @@ export async function startSale({ buyerId, showId }: StartSaleRequest, { sales, 
 // application/finish-sale.use-case.ts
 import { accept, isRejected, reject, type Result } from "#shared/result";
 import { isMissing } from "#shared/words";
-import { isDeclined, isPaid, isSettled, saleSettled, type ChargeRejection, type Sale, type SaleId } from "../domain/sale.entity";
+import { isDeclined, isPaid, isSettled, type Sale, type SaleId } from "../domain/sale.entity";
+import { saleSettled, type ChargeRejection } from "../domain/sale-settled.rule";
 import type { SaleView } from "./sale.view";
 import type { TicketsNeeds } from "./tickets.ports";
 
@@ -248,7 +264,7 @@ A sale without an answer holds its seat until someone asks again, and the buyer 
 
 What time ends by itself, such as a copy that is kept until noon, needs a job too, but no request may depend on it: every decision first brings what it found up to date (`arch-domain`, section 3). The job is for the case that nobody asks. It lists what is due and calls `change` for each, with a decision that does only this, so that the next one in line hears of it. A list that shows such a thing gives what the port found to the same function, and counts afterwards. Otherwise it says that a copy is left, and the next request is refused.
 
-A moment that somebody has to hear of, such as a loan that becomes late or a visit that is over, goes the same way. The job lists what has reached it and was not told yet, and the decision marks the thing as told and brings the event, in one change. So it is told once, however often the job runs and on however many copies of the program.
+A moment that somebody has to hear of, such as a loan that becomes late or a visit that is over, goes the same way. The job lists what has reached it and was not told yet, and the decision marks the thing as told, in a field such as `toldAt` and not in a status of its own, and brings the event, in one change. So it is told once, however often the job runs and on however many copies of the program.
 
 ## 5. An event is part of the change
 
@@ -312,7 +328,7 @@ The one exception: when nobody would miss a lost event, the use case publishes i
 `<module>.public-api.spec.ts` runs on the store that the program uses. What is outside, such as the payment, is a few lines in the test. It has these tests and no others, because the domain has shown what it refuses:
 
 - Each function of the door once, when all goes well.
-- Twenty requests at once with `Promise.all`: twenty people for the last one, and twenty times the same request. Count what was charged and what is left, not only the answers. A test that hangs has a `change` that asks the database outside its transaction.
+- Twenty requests at once with `Promise.all`: twenty people for the last one, and twenty times the same request. Count the references that were charged and what is left, not only the answers, and never the calls: a job may ask again at any moment. A test that hangs has a `change` that asks the database outside its transaction.
 - A store that throws at the change after the outside step. Ask again: taken once, finished.
 - A call without an answer: what was taken stays taken, the list shows it, asking again finishes it.
 - A refusal, while the job runs: what was taken is free again, and nothing new was started.
