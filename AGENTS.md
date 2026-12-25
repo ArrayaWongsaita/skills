@@ -29,6 +29,8 @@ uv run --no-project --python 3.12 --with pytest pytest skills/meta/report-skill-
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/opencode-delegate/tests -q
 # vibe-delegate
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/vibe-delegate/tests -q
+# cmd-delegate
+uv run --no-project --python 3.12 --with pytest pytest skills/meta/cmd-delegate/tests -q
 # foreman
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/foreman/tests -q
 # course-builder
