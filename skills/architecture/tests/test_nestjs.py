@@ -150,7 +150,8 @@ SAFEGUARDS = {
     "the end of the loop": (SERVER, "      stopping.abort();\n", ""),
     "the limit of stop": (SERVER, "await Promise.race([Promise.all(loops), wait(mostMilliseconds, allEnded.signal)]);", "await Promise.all(loops);"),
     "the name of a stuck job": (SERVER, "if (busy.size > 0)", "if (busy.size > 99)"),
-    "one of a list that fails": (SERVER, "      failures.push(error);", "      throw error;"),
+    "the order of the end": (SERVER, "    await running.stop();\n    await closeLast();\n", "    await closeLast();\n    await running.stop();\n"),
+    "one end for two calls": (SERVER, "(closing ??= closeAll())", "closeAll()"),
     "a job that fails goes on": (SERVER, "  } catch (error) {\n    new Logger(\"Jobs\")", "  } catch (error) {\n    if (error) throw error;\n    new Logger(\"Jobs\")"),
 }
 

@@ -48,7 +48,7 @@ it("refuses with the status of the table, and closes what the program asks for i
   const { ask } = await openBoxOffice();
   expect(await ask("ann", "POST", "/sales", { showId: "circus" })).toMatchObject({ status: 409, body: { reason: "show-is-sold-out" } });
   expect(await ask(null, "GET", "/points")).toMatchObject({ status: 401, body: { reason: "not-signed-in" } });
-  for (const url of ["/finishSale", "/publishEvents", "/addPoints"]) expect((await ask("ann", "POST", url, {})).status).toBe(404);
+  for (const url of ["/finishOpenSales", "/publishEvents", "/addPoints"]) expect((await ask("ann", "POST", url, {})).status).toBe(404);
 });
 
 it("finishes a sale without an answer later, without the buyer", async () => {

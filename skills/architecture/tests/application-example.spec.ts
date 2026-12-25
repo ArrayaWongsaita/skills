@@ -77,14 +77,12 @@ it("gives the seat back after a decline, and the buyer can try again", async () 
 });
 
 it("keeps the seat while the payment has no answer, and finishes the sale later, asked twice at once", async () => {
-  const { door, seatsTaken, charged, published } = boxOffice({ answers: ["silent"] });
+  const { sales, door, seatsTaken, charged, published } = boxOffice({ answers: ["silent"] });
   expect(told([await buy(door())])).toEqual(["no-answer"]);
   expect(await seatsTaken()).toBe(1);
-  const [unfinished] = await door().listUnfinishedSales();
-  if (unfinished === undefined) throw new Error("the sale is not on the list");
-  expect(told(await Promise.all([door().finishSale(unfinished), door().finishSale(unfinished)]))).toEqual(["accepted", "accepted"]);
+  await Promise.all([door().finishOpenSales(), door().finishOpenSales()]);
   await door().publishEvents();
-  expect([await seatsTaken(), charged(), await door().listUnfinishedSales(), published.length]).toEqual([1, 1, [], 1]);
+  expect([await seatsTaken(), charged(), await sales.unfinishedSales(), published.length]).toEqual([1, 1, [], 1]);
 });
 
 it("never starts a new sale when the job comes during a declined one, in whatever order the store answers", async () => {
@@ -92,7 +90,7 @@ it("never starts a new sale when the job comes during a declined one, in whateve
     const { door, seatsTaken, charged, sales } = boxOffice({ answers: ["declined"] });
     const tickets = door(slowed(sales, seed));
     const job = async () => {
-      for (let rounds = 0; rounds < 10; rounds += 1) for (const unfinished of await tickets.listUnfinishedSales()) await tickets.finishSale(unfinished);
+      for (let rounds = 0; rounds < 10; rounds += 1) await tickets.finishOpenSales();
     };
     const [bought] = await Promise.all([buy(tickets), job()]);
     await job();

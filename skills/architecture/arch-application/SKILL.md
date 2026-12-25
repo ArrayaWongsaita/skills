@@ -150,14 +150,12 @@ function seatSold({ id, showId, buyerId }: Sale): SeatSold {
 
 ```typescript
 // application/tickets.ports.ts
-import type { ListenersOf } from "#shared/events";
+import type { ListenersOf, Outbox } from "#shared/events";
 import type { Result } from "#shared/result";
 import type { BuyerAtShow, BuyerId, PayingSale, ReceiptNumber, Sale, SaleChange, SaleId, ShowId, TicketsEvent } from "../domain/sale.entity";
 import type { ChargeRejection } from "../domain/sale-settled.rule";
 
-export type StoredEvent = { readonly position: number; readonly event: TicketsEvent };
-
-export type Sales = {
+export type Sales = Outbox<TicketsEvent> & {
   /**
    * Finds what is stored about the show and the buyer, and saves what `decide` accepts, whole or not at all.
    * Until then every other request about the same show or the same buyer waits.
@@ -165,8 +163,6 @@ export type Sales = {
   change<Decision extends Result<SaleChange, string>>(about: { readonly showId: ShowId; readonly buyerId: BuyerId }, decide: (found: BuyerAtShow) => Decision): Promise<Decision>;
   saleOf(saleId: SaleId): Promise<Sale | null>;
   unfinishedSales(): Promise<readonly PayingSale[]>;
-  unpublishedEvents(): Promise<readonly StoredEvent[]>;
-  markPublished(stored: StoredEvent): Promise<void>;
 };
 
 export type Payments = {
@@ -226,14 +222,14 @@ function answerFor(sale: Sale): Result<SaleView, ChargeRejection> {
 }
 ```
 
-One use case saves the intent, the other calls and saves the outcome. No use case calls another, so the door of the module puts them together:
+One use case saves the intent, the other calls and saves the outcome. No use case calls another, so the door of the module puts them together, for the people who ask and for the jobs of the host:
 
 ```typescript
 // tickets.public-api.ts
+import { publishEvents } from "#shared/events";
+import { forEachInTurn } from "#shared/jobs";
 import { isRejected } from "#shared/result";
-import { finishSale, type FinishSaleRequest } from "./application/finish-sale.use-case";
-import { listUnfinishedSales } from "./application/list-unfinished-sales.use-case";
-import { publishEvents } from "./application/publish-events.use-case";
+import { finishSale } from "./application/finish-sale.use-case";
 import { startSale, type StartSaleRequest } from "./application/start-sale.use-case";
 import type { TicketsNeeds } from "./application/tickets.ports";
 
@@ -246,14 +242,13 @@ export function createTickets(needs: TicketsNeeds) {
       if (isRejected(started)) return started;
       return finishSale(started.value, needs);
     },
-    finishSale: (request: FinishSaleRequest) => finishSale(request, needs),
-    listUnfinishedSales: () => listUnfinishedSales(needs),
-    publishEvents: () => publishEvents(needs),
+    finishOpenSales: async () => forEachInTurn(await needs.sales.unfinishedSales(), ({ id }) => finishSale({ saleId: id }, needs)),
+    publishEvents: () => publishEvents(needs.sales, needs.listeners),
   };
 }
 ```
 
-The type of the door follows from its functions, so a new function stands in the door once.
+The type of the door follows from its functions, so a new function stands in the door once. A job has one function there, and nothing else that only the job needs.
 
 `saleStarted` goes on with the sale that an earlier try left, so `buySeat` can be asked again after any breakdown, and twice at once. A sale that is already paid gives its first answer here, because the box office has no rule against asking twice. When the task has one, such as once per customer or not enrolled yet, the domain refuses a finished one with that reason, with its id and receipt in the details, and only an unfinished one goes on.
 
@@ -261,32 +256,19 @@ After a decline, asking `buySeat` again is a new purchase. Say so in the report.
 
 ## 4. Somebody has to come back
 
-A sale without an answer holds its seat until someone asks again, and the buyer may never do that. Give the module a use case that lists what is unfinished, such as `listUnfinishedSales`. A job of the host calls `finishSale` for each of them, by its id. It must not ask `buySeat`: when the sale was declined a moment ago, that would start a new one and charge a buyer who did not ask.
+A sale without an answer holds its seat until someone asks again, and the buyer may never do that. So a job of the host calls `finishOpenSales`, which goes on with every sale that the store lists as unfinished; one that fails does not hold up the others. It calls `finishSale` and never `buySeat`: when the sale was declined a moment ago, that would start a new one and charge a buyer who did not ask.
 
-What time ends by itself, such as a copy that is kept until noon, needs a job too, but no request may depend on it: every decision first brings what it found up to date (`arch-domain`, section 3). The job is for the case that nobody asks. It lists what is due and calls `change` for each, with a decision that does only this, so that the next one in line hears of it. A list that shows such a thing gives what the port found to the same function, and counts afterwards. Otherwise it says that a copy is left, and the next request is refused.
+What time ends by itself, such as a copy that is kept until noon, needs a job too, but no request may depend on it: every decision first brings what it found up to date (`arch-domain`, section 3). The job is for the case that nobody asks, so that the next one in line hears of it. It is one use case, which lists what is due and calls `change` for each with a decision that does only this: `await forEachInTurn(await copies.keptUntil(now), (copy) => copies.change(copy, (found) => keepEnded(found, now)))`. A list that shows such a thing gives what the port found to the same function, and counts afterwards. Otherwise it says that a copy is left, and the next request is refused.
 
 A moment that somebody has to hear of, such as a loan that becomes late or a visit that is over, goes the same way. The job lists what has reached it and was not told yet, and the decision marks the thing as told, in a field such as `toldAt` and not in a status of its own, and brings the event, in one change. So it is told once, however often the job runs and on however many copies of the program.
 
 ## 5. An event is part of the change
 
-An event that is published after the change is lost when publishing breaks, and the next try finds the work done. So the store keeps the events of a change together with it, and one use case sends all of them, whatever their kind:
+An event that is published after the change is lost when publishing breaks, and the next try finds the work done. So the store is an `Outbox` too: it keeps the events of a change together with it, and `publishEvents` from `src/shared/events.ts` sends all of them in their order, whatever their kind.
 
-```typescript
-// application/publish-events.use-case.ts
-import { tell } from "#shared/events";
-import type { TicketsNeeds } from "./tickets.ports";
+A new kind of event is one more type in `TicketsEvent` and one more line among the listeners of the host, without which it does not compile. The store and the job stay as they are. An event leaves the module, so it is plain data: an id is a `string`, and a moment is ISO text.
 
-export async function publishEvents({ sales, listeners }: TicketsNeeds): Promise<void> {
-  for (const stored of await sales.unpublishedEvents()) {
-    await tell(listeners, stored.event);
-    await sales.markPublished(stored);
-  }
-}
-```
-
-A new kind of event is one more type in `TicketsEvent` and one more line among the listeners of the host, without which it does not compile. The table, the job and this use case stay as they are. An event leaves the module, so it is plain data: an id is a `string`, and a moment is ISO text.
-
-An event can go out twice, when marking it breaks. The receiver knows it by its name and `saleId`, so the same name must not come twice for one sale; otherwise give each event an id of its own. A job of the host calls `publishEvents`; no other use case publishes. One event that always fails holds up all later ones: when that can happen, the adapter puts it aside for a person.
+An event can go out twice, when marking it breaks. The receiver knows it by its name and `saleId`, so the same name must not come twice for one sale; otherwise give each event an id of its own. A job of the host calls `publishEvents`; no use case publishes. One event that always fails holds up all later ones: when that can happen, the adapter puts it aside for a person.
 
 ### Connect it to another module
 
@@ -331,7 +313,7 @@ The one exception: when nobody would miss a lost event, the use case publishes i
 - Each function of the door once, when all goes well.
 - Twenty requests at once with `Promise.all`: twenty people for the last one, and twenty times the same request. Count the references that were charged and what is left, not only the answers, and never the calls: a job may ask again at any moment. A test that hangs has a `change` that asks the database outside its transaction.
 - A store that throws at the change after the outside step. Ask again: taken once, finished.
-- A call without an answer: what was taken stays taken, the list shows it, asking again finishes it.
+- A call without an answer: what was taken stays taken, and the job finishes it.
 - A refusal, while the job runs: what was taken is free again, and nothing new was started.
 - What time has ended, asked for before a job has come by.
 - A listener that throws: the event goes out later.

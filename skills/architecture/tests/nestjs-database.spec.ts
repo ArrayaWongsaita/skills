@@ -74,9 +74,11 @@ it.each(["SIGTERM", "SIGINT"] as const)("the built program finishes a sale in pr
   expect((await ask("/health")).status).toBe(200);
   const buying = ask("/sales", { method: "POST", body: JSON.stringify({ showId: `last-${signal}` }), headers: { origin: "https://web.example" } });
   await until(async () => (await fresh.database.orm.tickets.Sale.where({ showId: `last-${signal}` }).first()) !== null);
+  const before = Date.now();
   program.kill(signal);
   const [[code], bought] = await Promise.all([once(program, "exit"), buying]);
   expect([code, bought.status], said()).toEqual([0, 201]);
+  expect(Date.now() - before).toBeLessThan(3_000);
   const { saleId } = (await bought.json()) as { saleId: string };
   expect(await fresh.database.orm.tickets.Sale.where({ id: saleId }).first()).toMatchObject({ status: "paid" });
 }, 30_000);

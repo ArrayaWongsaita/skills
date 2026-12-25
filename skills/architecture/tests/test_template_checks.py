@@ -177,6 +177,8 @@ IMPORTS = {
         f"{ORDERING}/domain/i.rule.ts", USES.format("textFrom", "#shared/http"), "domain-knows-only-domain"),
     "domain tells an event": (
         f"{ORDERING}/domain/j.rule.ts", USES.format("tell", "#shared/events"), "domain-knows-only-domain"),
+    "domain does the work of a job": (
+        f"{ORDERING}/domain/k.rule.ts", USES.format("forEachInTurn", "#shared/jobs"), "domain-knows-only-domain"),
     "value uses an entity": (
         f"{ORDERING}/domain/h.value.ts", USES_TYPE.format("Order", "./order.entity"), "values-know-no-entity"),
     "domain uses a port": (
@@ -244,6 +246,8 @@ ALLOWED_IMPORTS = {
     "src/shared/clock.ports.ts": "export type Clock = { now(): Date };\n",
     f"{ORDERING}/application/probe.ports.ts": USES_TYPE.format("Clock", "#shared/clock.ports"),
     f"{ORDERING}/application/probe.use-case.ts": USES_TYPE.format("BuyProductRequest", "./buy-product.use-case"),
+    f"{ORDERING}/application/job.use-case.ts": USES.format("forEachInTurn", "#shared/jobs"),
+    f"{ORDERING}/application/event.use-case.ts": USES.format("tell", "#shared/events"),
     f"{ORDERING}/domain/probe.rule.spec.ts": """import { randomUUID } from "node:crypto";
 import { inMemoryOrders } from "../infrastructure/in-memory/orders.adapter";
 
@@ -568,15 +572,6 @@ REST_OF_THE_APPLICATION_EXAMPLE = {
     f"{TICKETS}/{IN_MEMORY}": (Path(__file__).parent / "tickets-module" / IN_MEMORY).read_text(encoding="utf-8"),
     f"{TICKETS}/application/sale.view.ts": """export type SaleView = { readonly saleId: string; readonly showId: string; readonly priceSatang: number; readonly receipt: string };
 export type StartedSaleView = { readonly saleId: string };
-export type UnfinishedSaleView = { readonly saleId: string; readonly showId: string };
-""",
-    f"{TICKETS}/application/list-unfinished-sales.use-case.ts": """import type { UnfinishedSaleView } from "./sale.view";
-import type { TicketsNeeds } from "./tickets.ports";
-
-export async function listUnfinishedSales({ sales }: TicketsNeeds): Promise<readonly UnfinishedSaleView[]> {
-  const unfinished = await sales.unfinishedSales();
-  return unfinished.map(({ id, showId }) => ({ saleId: id, showId }));
-}
 """,
 }
 EXAMPLE_IN_THE_SKILL = (ARCH_DIR / "readable-code" / "SKILL.md").read_text(encoding="utf-8").partition("```typescript\n")[2].partition("```")[0]

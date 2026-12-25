@@ -4,7 +4,7 @@
   "bd2c57b200b81bc9990fc62779ed3e6edba52e317e42ba68b7a083a665486a6a",
   "acc463d460df66bbac8073acc1430e2aa106f320f269db66c2338df8a9f0adce",
   "1e8b76a6c91ffed06fedf1a01085b8ce1a8a7a823ce5e1593bc4a5f9965361e8",
-  "106dac2ef38b500fc813bc263bc36d57e1287e0c18b5a0381f7fe83273604a42"
+  "b2e71beb49abc6620718fdfb6d208bb1b3993a6edf37a4003f9bc2a6b4fafe15"
  ],
  ".gitattributes": [
   "1edfbbb5e0208f508c413fdfc4f67d2068a2ceab0b4f60210658c919e77b95f7"
@@ -20,7 +20,7 @@
   "b55572f027b0a5b5c6e17c969a1403c5ceeda1396f6cf1b15ed6aa7b9fbf7879",
   "fd782acea833506854b5db3c6f5d30dffae4621b42c8936bb0318e4178707d95",
   "925a88736c5784c95dcedc4f3e6a3cf8e4cf252fb3cbc4edb786f85138ecab79",
-  "bd8abe8cb918ed576023c85d1a79d29ff9bac0f438ef433fdb85aac344579f04"
+  "502dab178857001ee1fc32e5d552e562e738798cf926a55ef083279ea687447c"
  ],
  "cspell.json": [
   "db3c1114e8e4101e8af1d69cc009beda67fbebfb857ee8f41d232ad798ee2019"
@@ -54,7 +54,7 @@
  "scripts/check-file-names.mjs": [
   "b2ef9abb3719a7f985d7ae2dc018c7cef9ca7fbaf0d8e9e4fa52af8ffde4702f",
   "fc3f3509e815dbd5257a026d1d98a696b8a6e9ccbb93d0e90e26e676dacb9ee1",
-  "edf8feb5cdbda08d09c1c9ae09635c25d13f18edc32d142694bc4b9ee5f53a8b"
+  "f602039613de9ebe229f41db2c82aacc0734c9f6a14ff819ba448e331b955818"
  ],
  "scripts/house-rules.mjs": [
   "16ac8f94ccadf57715b4cfcadcc90c6aed40a53b31ddf8d916e1f94c81af3f2d",
@@ -64,10 +64,10 @@
   "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
  ],
  "src/shared/events.spec.ts": [
-  "45940c477b970df86abb23a1ab8cf2fd0ea74a933531a9d4398cc392905a102e"
+  "faeba884ea586fcd98b0fa794215ebaf27ab8e54c1b7baf6718e4459f3ea37b2"
  ],
  "src/shared/events.ts": [
-  "f525153132c5df74f8aec276475f13cdd197081b5337e3697e80a1686f950635"
+  "435e63cebac44e6b624ff388a66b7b65cbcf35becdf03361ed93fb6cb738d09f"
  ],
  "src/shared/http.spec.ts": [
   "76224153247dc7778e1f2d8b2b88cdda7352f47c22f931725363d2b66b4dd845",
@@ -85,6 +85,12 @@
  "src/shared/identifier.ts": [
   "cce7bd83ef56e1245088c9561e994194f8bd37f15c21df294a65de38e399cd29",
   "471e10ab5a32070030ee15b895065ca8b9d3b1be89aa1b74f9fdefffa3be7625"
+ ],
+ "src/shared/jobs.spec.ts": [
+  "043efcabd448305dcd2064622d55fafdca790e71dbfebd13018e9fc01677a48f"
+ ],
+ "src/shared/jobs.ts": [
+  "f52753ed86ccf0c8d646381e19d9be28f4eeef490808b59cf76c2506c62617a4"
  ],
  "src/shared/predicates/is-missing.predicate.spec.ts": [
   "7d455ba83dcbd99e6a1f2d470844a54ecb056649437dde3481a45c06912a2ea9"

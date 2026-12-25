@@ -23,8 +23,8 @@ Two files come with it. Use them as they are; a change there changes every route
 
 | File | Gives |
 |---|---|
-| `src/shared/nestjs-responses.ts` | `endpointsOf` (a table becomes a controller), `Public`, `SignedInId`, `cookieIn` |
-| `src/hosts/nestjs-server.host.ts` | `createServer`, `startJobs`, `runOnce`, `forEachInTurn`, `stopOnSignal` |
+| `src/shared/nestjs-responses.ts` | `endpointsOf` (a table becomes a controller), `byCookie`, `cookieIn`, `Public`, `SignedInId` |
+| `src/hosts/nestjs-server.host.ts` | `createServer`, `runServer`, `stopOnSignal`, `startJobs`, `runOnce` |
 
 NestJS 12 is newer than what you remember. Look in the `.d.ts` files of the installed packages before you use something that is not on this page.
 
@@ -60,7 +60,7 @@ export const rewardsRoutes = {
 } satisfies RoutesOf<Rewards>;
 ```
 
-- **Leave out what only the program itself may ask,** such as `finishSale`, `publishEvents` and `addPoints`. Without a row nobody can reach it.
+- **Leave out what only the program itself may ask,** such as `finishOpenSales`, `publishEvents` and `addPoints`. Without a row nobody can reach it.
 - **Do not write a controller that passes a request on.** The table does that, with the sign-in, the reading and the statuses.
 - **The status** is the one thing in a table that no tool checks:
 
@@ -81,9 +81,9 @@ import type { IncomingHttpHeaders } from "node:http";
 import { Controller, Header, Headers, HttpCode, Inject, Post } from "@nestjs/common";
 import { rewardsRoutes } from "#modules/rewards/presentation/http/rewards.http";
 import { ticketsRoutes } from "#modules/tickets/presentation/http/tickets.http";
-import { cookieIn, endpointsOf } from "#shared/nestjs-responses";
+import { byCookie, cookieIn, endpointsOf } from "#shared/nestjs-responses";
 import type { createBoxOffice } from "./box-office.modules";
-import { createServer, forEachInTurn, type Job } from "./nestjs-server.host";
+import { createServer, type Job } from "./nestjs-server.host";
 
 type BoxOffice = ReturnType<typeof createBoxOffice>;
 export type Sessions = { personOf(token: string): Promise<string | null>; end(token: string): Promise<void> };
@@ -94,19 +94,14 @@ export function createBoxOfficeServer({ boxOffice: { tickets, rewards }, session
     ...settings,
     controllers: [endpointsOf("Tickets", tickets, ticketsRoutes), endpointsOf("Rewards", rewards, rewardsRoutes), SignOutController],
     providers: [{ provide: SESSIONS, useValue: sessions }],
-    signIn: {
-      async signedInIdOf(headers) {
-        const token = cookieIn(headers, "session");
-        return token === null ? null : sessions.personOf(token);
-      },
-    },
+    signIn: byCookie("session", (token) => sessions.personOf(token)),
   });
 }
 
 export function boxOfficeJobs({ tickets }: BoxOffice, everyMilliseconds = 1_000): readonly Job[] {
   return [
     { name: "send events", everyMilliseconds, run: () => tickets.publishEvents() },
-    { name: "finish sales", everyMilliseconds, run: async () => forEachInTurn(await tickets.listUnfinishedSales(), ({ saleId }) => tickets.finishSale({ saleId })) },
+    { name: "finish open sales", everyMilliseconds, run: () => tickets.finishOpenSales() },
   ];
 }
 
@@ -170,7 +165,7 @@ The last line matters: when ann's own request is refused, the one of ben proves 
 
 What has to happen without a request is a list of jobs in the host: sending the events, and finishing what was left open.
 
-- **A server that is always on:** `startJobs(jobs)`. A job starts again some time after its last run has ended, and one that throws is logged and runs again. No controller starts one.
+- **A server that is always on:** `runServer` starts them. A job starts again some time after its last run has ended, and one that throws is logged and runs again. No controller starts one.
 - **A platform where timers stand still between two requests,** such as Vercel: `waitUntil(runOnce(jobs))` for what a request left behind, because a bare `runOnce` may stop halfway. For the rest a schedule calls an ordinary `@Public()` route in the host, which compares the `Authorization` header with a secret from the environment, and refuses when that secret is empty. This follows the documentation of the platform; nobody has tried it with this skill, so say that in the report.
 - **Several copies of the program** can all run the jobs, because a receiver remembers the reference of an event. It is only double work. With PostgreSQL, one copy at a time does it when the job runs inside this lock. Each locked job keeps one connection for itself while it runs, and its work needs another. So the pool must have more connections than there are locked jobs, or they wait for each other for ever.
 
@@ -200,10 +195,10 @@ import { prismaSessions } from "#modules/accounts/infrastructure/prisma/sessions
 import { prismaPoints } from "#modules/rewards/infrastructure/prisma/points.adapter";
 import { cardPayments } from "#modules/tickets/infrastructure/external/payments.adapter";
 import { prismaSales } from "#modules/tickets/infrastructure/prisma/sales.adapter";
-import { openDatabase } from "../prisma/database";
+import { openDatabase, ping } from "../prisma/database";
 import { createBoxOffice } from "./box-office.modules";
 import { boxOfficeJobs, createBoxOfficeServer } from "./nestjs-box-office.host";
-import { startJobs, stopOnSignal } from "./nestjs-server.host";
+import { runServer, stopOnSignal } from "./nestjs-server.host";
 
 const { DATABASE_URL = "", PORT = "3000", WEB_APP } = process.env;
 
@@ -217,20 +212,15 @@ const boxOffice = createBoxOffice({
 const server = await createBoxOfficeServer({
   boxOffice,
   sessions: createAccounts({ sessions: prismaSessions(database) }),
-  isHealthy: async () => void (await database.execute(database.raw.sql`select 1`.affectedCount().build())),
+  isHealthy: () => ping(database),
   trustedOrigins: WEB_APP ? [WEB_APP] : [],
 });
-await server.listen(Number(PORT));
-const jobs = startJobs(boxOfficeJobs(boxOffice));
-
-stopOnSignal(async () => {
-  await server.close();
-  await jobs.stop();
-  await database.close();
-});
+const running = await runServer(server, { port: Number(PORT), jobs: boxOfficeJobs(boxOffice), closeLast: () => database.close() });
+stopOnSignal(running.close);
 ```
 
-- **The order of the stop** matters: the server finishes the requests in progress, then the jobs end, then the database closes. `jobs.stop()` gives a stuck job 10 seconds, names it in the log and goes on. `stopOnSignal` ends the program after 20 seconds with exit code 1, whatever still hangs, so the platform has to wait longer than that before it kills it. A stream that stays open has to end itself.
+- **`close`** takes no new request, finishes those in progress and the jobs, and then closes the database. A job that is stuck gets 10 seconds, stands in the log and is left behind. `stopOnSignal` ends the program after 20 seconds with exit code 1, whatever still hangs, so the platform has to wait longer than that before it kills it. A stream that stays open has to end itself.
+- **A program or a test that needs an address** gets it from `runServer` as well: `{ url, close }`, on a free port when none is given.
 - **A stand-in** for something that does not exist yet, such as the payment service or the sign-in, is named `pretended…`, logs a warning when the program starts, and stands in the report. Otherwise it reaches real users, and nobody has noticed.
 - **Build:** Node cannot run these sources directly. Put into `package.json`, and add `dist/` to `.gitignore`:
 

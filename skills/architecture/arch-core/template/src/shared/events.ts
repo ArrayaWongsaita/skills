@@ -7,6 +7,22 @@ export type ListenersOf<Event extends Named> = {
   readonly [Name in Event["name"]]: (event: Extract<Event, { readonly name: Name }>) => Promise<unknown>;
 };
 
+/** The events that a store has saved together with the change that brought them, and that still have to go out. */
+export type Outbox<Event> = {
+  /** In the order in which they happened. */
+  unpublishedEvents(): Promise<readonly StoredEvent<Event>[]>;
+  markPublished(stored: StoredEvent<Event>): Promise<void>;
+};
+export type StoredEvent<Event> = { readonly position: number; readonly event: Event };
+
+/** Sends every event that waits. One that fails stays, and so do all later ones. */
+export async function publishEvents<Event extends Named>(outbox: Outbox<Event>, listeners: ListenersOf<Event>): Promise<void> {
+  for (const stored of await outbox.unpublishedEvents()) {
+    await tell(listeners, stored.event);
+    await outbox.markPublished(stored);
+  }
+}
+
 /** Throws when a listener answers with a refusal, so that the event stays and goes out again. `Promise.all` gives several answers. */
 export async function tell<Event extends Named>(listeners: ListenersOf<Event>, event: Event): Promise<void> {
   const listener = listeners[event.name as Event["name"]] as (event: Event) => Promise<unknown>;

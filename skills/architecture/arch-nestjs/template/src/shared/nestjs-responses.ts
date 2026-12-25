@@ -14,6 +14,16 @@ const signedInIds = new WeakMap<object, string>();
 export type SignIn = { signedInIdOf(headers: Headers): Promise<string | null> };
 type Headers = Readonly<Record<string, string | string[] | undefined>>;
 
+/** The usual sign-in: a cookie carries the token of a session. */
+export function byCookie(name: string, personOf: (token: string) => Promise<string | null>): SignIn {
+  return {
+    async signedInIdOf(headers) {
+      const token = cookieIn(headers, name);
+      return token === null ? null : personOf(token);
+    },
+  };
+}
+
 /** The value as it was sent, or null when the cookie is missing or empty. */
 export function cookieIn(headers: Headers, name: string): string | null {
   const cookies = String(headers["cookie"] ?? "").split(";").map((cookie) => cookie.trim());

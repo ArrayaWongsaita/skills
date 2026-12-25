@@ -17,6 +17,11 @@ export function databaseThrough(connections: { readonly url: string; readonly po
   return postgres({ contract: contractFromJson<Contract>(contractJson), ...connections });
 }
 
+/** Throws when the database does not answer. */
+export async function ping(database: Database): Promise<void> {
+  await database.execute(database.raw.sql`select 1`.affectedCount().build());
+}
+
 /**
  * Runs `work` in one transaction. Another call that has a name in common waits until it has ended, also in another copy of
  * the program. When `work` throws, nothing of it is stored.

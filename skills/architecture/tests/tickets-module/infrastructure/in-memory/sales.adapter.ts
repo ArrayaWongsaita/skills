@@ -1,11 +1,12 @@
+import type { StoredEvent } from "#shared/events";
 import { isAccepted } from "#shared/result";
-import type { Sales, StoredEvent } from "../../application/tickets.ports";
-import type { PayingSale, Sale, SaleId, Show, ShowId } from "../../domain/sale.entity";
+import type { Sales } from "../../application/tickets.ports";
+import type { PayingSale, Sale, SaleId, Show, ShowId, TicketsEvent } from "../../domain/sale.entity";
 
 export function inMemorySales(initialShows: readonly Show[] = []): Sales {
   const shows = new Map<ShowId, Show>(initialShows.map((show) => [show.id, show]));
   const sales = new Map<SaleId, Sale>();
-  const unpublished = new Set<StoredEvent>();
+  const unpublished = new Set<StoredEvent<TicketsEvent>>();
   let position = 0;
 
   return {

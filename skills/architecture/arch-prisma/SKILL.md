@@ -202,7 +202,7 @@ return z.array(RankedSale).parse(await database.query(ranked));
 
 ## 5. The host opens it once
 
-In `src/hosts/<system>.modules.ts`, `openDatabase(url)` stands where the stores are opened, and each adapter gets the result. Nothing opens a connection when a file is imported. The host takes the address as an argument or from `DATABASE_URL`, and closes the database when the program ends. `openDatabase(url, 20)` allows more than the 10 connections of one copy; all copies together must stay below the limit of the server.
+In `src/hosts/<system>.modules.ts`, `openDatabase(url)` stands where the stores are opened, and each adapter gets the result. Nothing opens a connection when a file is imported. The host takes the address as an argument or from `DATABASE_URL`, and closes the database when the program ends. `ping(database)` throws when it does not answer, for the health check of a server. `openDatabase(url, 20)` allows more than the 10 connections of one copy; all copies together must stay below the limit of the server.
 
 ## 6. Tests on the real database
 

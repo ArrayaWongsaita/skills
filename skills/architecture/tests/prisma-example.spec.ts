@@ -6,7 +6,7 @@ import { prismaSales } from "#modules/tickets/infrastructure/prisma/sales.adapte
 import type { Sale } from "#modules/tickets/domain/sale.entity";
 import { rankedSales } from "#modules/tickets/infrastructure/prisma/ranked-sales.adapter";
 import { accept, isAccepted } from "#shared/result";
-import { aloneWith, openDatabase, type Database } from "../src/prisma/database";
+import { aloneWith, openDatabase, ping, type Database } from "../src/prisma/database";
 import { freshDatabase } from "../src/prisma/test-database";
 
 const fresh = freshDatabase();
@@ -79,6 +79,8 @@ it("tells PostgreSQL to end a transaction whose program is gone, and only that o
 it("throws when the database is gone", async () => {
   const elsewhere = openDatabase("postgresql://postgres:x@127.0.0.1:1/nothing");
   await expect(ticketsOn(elsewhere).door.buySeat({ buyerId: "ann", showId: "opera" })).rejects.toThrow();
+  await expect(ping(elsewhere)).rejects.toThrow();
+  await expect(ping(fresh.database)).resolves.toBeUndefined();
   await elsewhere.close();
 });
 

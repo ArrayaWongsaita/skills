@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tell, type ListenersOf } from "#shared/events";
+import { publishEvents, tell, type ListenersOf, type Outbox } from "#shared/events";
 import { accept, reject } from "#shared/result";
 
 type Placed = { readonly name: "order-placed"; readonly orderId: string };
@@ -27,5 +27,32 @@ describe("tell", () => {
 
   it("is content with every other answer", async () => {
     for (const answer of [undefined, null, 7, accept(1), [], { accepted: false }]) await expect(tell(answering(answer), placed)).resolves.toBeUndefined();
+  });
+});
+
+describe("publishEvents", () => {
+  function outboxWith(...orderIds: string[]) {
+    const waiting = orderIds.map((orderId, index) => ({ position: index + 1, event: { name: "order-placed", orderId } as Placed }));
+    const outbox: Outbox<Placed> = {
+      unpublishedEvents: async () => [...waiting],
+      markPublished: async (stored) => void waiting.splice(waiting.findIndex(({ position }) => position === stored.position), 1),
+    };
+    return { outbox, left: () => waiting.map(({ event }) => event.orderId) };
+  }
+
+  it("sends every stored event once, in its order", async () => {
+    const heard: string[] = [];
+    const { outbox, left } = outboxWith("o-1", "o-2");
+    const listeners: ListenersOf<Placed> = { "order-placed": async ({ orderId }) => heard.push(orderId) };
+    await publishEvents(outbox, listeners);
+    await publishEvents(outbox, listeners);
+    expect([heard, left()]).toEqual([["o-1", "o-2"], []]);
+  });
+
+  it("keeps an event that fails, and all later ones", async () => {
+    const { outbox, left } = outboxWith("o-1", "o-2", "o-3");
+    const full: ListenersOf<Placed> = { "order-placed": async ({ orderId }) => (orderId === "o-2" ? reject("is-full") : accept(1)) };
+    await expect(publishEvents(outbox, full)).rejects.toThrow("order-placed was refused: is-full");
+    expect(left()).toEqual(["o-2", "o-3"]);
   });
 });

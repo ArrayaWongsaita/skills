@@ -31,7 +31,7 @@ Commit what the script brought by itself, also for a stack, before you write a l
 ## What the project gets
 
 - `docs/architecture/contract.md`: the rules. Read it before you write or move a file.
-- `src/shared/`: `words.ts` (`isMissing`, `isPresent`, `isBlank`, `isEmpty`, `not`), `result.ts` (`accept`, `reject`, `isAccepted`, `isRejected`), `identifier.ts`, `events.ts` (`tell`, `ListenersOf`) and `http.ts` (the parts of a route table, `RoutesOf` and others), each with a test.
+- `src/shared/`: `words.ts` (`isMissing`, `isPresent`, `isBlank`, `isEmpty`, `not`), `result.ts` (`accept`, `reject`, `isAccepted`, `isRejected`), `identifier.ts`, `events.ts` (`publishEvents`, `Outbox`, `ListenersOf`), `jobs.ts` (`forEachInTurn`) and `http.ts` (the parts of a route table, `RoutesOf` and others), each with a test.
 - `pnpm check`, which stops at the first check that fails:
 
 | Check | Looks at |
