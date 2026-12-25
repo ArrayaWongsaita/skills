@@ -424,6 +424,12 @@ IN_A_RULE = {
         "export function atNoon(day: Date): Date {\n  day.setUTCHours(12);\n  return day;\n}",
     ],
     "Mark the field readonly": ["export type Line = { count: number };"],
+    "nobody notices that it was forgotten": [
+        "export type Found = { readonly closedDay?: string | null };",
+        "export type Found = { readonly courts: readonly { readonly closedDay?: string }[] };",
+        "export const settled = (charge: string, closedDay?: string): string => [charge, closedDay].join();",
+        "export const settled = ({ charge }: { readonly charge?: string }): string => String(charge);",
+    ],
     "Write readonly before the list": [
         "export type Cart = { readonly notes: string[] };",
         "export type Cart = { readonly notes: readonly string[][] };",
@@ -530,11 +536,13 @@ export class Qty {}
 
 export type Line = { count: number };
 
+export type Found = { readonly closedDay?: string };
+
 export const isOpen = ({ paid }: { readonly paid: boolean }): boolean => !paid;"""
 FAULTY = faulty_files() | {
     f"{file.removeprefix('src/')}, {expected}": (file, IN_EVERY_KIND, expected)
     for files, messages in [
-        (DOMAIN_FILES + APPLICATION_FILES, ["start it with 'Why:'", "readonly type", "Write not(...)"]),
+        (DOMAIN_FILES + APPLICATION_FILES, ["start it with 'Why:'", "readonly type", "Write not(...)", "nobody notices that it was forgotten"]),
         (DOMAIN_FILES, ["Mark the field readonly"]),
     ]
     for file in files
@@ -609,7 +617,7 @@ export function longNames(names: readonly string[]): readonly string[] {
   return found;
 }
 
-export function planName({ isTrial = false }: { readonly isTrial?: boolean }): string {
+export function planName({ isTrial }: { readonly isTrial: boolean }): string {
   if (isTrial) return "trial";
   return "full";
 }
@@ -618,7 +626,7 @@ export type Plan = "trial" | "full";
 export const plansIn = (names: readonly string[]): readonly Plan[] => names as readonly Plan[];
 export const priceList = (prices: unknown): Readonly<Record<Plan, number>> => prices as Record<Plan, number>;
 
-export type Address = { readonly street: string; readonly floor?: number };
+export type Address = { readonly street: string; readonly floor: number | null };
 export const STATUSES = ["open", "paid"] as const;
 export const GREETING = "wow! === null ? : ??";
 
@@ -636,7 +644,10 @@ export type LoanView = { readonly daysAfter: string };
 
 export const viewLoan = (loan: Loan): LoanView => ({ daysAfter: daysAfter(loan.dueAt, 1).toISOString() });
 """,
-    f"{ORDERING}/application/allowed.use-case.ts": 'export const greet = (): Promise<string> => Promise.resolve("hello");\n',
+    f"{ORDERING}/application/allowed.use-case.ts": """export type GreetRequest = { readonly name?: string; readonly friends: readonly { readonly nickname?: string }[] };
+
+export const greet = ({ name }: GreetRequest): Promise<string> => Promise.resolve(["hello", name].join());
+""",
     f"{ORDERING}/infrastructure/in-memory/allowed.adapter.ts": "export const name = (text?: string) => text?.trim() ?? process.env.NAME;\n",
 }
 

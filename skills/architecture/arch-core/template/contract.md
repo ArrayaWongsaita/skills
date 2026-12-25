@@ -60,6 +60,7 @@ The core is `domain/` and `application/`, with two kinds of file from `src/share
 | A view | Plain data: no domain type and no `Date` |
 | A port | What loads, saves or calls something returns a promise, so that a database or another server fits behind it. A clock and an id source answer at once |
 | The core | No class, and no value that is kept between two calls |
+| The core | No `?` on a field or a parameter, except in a type named `…Request`. What may be missing is `\| null`, so nobody leaves it out without knowing |
 | The core | No `throw`, clock, randomness, network, `process`, console or timer: ask for it through a port |
 | The core | No `!`, `!==`, comparison with `null`, `undefined`, `true` or `false`, comparison inside `not(...)`, `? :`, `??`, `?.`, mixed `&&` and `\|\|`, unnamed compound `if`, counting loop, or true/false parameter |
 | The core | Whole words in names, and no import renamed with `as`. At most 3 parameters and 2 levels of nesting |
@@ -88,7 +89,7 @@ Each thing is tested once, in the lowest place where it can go wrong:
 | a query: a join, an order, nothing found | the `.spec` of its adapter |
 | a route: one accepted request, and who may not ask | a whole host, in `test/` |
 
-What a lower place shows is not asked again in a higher one. The status of a refusal stands in the route table.
+Every change brings its tests, and they stay. What a lower place shows is not asked again in a higher one. The status of a refusal stands in the route table.
 
 ## Stacks
 

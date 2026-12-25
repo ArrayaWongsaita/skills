@@ -30,6 +30,7 @@ const wordsOverSymbols = [
 const coreStaysPure = [
   avoid("ClassDeclaration, ClassExpression", "Write a readonly type and functions that return a new value."),
   avoid(":matches(Program, ExportNamedDeclaration) > VariableDeclaration[kind!='const']", "Keep nothing between two calls: take the value as an argument and return the new one."),
+  avoid("TSPropertySignature[optional=true]:not(TSTypeAliasDeclaration[id.name=/Request$/] *), :function > :matches(Identifier, ObjectPattern).params[optional=true]", "Write '| null' instead of '?': with '?' nobody notices that it was forgotten. Only a type named ...Request may have one."),
   avoid("ThrowStatement", "Return reject(...). Only the outer layers throw, when something is broken."),
   avoid("NewExpression[callee.name='Date'][arguments.length=0], CallExpression[callee.name='Date']", "Take the time from the clock port and pass it in."),
   avoid("MemberExpression[object.name='Date'][property.name='now']", "Take the time from the clock port and pass it in."),
