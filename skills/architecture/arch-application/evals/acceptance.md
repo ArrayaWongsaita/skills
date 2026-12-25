@@ -97,7 +97,25 @@ files unchanged. These runs had an earlier text of the skill, which did not say 
   refuse.
 - **`wallet`** got no added status, list, event or job. It has 387 and 413 lines without tests; the runs without the skill have 301 and 367.
   `enrolment` has 560 and 591 (without: 529 and 680), `rewards` 640 and 476 (without: 436 and 355).
-- **Not tested in these runs:** the job during a declined request. By reading, all four modules can then start a new purchase, as the example
-  did at that time.
+- **The job during a declined request,** tested later in the same modules: it starts a new purchase in 92 of 3,000 orders in both `enrolment`
+  runs, and in 106 and 111 in the `rewards` runs, where the customer had got points in between. The example did the same at that time.
 - Most reports are in Thai and one has two parts in Arabic, although the tasks are in English. OpenCode seems to read instructions from outside
   the project too, so the runs were not fully isolated.
+
+## Results with the final text
+
+2026-12-25, the same model and messages, one run each of `enrolment` and `rewards`. The text was not changed after these runs.
+
+- Both passed `pnpm check` and left the protected files unchanged. They have 503 and 680 lines without tests.
+- None of the faults in the tables above is left, with two plain requests and in 3,000 random orders. A second request after success is
+  refused in both. Both read the guard first, split starting from finishing, and tell the host to finish by the id.
+- `rewards` guards two limits, the stock and once a day, with a version each.
+- The job during a declined `enrolment`: right in all 3,000 orders.
+- **Left over, in `rewards`:** points can be lost. `points` remembers a reference that it has spent, but not one that it has refused. When the
+  first request and the job finish the same exchange at once, and the customer gets points between their two calls, one is refused and the
+  other spends. If the refusal is saved first, the exchange is declined and the points are gone. When this timing was forced, it happened in
+  2,448 of 3,000 orders. With a `points` that also remembers the refusal, no points were lost. The text asks only whether the outside does
+  nothing twice, not whether it keeps a refusal. `points` has `returnPoints`, which could undo the spending; the module does not use it.
+- Also in `rewards`: when both finish a refused exchange at once, one of them can throw "the daily claim is gone", because the other has just
+  given it back. That was so in 617 of 3,000 orders. The data stays right, but the caller gets an error instead of the refusal.
+- `enrolment` refuses the second request without the id and the receipt in the details, although the text asks for them.

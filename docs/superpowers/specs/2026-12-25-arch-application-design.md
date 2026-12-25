@@ -103,4 +103,6 @@ With the four runs above that makes 12, the number the owner allowed.
 
 ## Limits
 
+An outside step that does not remember a refusal is not covered: two requests that finish the same thing at once can get different answers, and what was taken is lost when the refusal is saved first. The last `rewards` run showed it, after the text was fixed. See `evals/acceptance.md`.
+
 One model and few runs. The faults were provoked in memory and in one process; only the `wallet` trial ran on SQLite. The runs show that the skill can be followed, not how often.
