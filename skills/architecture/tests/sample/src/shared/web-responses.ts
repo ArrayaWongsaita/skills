@@ -1,7 +1,6 @@
-import { refusalBody, type StatusByReason } from "#shared/http";
-import { isRejected, type Result } from "#shared/result";
+import { answerTo, type AnyRoute } from "#shared/http";
 
-export function respondWith<Value, Reason extends string>(result: Result<Value, Reason>, rejected: StatusByReason<Reason>): Response {
-  if (isRejected(result)) return Response.json(refusalBody(result), { status: rejected[result.reason] });
-  return Response.json(result.value);
+export function respondWith(route: AnyRoute, answer: unknown): Response {
+  const { status, body } = answerTo(route, answer);
+  return status === 204 ? new Response(null, { status }) : Response.json(body, { status });
 }

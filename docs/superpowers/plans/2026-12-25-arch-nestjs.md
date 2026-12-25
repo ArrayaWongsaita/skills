@@ -38,7 +38,7 @@ The branch starts from `main` after pull request #77 is merged, or from its bran
 - Modify: `contract-versions.json`, `arch-core/template-versions.json`, the five `reviewed-against.json`
 
 **Interfaces, produced for Task 3:**
-- `type Reader<Value> = (field: unknown) => Value`; `text`, `number`, `numberInText`, `yesOrNo`, `optional(read)`, `orNone(read)`, `listOf(read)`, `fields<Value>({ … })`
+- `type Reader<Value> = { inBody(field): Value; inAddress(given): Value }`; `text`, `number`, `yesOrNo`, `optional(read)`, `orNone(read)`, `listOf(read)`, `fields<Value>({ … })`
 - `type Source<Value>`; `fromSignIn`, `fromPath`: `Source<string>`; `fromQuery(read)`, `fromBody(read)`
 - `type Route<Ask>`, `type RoutesOf<Module>`, `type AnyRoute`
 - `type Asked = { signedInId: string; path; query; body }`, each of the last three a record of unknown fields
@@ -48,7 +48,7 @@ The branch starts from `main` after pull request #77 is merged, or from its bran
 - `faultsOf(routes: Record<string, AnyRoute | undefined>): string[]`
 - `notSignedIn = { reason: "not-signed-in" }`
 
-- [ ] Write the failing tests in `http.spec.ts`: each reader with a right, a wrong, a missing and a `null` field; `numberInText` gives `NaN` for `""`, `" "`, `["1", "2"]` and `"2x"`; `requestFrom` takes the id from the sign-in although the body has a field of that name; `answerTo` gives 201, 200, 204 and the refusal with its details, hands on a plain answer with a field `accepted`, and throws for a reason without a status.
+- [ ] Write the failing tests in `http.spec.ts`: each reader with a right, a wrong, a missing and a `null` field; `number` in an address gives `NaN` for `""`, `" "`, `["1", "2"]` and `"2x"`; `requestFrom` takes the id from the sign-in although the body has a field of that name; `answerTo` gives 201, 200, 204 and the refusal with its details, hands on a plain answer with a field `accepted`, and throws for a reason without a status.
 - [ ] Write the failing tests for `faultsOf`, one for each row of the spec's right-hand column, plus a right table that gives `[]`. Compare whole messages, such as `showSale: saleId comes from the path, but "/sales/:id" has no :saleId`.
 - [ ] Write the failing tests in `test_template_checks.py`: one table for each row of the spec's left-hand column does not compile, and the message names the field or the reason.
 - [ ] Run them: `uv run --no-project --python 3.12 --with pytest pytest skills/architecture/tests/test_template_checks.py -q`. Expected: the new ones fail.

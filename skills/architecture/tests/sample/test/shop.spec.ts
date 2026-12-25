@@ -5,7 +5,7 @@ const buy = createShopSite()["POST /orders"];
 
 it("sells a product", async () => {
   const response = await buy({ productId: "book", quantity: 2 });
-  expect([response.status, await response.json()]).toMatchObject([200, { totalSatang: 3000 }]);
+  expect([response.status, await response.json()]).toMatchObject([201, { totalSatang: 3000 }]);
 });
 
 it("refuses a body with the wrong types instead of guessing", async () => {

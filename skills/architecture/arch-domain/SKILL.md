@@ -31,7 +31,7 @@ Every "me" goes into your final report (step 6).
 
 ## 2. A checked value has its own type
 
-`numberFrom` in `src/shared/http.ts` gives `NaN` for anything that is not a number, and `<`, `>` and `===` with `NaN` are always false, so `if (seats > MOST_SEATS)` lets it pass. Say what is allowed, in one `…From` function:
+A route table reads a field with `number`, which gives `NaN` for anything that is not a number, and `<`, `>` and `===` with `NaN` are always false, so `if (seats > MOST_SEATS)` lets it pass. Say what is allowed, in one `…From` function:
 
 ```typescript
 // seat-count.value.ts

@@ -73,7 +73,7 @@ New in `src/shared/http.ts`; everything that is there stays:
 |---|---|
 | `RoutesOf<Module>` | The type of a table. Keys are functions of the module's door; one without a route cannot be reached |
 | `fromSignIn`, `fromPath`, `fromQuery(read)`, `fromBody(read)` | Where a field of the request comes from. It has the same name on both sides |
-| `text`, `number`, `numberInText`, `yesOrNo`, `optional(read)`, `orNone(read)`, `listOf(read)`, `fields({…})` | How it is read. What does not fit becomes a value that the domain refuses. `optional` is for a field that may be missing, `orNone` for `null` with a meaning of its own |
+| `text`, `number`, `yesOrNo`, `optional(read)`, `orNone(read)`, `listOf(read)`, `fields({…})` | How it is read. What does not fit becomes a value that the domain refuses. `optional` is for a field that may be missing, `orNone` for `null` with a meaning of its own. Each reader knows JSON and the text of an address, so `fromQuery(number)` is right |
 | `openTo` | Missing: a sign-in is needed, and the function is told who asks. `"everyone"`: no sign-in. `"everyone who is signed in"`: a sign-in is needed, but the function is not told who asks |
 | `requestFrom(route, asked)`, `answerTo(route, answer)`, `faultsOf(routes)` | For the code of a stack: the request, the status with the body, and what is wrong with a table |
 | `notSignedIn` | The body of the 401 |
@@ -84,6 +84,7 @@ New in `src/shared/http.ts`; everything that is there stays:
 | a field that is missing, unknown or of the wrong type | a field from the body of a `GET` |
 | a function that the module does not have | a route open to everyone that takes a field from the sign-in |
 | `refuses: "nothing"` for a function that can refuse | a route that never says who asks, without `openTo` |
+| an optional field that is read without `optional(…)` | an address that comes twice, or a status outside 400 to 499 |
 
 Changes in the text of the contract, section HTTP: the paragraph about the status table describes the route table; a table stays the first choice, and `StatusByReason` with `fieldsOf` stays for a route that a table cannot say. The table of answers gets one row: not signed in, 401, `not-signed-in`. Success is 201 for `POST`, 200 for the others, 204 when there is nothing to say. MINOR, because existing projects stay valid. All five skills are reviewed against it.
 
@@ -175,5 +176,6 @@ Not tried: Vercel itself, `GET /health`, a file upload, and a long-lived connect
 1. The table goes into `src/shared/http.ts`, not into a new file, so the file-name checker stays as it is.
 2. A field has the same name in HTTP and in the request of the use case. A request of another shape gets an ordinary controller.
 3. `fromQuery` takes a reader, like `fromBody`. In the trial it read text only.
+   Changed after the review of contract 1.1: a separate `numberInText` is gone, because a reader that is wrong for its place could be chosen.
 4. `GET /health` is part of the template, because no module owns it.
 5. `arch-application` gets the event example, although this is the NestJS skill.

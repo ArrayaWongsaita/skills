@@ -1,9 +1,14 @@
+import { requestFrom } from "#shared/http";
 import { respondWith } from "#shared/web-responses";
-import type { Ordering } from "../../ordering.public-api";
-import { buyProductRequestFrom, orderingStatuses } from "../http/ordering.http";
+import type { BuyProductRequest, Ordering } from "../../ordering.public-api";
+import { orderingRoutes } from "../http/ordering.http";
 
-export function orderingRoutes(ordering: Ordering) {
+export function orderingSite(ordering: Ordering) {
+  const { buyProduct } = orderingRoutes;
   return {
-    "POST /orders": async (body: unknown) => respondWith(await ordering.buyProduct(buyProductRequestFrom(body)), orderingStatuses),
+    [buyProduct.route]: async (body: unknown) => {
+      const request = requestFrom(buyProduct, { signedInId: "", path: {}, query: {}, body });
+      return respondWith(buyProduct, await ordering.buyProduct(request as BuyProductRequest));
+    },
   };
 }

@@ -9,6 +9,11 @@
    "version": "1.0.0",
    "hash": "fd782acea833506854b5db3c6f5d30dffae4621b42c8936bb0318e4178707d95",
    "note": "layers outside, files by subject, stacks register themselves"
+  },
+  {
+   "version": "1.1.0",
+   "hash": "925a88736c5784c95dcedc4f3e6a3cf8e4cf252fb3cbc4edb786f85138ecab79",
+   "note": "a table of routes for every HTTP stack"
   }
  ]
 }

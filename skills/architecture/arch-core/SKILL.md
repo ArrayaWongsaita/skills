@@ -29,12 +29,12 @@ Two files belong to the project, so they stay under `kept` once it has written i
 ## What the project gets
 
 - `docs/architecture/contract.md`: the rules. Read it before you write or move a file.
-- `src/shared/`: `words.ts` (`isMissing`, `isPresent`, `isBlank`, `isEmpty`, `not`), `result.ts` (`accept`, `reject`, `isAccepted`, `isRejected`), `identifier.ts` and `http.ts`, each with a test.
+- `src/shared/`: `words.ts` (`isMissing`, `isPresent`, `isBlank`, `isEmpty`, `not`), `result.ts` (`accept`, `reject`, `isAccepted`, `isRejected`), `identifier.ts` and `http.ts` (the parts of a route table, `RoutesOf` and others), each with a test.
 - `pnpm check`, which stops at the first check that fails:
 
 | Check | Looks at |
 |---|---|
-| `typecheck` | types, and that every rejection has an HTTP status |
+| `typecheck` | types, and that every route table fits its module: the fields, and a status for every rejection |
 | `names` | the kind at the end of each file name, the folder it is in, and what `module-map.json` and `architecture/stacks/` declare |
 | `arch` | which file imports which |
 | `lint` | how `domain/`, `application/` and the `.value` and `.ports` files of `src/shared/` are written |

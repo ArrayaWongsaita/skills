@@ -1,6 +1,6 @@
 # Architecture contract
 
-Contract version: 1.0.0
+Contract version: 1.1.0
 
 The rules that every architecture skill relies on. `pnpm check` tests them as far as a tool can; Limits says what it does not see.
 
@@ -97,11 +97,60 @@ Nothing outside a stack relies on its files, and its own folders only connect: t
 
 ## HTTP
 
-Every HTTP stack gives the same answers. `presentation/http/<module>.http.ts` holds one status for every rejection, so a new rejection without a status does not compile, and it reads request bodies with `fieldsOf`, `textFrom` and `numberFrom`. `<module>.client.ts` is the same door over HTTP.
+Every HTTP stack gives the same answers. `presentation/http/<module>.http.ts` holds a table of the module's routes, so a reader sees in one place who may ask, where each field comes from, and what is refused with which status:
+
+```typescript
+import { fromBody, fromPath, fromQuery, fromSignIn, number, optional, text, type RoutesOf } from "#shared/http";
+import type { Tickets } from "../../tickets.public-api";
+
+export const ticketsRoutes = {
+  buySeat: {
+    route: "POST /sales",
+    takes: { buyerId: fromSignIn, showId: fromBody(text), seat: fromBody(number), note: fromBody(optional(text)) },
+    refuses: { "show-is-unknown": 404, "seat-is-taken": 409, "seat-is-invalid": 422 },
+  },
+  showSale: {
+    route: "GET /sales/:saleId",
+    takes: { buyerId: fromSignIn, saleId: fromPath },
+    refuses: { "sale-is-unknown": 404 },
+  },
+  listShows: {
+    route: "GET /shows",
+    openTo: "everyone",
+    takes: { mostSatang: fromQuery(number) },
+    refuses: { "price-is-invalid": 422 },
+  },
+} satisfies RoutesOf<Tickets>;
+```
+
+- **Key:** a function of the module's door. A function without a route cannot be reached over HTTP.
+- **`takes`:** one source for each field of the request, with the same name on both sides, or `"nothing"` for a function without a request. Who asks comes from the sign-in only.
+- **`refuses`:** a status from 400 to 499 for every rejection. A new rejection without a status does not compile. `"nothing"` is for a function that gives no `Result`, and `{}` for one whose `Result` never refuses.
+- **`openTo`:** without it, a route needs a sign-in and tells the function who asks. `"everyone"` needs no sign-in, and `"everyone who is signed in"` does not tell the function who asks.
+
+A reader never refuses. It gives a value that the domain has to refuse:
+
+| Reader | Gives | For what does not fit |
+|---|---|---|
+| `text` | the text | `""` |
+| `number` | the number, in an address also from its text | `NaN` |
+| `yesOrNo` | `true` only for true | `false`, so no must be the safe answer |
+| `optional(…)` | nothing when the field is missing; every field with a `?` needs it | what the inner reader gives |
+| `orNone(…)` | `null`, where it has a meaning such as "no limit" | what the inner reader gives |
+| `listOf(…)` | a list, in an address also from one value | a list with one unreadable item |
+| `fields({ … })` | an object with exactly these fields | every field unreadable |
+
+A field from the path is always text. A field that has one of a few texts is a `string` in the request, and the domain says which ones are right.
+
+What a table cannot say, such as a cookie, a file or a request of another shape, is an ordinary route of the stack. Its statuses stand in the same file as `StatusByReason`, and it reads bodies with `fieldsOf`, `textFrom` and `numberFrom`. Status tables from contract 1.0 may stay. `<module>.client.ts` is the same door over HTTP.
+
+The code of a stack makes routes with `requestFrom` and `answerTo`, and does not start when `faultsOf` finds something.
 
 | Request | Answer |
 |---|---|
+| accepted, from a route table | 201 for `POST`, 200 for the others, 204 when there is nothing to say |
 | refused | the status from the table, with `reason` and its details |
+| not signed in | 401, `not-signed-in`; new in 1.1, a project that answers otherwise changes it when it takes over the route table |
 | a body that is not JSON | 400, `body-is-not-json` |
 | something broke | 500, `something-broke`, and nothing about the cause |
 
