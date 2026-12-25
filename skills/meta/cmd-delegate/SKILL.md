@@ -19,7 +19,7 @@ Keep a decision that belongs to the user, anything outside the project folder, a
 
 - `cmd --version`, then `cmd --help` for any flag not named here. The CLI changes between versions; this was checked on 1.100.3.
 - `cmd status` says whether the user is logged in. If not, ask them to run `cmd login`.
-- The default model is `deepseek/deepseek-v4.1-flash` (DeepSeek V4.1 Flash) at effort `max`. `cmd --list-models` lists the other ids for `--model`.
+- The default model is `deepseek/deepseek-v4.1-flash` (DeepSeek V4.1 Flash) at effort `max`. The id has no date and follows the latest release, DeepSeek-V4.1-Flash-1214 on 2026-12-26. `cmd --list-models` lists the other ids for `--model`.
 - The default model takes the efforts `off`, `low`, `high` and `max`. Another model can take others: a wrong one is refused with the list of right ones, and nothing is done.
 
 ## One turn
