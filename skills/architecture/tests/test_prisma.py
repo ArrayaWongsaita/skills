@@ -209,13 +209,14 @@ type Common = {{ readonly id: string; readonly buyerId: string; readonly priceSa
 type Thing = {thing};
 
 export const one = async (database: Database): Promise<Thing | null> => storedAs<Thing>(await {rows}.first());
+export const sure = async (database: Database): Promise<Thing> => storedAs<Thing>(await {rows}.firstOrThrow());
 export const all = async (database: Database): Promise<readonly Thing[]> => allStoredAs<Thing>(await {rows}.all());
 export const common = (thing: Common) => thing;
 """, encoding="utf-8")
     _, out = run(project, "node_modules/.bin/tsc", "--noEmit", "--pretty", "false")
     for number, (name, (_, _, missing)) in enumerate(STORED.items()):
         errors = re.findall(rf"stored-{number}\.adapter\.ts\((\d+),.*?(?=\nsrc|\Z)", out, re.DOTALL)
-        assert errors == ([] if missing is None else ["7", "8"]), f"{name}: {out}"
+        assert errors == ([] if missing is None else ["7", "8", "9"]), f"{name}: {out}"
         assert missing is None or f"'{missing}'" in out, f"{name}: {out}"
 
 

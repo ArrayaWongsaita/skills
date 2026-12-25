@@ -1,7 +1,7 @@
 // The example of arch-application/SKILL.md, run in the sample project by test_template_checks.py.
 import { expect, it } from "vitest";
 import { accept, isAccepted, reject, type Result } from "#shared/result";
-import type { Payments, Sales } from "./application/tickets.ports";
+import type { Payments, SaleStore } from "./application/tickets.ports";
 import type { ReceiptNumber, SeatSold } from "./domain/sale.entity";
 import type { ChargeRejection } from "./domain/sale-settled.rule";
 import { inMemorySales } from "./infrastructure/in-memory/sales.adapter";
@@ -21,7 +21,7 @@ function boxOffice({ seats = 5, answers = [] as string[] } = {}) {
   };
   let lastNumber = 0;
   const ids = { nextSaleId: () => `sale-${(lastNumber += 1)}` };
-  const door = (changed: Partial<Sales> = {}, publish = async (event: SeatSold) => void published.push(event)) =>
+  const door = (changed: Partial<SaleStore> = {}, publish = async (event: SeatSold) => void published.push(event)) =>
     createTickets({ sales: { ...sales, ...changed }, payments, listeners: { "seat-sold": publish }, ids });
   const seatsTaken = async (showId = "opera") => {
     let taken = 0;
@@ -35,7 +35,7 @@ const told = (results: readonly Result<unknown, string>[]) => results.map((resul
 const buy = (tickets: Tickets, buyerId = "ann", showId = "opera") => tickets.buySeat({ buyerId, showId });
 
 /** The same store, but every call waits a random number of turns before and after it. */
-function slowed(sales: Sales, seed: number): Sales {
+function slowed(sales: SaleStore, seed: number): SaleStore {
   let state = seed + 1;
   const wait = async () => {
     state = (state * 48271) % 2147483647;
@@ -47,7 +47,8 @@ function slowed(sales: Sales, seed: number): Sales {
     await wait();
     return answer;
   };
-  return { ...sales, change: slow(sales.change) as Sales["change"], saleOf: slow(sales.saleOf), unfinishedSales: slow(sales.unfinishedSales) };
+  const [change, changeSale] = [slow(sales.change) as SaleStore["change"], slow(sales.changeSale) as SaleStore["changeSale"]];
+  return { ...sales, change, changeSale, unfinishedSales: slow(sales.unfinishedSales) };
 }
 
 it("sells the last seat to one of twenty buyers, and charges nobody else", async () => {
@@ -100,12 +101,10 @@ it("never starts a new sale when the job comes during a declined one, in whateve
 
 it("does not charge again when saving broke after the charge", async () => {
   const { door, seatsTaken, charged, sales } = boxOffice();
-  let changes = 0;
-  const change = (async (about, decide) => {
-    if ((changes += 1) === 2) throw new Error("the disk is full");
-    return sales.change(about, decide);
-  }) as Sales["change"];
-  await expect(buy(door({ change }))).rejects.toThrow("the disk is full");
+  const changeSale = async () => {
+    throw new Error("the disk is full");
+  };
+  await expect(buy(door({ changeSale }))).rejects.toThrow("the disk is full");
   expect(told([await buy(door())])).toEqual(["accepted"]);
   expect([await seatsTaken(), charged()]).toEqual([1, 1]);
 });

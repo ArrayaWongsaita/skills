@@ -72,6 +72,7 @@ NAMES = {
     "src/shared/fastify-responses.ts": "end the name with .value.ts",
 }
 LEFT_ALONE = [
+    f"{ORDERING}/application/finish-order.step.ts",
     "src/.DS_Store",
     f"{ORDERING}/.DS_Store",
     "src/modules/.cache/a.json",
@@ -196,6 +197,8 @@ IMPORTS = {
         f"{ORDERING}/application/e.use-case.ts", USES.format("textFrom", "#shared/http"), "application-knows-only-domain-and-ports"),
     "use case calls a use case": (
         f"{ORDERING}/application/c.use-case.ts", USES.format("buyProduct", "./buy-product.use-case"), "use-cases-do-not-call-each-other"),
+    "step calls a use case": (
+        f"{ORDERING}/application/c.step.ts", USES.format("buyProduct", "./buy-product.use-case"), "use-cases-do-not-call-each-other"),
     "use case uses another module": (
         f"{ORDERING}/application/d.use-case.ts", USES_TYPE.format("Catalog", "#modules/catalog/catalog.public-api"),
         "only-infrastructure-calls-other-modules"),
@@ -251,6 +254,8 @@ ALLOWED_IMPORTS = {
     f"{ORDERING}/application/probe.ports.ts": USES_TYPE.format("Clock", "#shared/clock.ports"),
     f"{ORDERING}/application/probe.use-case.ts": USES_TYPE.format("BuyProductRequest", "./buy-product.use-case"),
     f"{ORDERING}/application/job.use-case.ts": USES.format("forEachInTurn", "#shared/jobs"),
+    f"{ORDERING}/application/finish.step.ts": USES.format("accept", "#shared/result"),
+    f"{ORDERING}/application/start.use-case.ts": USES.format("used", "./finish.step"),
     f"{ORDERING}/application/event.use-case.ts": USES.format("tell", "#shared/events"),
     f"{ORDERING}/domain/probe.rule.spec.ts": """import { randomUUID } from "node:crypto";
 import { inMemoryOrders } from "../infrastructure/in-memory/orders.adapter";
@@ -528,7 +533,7 @@ IN_A_VIEW = {
 
 def faulty_files():
     """Each fault in a file of its own: test id -> file, code, part of the message."""
-    tables = [("domain", "rule", IN_A_RULE), ("application", "use-case", IN_A_USE_CASE), ("application", "ports", IN_A_PORT), ("application", "view", IN_A_VIEW)]
+    tables = [("domain", "rule", IN_A_RULE), ("application", "use-case", IN_A_USE_CASE), ("application", "step", IN_A_USE_CASE), ("application", "ports", IN_A_PORT), ("application", "view", IN_A_VIEW)]
     faults = [(layer, kind, *item) for layer, kind, table in tables for item in table.items()]
     return {
         f"{kind}, {expected}, {code_number}": (f"{ORDERING}/{layer}/fault-{fault_number}-{code_number}.{kind}.ts", code, expected)
@@ -538,7 +543,7 @@ def faulty_files():
 
 
 DOMAIN_FILES = [*(f"{ORDERING}/domain/every.{kind}.ts" for kind in ["entity", "value", "rule", "events"]), "src/shared/every.value.ts"]
-APPLICATION_FILES = [*(f"{ORDERING}/application/every.{kind}.ts" for kind in ["use-case", "ports", "view"]), "src/shared/every.ports.ts"]
+APPLICATION_FILES = [*(f"{ORDERING}/application/every.{kind}.ts" for kind in ["use-case", "step", "ports", "view"]), "src/shared/every.ports.ts"]
 IN_EVERY_KIND = """// sorted
 export class Qty {}
 
@@ -576,9 +581,7 @@ TICKETS_MODULE = Path(__file__).parent / "tickets-module"
 REST_OF_THE_APPLICATION_EXAMPLE = {
     f"{TICKETS}/{file.relative_to(TICKETS_MODULE)}": file.read_text(encoding="utf-8") for file in TICKETS_MODULE.rglob("*.ts")
 } | {
-    f"{TICKETS}/application/sale.view.ts": """export type SaleView = { readonly saleId: string; readonly showId: string; readonly priceSatang: number; readonly receipt: string };
-export type StartedSaleView = { readonly saleId: string };
-""",
+    f"{TICKETS}/application/sale.view.ts": "export type SaleView = { readonly saleId: string; readonly showId: string; readonly priceSatang: number; readonly receipt: string };\n",
 }
 EXAMPLE_IN_THE_SKILL = (ARCH_DIR / "readable-code" / "SKILL.md").read_text(encoding="utf-8").partition("```typescript\n")[2].partition("```")[0]
 ALLOWED_CODE = DOMAIN_EXAMPLE | APPLICATION_EXAMPLE | REST_OF_THE_APPLICATION_EXAMPLE | {

@@ -39,13 +39,7 @@ export const ticketsRoutes = {
   buySeat: {
     route: "POST /sales",
     takes: { buyerId: fromSignIn, showId: fromBody(text) },
-    refuses: {
-      "show-is-unknown": 404,
-      "sale-is-unknown": 404,
-      "show-is-sold-out": 409,
-      "no-answer": 409,
-      "payment-declined": 402,
-    },
+    refuses: { "show-is-unknown": 404, "show-is-sold-out": 409, "no-answer": 409, "payment-declined": 402 },
   },
 } satisfies RoutesOf<Tickets>;
 ```

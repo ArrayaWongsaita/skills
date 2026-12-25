@@ -2,7 +2,7 @@ import { addPoints, type AddPointsRequest } from "./application/add-points.use-c
 import type { RewardsNeeds } from "./application/rewards.ports";
 import { showPoints, type ShowPointsRequest } from "./application/show-points.use-case";
 
-export type { Points, RewardsNeeds } from "./application/rewards.ports";
+export type { PointStore, RewardsNeeds } from "./application/rewards.ports";
 
 export type Rewards = ReturnType<typeof createRewards>;
 

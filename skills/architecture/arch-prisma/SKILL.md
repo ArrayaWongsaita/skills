@@ -71,28 +71,23 @@ namespace tickets {
 
 ## 3. The store
 
-`change` runs inside `aloneWith` from `src/prisma/database.ts`: one transaction, that waits for every other one with a name in common, also of another copy of the program. In it the store finds, asks the domain, and saves:
+`change` and `changeSale` run inside `aloneWith` from `src/prisma/database.ts`: one transaction, that waits for every other one with a name in common, also of another copy of the program. In it the store finds, asks the domain, and saves:
 
 ```typescript
 // src/modules/tickets/infrastructure/prisma/sales.adapter.ts
-import { isAccepted } from "#shared/result";
+import { isRejected, type Result } from "#shared/result";
 import { allStoredAs, aloneWith, storedAs, type Database, type Transaction } from "../../../../prisma/database";
-import type { Sales } from "../../application/tickets.ports";
-import type { BuyerAtShow, BuyerId, PayingSale, Sale, SaleChange, ShowId, TicketsEvent } from "../../domain/sale.entity";
+import type { SaleStore } from "../../application/tickets.ports";
+import type { BuyerAtShow, BuyerId, PayingSale, Sale, SaleChange, SaleId, ShowId, TicketsEvent } from "../../domain/sale.entity";
 
-export function prismaSales(database: Database): Sales {
+export function prismaSales(database: Database): SaleStore {
   const { Sale, Event } = database.orm.tickets;
 
   return {
     change: ({ showId, buyerId }, decide) =>
-      aloneWith(database, [showId, buyerId], async (transaction) => {
-        const decision = decide(await find(transaction, showId, buyerId));
-        if (isAccepted(decision)) await save(transaction, decision.value);
-        return decision;
-      }),
-    async saleOf(saleId) {
-      return storedAs<Sale>(await Sale.where({ id: saleId }).first());
-    },
+      aloneWith(database, [showId, buyerId], async (transaction) => save(transaction, decide(await buyerAtShow(transaction, showId, buyerId)))),
+    changeSale: ({ id, showId, buyerId }, decide) =>
+      aloneWith(database, [showId, buyerId], async (transaction) => save(transaction, decide(await saleOf(transaction, id)))),
     async unfinishedSales() {
       return allStoredAs<PayingSale>(await Sale.where({ status: "paying" }).all());
     },
@@ -106,7 +101,7 @@ export function prismaSales(database: Database): Sales {
   };
 }
 
-async function find(transaction: Transaction, showId: ShowId, buyerId: BuyerId): Promise<BuyerAtShow> {
+async function buyerAtShow(transaction: Transaction, showId: ShowId, buyerId: BuyerId): Promise<BuyerAtShow> {
   const { Show, Sale } = transaction.orm.tickets;
   const show = await Show.where({ id: showId }).first();
   const { seatsTaken } = await Sale.where({ showId }).where((sale) => sale.status.neq("declined")).aggregate((sales) => ({ seatsTaken: sales.count() }));
@@ -114,16 +109,23 @@ async function find(transaction: Transaction, showId: ShowId, buyerId: BuyerId):
   return { show, seatsTaken, salesOfBuyer };
 }
 
-async function save(transaction: Transaction, { sale, events }: SaleChange): Promise<void> {
+async function saleOf(transaction: Transaction, id: SaleId): Promise<Sale> {
+  return storedAs<Sale>(await transaction.orm.tickets.Sale.firstOrThrow({ id }));
+}
+
+async function save<Decision extends Result<SaleChange, string>>(transaction: Transaction, decision: Decision): Promise<Decision> {
+  if (isRejected(decision)) return decision;
+  const { sale, events } = decision.value;
   const { Sale, Event } = transaction.orm.tickets;
   const row = { receipt: null, ...sale };
   await Sale.upsert({ create: row, update: row });
   for (const event of events) await Event.create({ content: event });
+  return decision;
 }
 ```
 
-- **Every thing that `about` names goes to `aloneWith`,** and everything that is read there hangs on one of them. A request that changes the same rows under other names does not wait. What only narrows the search, such as a day, is no name.
-- **`find` reads what can still change the answer,** such as the sales that hold a seat, and not all that the buyer has ever bought: the others wait for it, and the rows grow for years.
+- **Every thing that `about` names goes to `aloneWith`,** and everything that is read there hangs on one of them. A request that changes the same rows under other names does not wait, so `changeSale` takes the names of `change`, and not the id of the sale. What only narrows the search, such as a day, is no name.
+- **It reads what can still change the answer,** such as the sales that hold a seat, and not all that the buyer has ever bought: the others wait for it, and the rows grow for years.
 - Inside `aloneWith` use only `transaction`, never `database`: each one that waits keeps a connection, and when all are taken, a query outside the transaction waits for ever. Never catch an error there: after the first one PostgreSQL stores nothing, so `aloneWith` throws.
 - **A thing is saved whole and read whole.** Its columns have the names of its fields. What only some kinds of it have stands in front with `null`, `{ receipt: null, ...sale }`, so that a thing which loses it also loses it in the table. `storedAs<Sale>(row)` gives it back, because only `save` writes these rows, and a field without a column that fits it does not compile. Of one kind, ask the domain: `allStoredAs<Sale>(rows).filter(isPaid)`. Do not copy field by field, and do not send a row through the `…From` functions again: a rule that becomes stricter would make old rows unreadable.
 

@@ -36,10 +36,10 @@ const started = await sales.change({ showId, buyerId }, (found) => saleStarted({
 - **The first part names what the decision depends on.** Requests with a name in common wait for each other, so each one decides on what the one before it has saved. Every limit has its own name: with places per course and three courses per student, an enrolment names the course and the student.
 - **`found` is what is stored about these names now.** The decision relies on nothing else that can change, and least of all on what the use case has read before. A count behind a limit includes the unfinished ones. A list in it has no order: who is first is a rule of the domain, by a moment or a number that is stored.
 - **The decision is a function of the domain.** It gives back the whole change, or a refusal and nothing is saved. It cannot wait, so no payment and no other module is called while other requests are waiting.
-- **All decisions of a module save in the same way:** a change lists the things as they are afterwards, the ids of those that are gone, and the events. Most of them also ask the same, so they share one `change`. A new use case then brings a function of the domain and its steps, and the store stays as it is.
+- **All decisions of a module save in the same way:** a change lists the things as they are afterwards, the ids of those that are gone, and the events. So two functions are mostly enough: `change` for what begins, with all that it depends on, and `changeSale` for what goes on with one sale. A new use case then brings a function of the domain and its steps, and the store stays as it is.
 - **No name in the first part is optional.** A list that nobody has loaded looks empty, and a taken seat looks free. A decision that has other names, such as one about all sales of a show, gets a function of its own beside `change`, with its own `found` and the same way to save.
 - Two `change` calls for one decision are a fault: the process can stop between them.
-- When a request has only an id, read the thing first, to learn the names that never change. `finishSale` takes the show and the buyer from the sale. It refuses only that the thing is missing: whose it is and in which state is said by the decision, and nowhere else.
+- **Ask once whether a thing is there.** With only an id in the request, the use case reads the thing first and refuses when there is none. After that it is there, and the types say so: `changeSale(sale, (found) => saleReturned(found, buyerId))` gives the rule a `Sale` and never `null`. Whose it is and in which state is said by the rule, and nowhere else. Only for a thing that somebody can delete, `found` may be `null`.
 
 What nobody competes for, such as a new show, needs no decision: the store has a plain `add` for it.
 
@@ -124,15 +124,12 @@ function isSoldOut(show: Show, seatsTaken: number): boolean {
 
 ```typescript
 // domain/sale-settled.rule.ts
-import { accept, isAccepted, reject, type Rejected, type Result } from "#shared/result";
-import { isMissing } from "#shared/words";
-import { isSettled, type BuyerAtShow, type ReceiptNumber, type Sale, type SaleChange, type SaleId, type SeatSold } from "./sale.entity";
+import { accept, isAccepted, type Accepted, type Rejected, type Result } from "#shared/result";
+import { isSettled, type ReceiptNumber, type Sale, type SaleChange, type SeatSold } from "./sale.entity";
 
 export type ChargeRejection = "payment-declined" | "no-answer";
 
-export function saleSettled(saleId: SaleId, charge: Result<ReceiptNumber, ChargeRejection>, { salesOfBuyer }: BuyerAtShow): Result<SaleChange, "sale-is-unknown"> {
-  const sale = salesOfBuyer.find(({ id }) => id === saleId);
-  if (isMissing(sale)) return reject("sale-is-unknown");
+export function saleSettled(sale: Sale, charge: Result<ReceiptNumber, ChargeRejection>): Accepted<SaleChange> {
   if (isSettled(sale)) return accept({ sale, events: [] });
   if (isAccepted(charge)) return accept({ sale: { ...sale, status: "paid", receipt: charge.value }, events: [seatSold(sale)] });
   if (isRefused(charge)) return accept({ sale: { ...sale, status: "declined" }, events: [] });
@@ -155,13 +152,14 @@ import type { Result } from "#shared/result";
 import type { BuyerAtShow, BuyerId, PayingSale, ReceiptNumber, Sale, SaleChange, SaleId, ShowId, TicketsEvent } from "../domain/sale.entity";
 import type { ChargeRejection } from "../domain/sale-settled.rule";
 
-export type Sales = Outbox<TicketsEvent> & {
+export type SaleStore = Outbox<TicketsEvent> & {
   /**
    * Finds what is stored about the show and the buyer, and saves what `decide` accepts, whole or not at all.
    * Until then every other request about the same show or the same buyer waits.
    */
   change<Decision extends Result<SaleChange, string>>(about: { readonly showId: ShowId; readonly buyerId: BuyerId }, decide: (found: BuyerAtShow) => Decision): Promise<Decision>;
-  saleOf(saleId: SaleId): Promise<Sale | null>;
+  /** The same for one sale, as it is stored by then. It waits for the same requests. */
+  changeSale<Decision extends Result<SaleChange, string>>(sale: Sale, decide: (found: Sale) => Decision): Promise<Decision>;
   unfinishedSales(): Promise<readonly PayingSale[]>;
 };
 
@@ -172,46 +170,42 @@ export type Payments = {
 
 export type SaleIds = { nextSaleId(): SaleId };
 
-export type TicketsNeeds = { readonly sales: Sales; readonly payments: Payments; readonly listeners: ListenersOf<TicketsEvent>; readonly ids: SaleIds };
+export type TicketsNeeds = { readonly sales: SaleStore; readonly payments: Payments; readonly listeners: ListenersOf<TicketsEvent>; readonly ids: SaleIds };
 ```
 
 ```typescript
-// application/start-sale.use-case.ts
-import { accept, isRejected, type Result } from "#shared/result";
+// application/buy-seat.use-case.ts
+import { isRejected, type Result } from "#shared/result";
 import type { BuyerId, ShowId } from "../domain/sale.entity";
+import type { ChargeRejection } from "../domain/sale-settled.rule";
 import { saleStarted, type StartRejection } from "../domain/sale-started.rule";
-import type { StartedSaleView } from "./sale.view";
+import { finishSale } from "./finish-sale.step";
+import type { SaleView } from "./sale.view";
 import type { TicketsNeeds } from "./tickets.ports";
 
-export type StartSaleRequest = { readonly buyerId: BuyerId; readonly showId: ShowId };
+export type BuySeatRequest = { readonly buyerId: BuyerId; readonly showId: ShowId };
 
-export async function startSale({ buyerId, showId }: StartSaleRequest, { sales, ids }: TicketsNeeds): Promise<Result<StartedSaleView, StartRejection>> {
+export async function buySeat({ buyerId, showId }: BuySeatRequest, needs: TicketsNeeds): Promise<Result<SaleView, StartRejection | ChargeRejection>> {
+  const { sales, ids } = needs;
   const started = await sales.change({ showId, buyerId }, (found) => saleStarted({ id: ids.nextSaleId(), showId, buyerId }, found));
   if (isRejected(started)) return started;
-  return accept({ saleId: started.value.sale.id });
+  return finishSale(started.value.sale, needs);
 }
 ```
 
 ```typescript
-// application/finish-sale.use-case.ts
-import { accept, isRejected, reject, type Result } from "#shared/result";
-import { isMissing } from "#shared/words";
-import { isDeclined, isPaid, isSettled, type Sale, type SaleId } from "../domain/sale.entity";
+// application/finish-sale.step.ts
+import { accept, reject, type Result } from "#shared/result";
+import { isDeclined, isPaid, isSettled, type Sale } from "../domain/sale.entity";
 import { saleSettled, type ChargeRejection } from "../domain/sale-settled.rule";
 import type { SaleView } from "./sale.view";
 import type { TicketsNeeds } from "./tickets.ports";
 
-export type FinishSaleRequest = { readonly saleId: SaleId };
-export type FinishSaleRejection = "sale-is-unknown" | ChargeRejection;
-
-export async function finishSale({ saleId }: FinishSaleRequest, { sales, payments }: TicketsNeeds): Promise<Result<SaleView, FinishSaleRejection>> {
-  const sale = await sales.saleOf(saleId);
-  if (isMissing(sale)) return reject("sale-is-unknown");
+export async function finishSale(sale: Sale, { sales, payments }: TicketsNeeds): Promise<Result<SaleView, ChargeRejection>> {
   if (isSettled(sale)) return answerFor(sale);
 
-  const charge = await payments.charge({ reference: saleId, priceSatang: sale.priceSatang });
-  const settled = await sales.change(sale, (found) => saleSettled(saleId, charge, found));
-  if (isRejected(settled)) return settled;
+  const charge = await payments.charge({ reference: sale.id, priceSatang: sale.priceSatang });
+  const settled = await sales.changeSale(sale, (found) => saleSettled(found, charge));
   return answerFor(settled.value.sale);
 }
 
@@ -222,33 +216,28 @@ function answerFor(sale: Sale): Result<SaleView, ChargeRejection> {
 }
 ```
 
-One use case saves the intent, the other calls and saves the outcome. No use case calls another, so the door of the module puts them together, for the people who ask and for the jobs of the host:
+The use case saves the intent. What goes on with the stored sale is a `.step`: it gets the sale and not its id, so there is nothing to look up and nothing to refuse that cannot happen. The use case calls it at once, and a job calls it again for each sale that was left open:
 
 ```typescript
 // tickets.public-api.ts
 import { publishEvents } from "#shared/events";
 import { forEachInTurn } from "#shared/jobs";
-import { isRejected } from "#shared/result";
-import { finishSale } from "./application/finish-sale.use-case";
-import { startSale, type StartSaleRequest } from "./application/start-sale.use-case";
+import { buySeat, type BuySeatRequest } from "./application/buy-seat.use-case";
+import { finishSale } from "./application/finish-sale.step";
 import type { TicketsNeeds } from "./application/tickets.ports";
 
 export type Tickets = ReturnType<typeof createTickets>;
 
 export function createTickets(needs: TicketsNeeds) {
   return {
-    async buySeat(request: StartSaleRequest) {
-      const started = await startSale(request, needs);
-      if (isRejected(started)) return started;
-      return finishSale(started.value, needs);
-    },
-    finishOpenSales: async () => forEachInTurn(await needs.sales.unfinishedSales(), ({ id }) => finishSale({ saleId: id }, needs)),
+    buySeat: (request: BuySeatRequest) => buySeat(request, needs),
+    finishOpenSales: async () => forEachInTurn(await needs.sales.unfinishedSales(), (sale) => finishSale(sale, needs)),
     publishEvents: () => publishEvents(needs.sales, needs.listeners),
   };
 }
 ```
 
-The type of the door follows from its functions, so a new function stands in the door once. A job has one function there, and nothing else that only the job needs.
+A function of the door has the name of its use case, so the name among the routes leads to the file. A job has one function there, and nothing else that only the job needs.
 
 `saleStarted` goes on with the sale that an earlier try left, so `buySeat` can be asked again after any breakdown, and twice at once. A sale that is already paid gives its first answer here, because the box office has no rule against asking twice. When the task has one, such as once per customer or not enrolled yet, the domain refuses a finished one with that reason, with its id and receipt in the details, and only an unfinished one goes on.
 

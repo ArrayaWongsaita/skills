@@ -40,6 +40,8 @@ export async function aloneWith<Answer>(database: Database, names: readonly stri
 }
 
 /** Gives back what `save` has written. A field of the thing without a column that fits it does not compile. */
+export function storedAs<Thing>(row: RowOf<Thing>): Thing;
+export function storedAs<Thing>(row: RowOf<Thing> | null): Thing | null;
 export function storedAs<Thing>(row: RowOf<Thing> | null): Thing | null {
   return row as Thing | null;
 }

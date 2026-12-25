@@ -1,6 +1,6 @@
-import type { CustomerId, Points, Reference } from "../../application/rewards.ports";
+import type { CustomerId, PointStore, Reference } from "../../application/rewards.ports";
 
-export function inMemoryPoints(): Points {
+export function inMemoryPoints(): PointStore {
   const totals = new Map<CustomerId, number>();
   const used = new Set<Reference>();
   return {

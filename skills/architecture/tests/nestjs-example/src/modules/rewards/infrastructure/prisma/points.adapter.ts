@@ -1,7 +1,7 @@
 import { aloneWith, type Database } from "../../../../prisma/database";
-import type { Points } from "../../application/rewards.ports";
+import type { PointStore } from "../../application/rewards.ports";
 
-export function prismaPoints(database: Database): Points {
+export function prismaPoints(database: Database): PointStore {
   return {
     async pointsOf(customerId) {
       const credits = await database.orm.rewards.Credit.where({ customerId }).all();

@@ -38,7 +38,7 @@ Inside a module, import with a relative path. Everywhere else use the short name
 |---|---|
 | what a module can do, for people and for jobs | `<module>.public-api.ts` |
 | why something is refused, and every limit | the `.rule` that is named after the decision |
-| what happens first, and what after it | the `.use-case` |
+| what happens first, and what after it | the `.use-case`, and the `.step` that it goes on with |
 | who may ask, and the status of a refusal | `presentation/http/<module>.http.ts` |
 | what is found and saved together | the `.adapter` of the store |
 | what follows in another module, and what runs by itself | `src/hosts/` |
@@ -52,7 +52,7 @@ Every file ends with its kind, and a folder accepts only the kinds in this table
 | Folder | Kinds |
 |---|---|
 | `domain/` | `.entity` what a thing is, `.value` a checked value, `.rule` one decision and named after it, `.events` what has happened and others may hear of, `.examples` one thing in each of its statuses, for the tests |
-| `application/` | `.use-case` the steps of one request, `.ports` what the module needs, `.view` what a caller sees |
+| `application/` | `.use-case` the steps of one request, `.step` what goes on with a thing that is stored, for a use case and for a job, `.ports` what the module needs, `.view` what a caller sees |
 | `infrastructure/<technology>/` | `.adapter`. The technology is `in-memory`, a connected stack, the module it calls, or `external` for a service outside the program |
 | `presentation/http/` | `.http` the table of routes |
 | `presentation/<stack>/` | the kinds in the stack's registration file |
@@ -69,10 +69,10 @@ The core is `domain/` and `application/`, with two kinds of file from `src/share
 | Where | Rule |
 |---|---|
 | `domain/` | Imports only itself and, from `src/shared/`, `words`, `result`, `identifier`, `.value` and `.ports` files. A `.value` file imports no entity. Decides and never waits: no `async`, no changed value, every field and list `readonly` |
-| `application/` | Imports what the domain may import, `events` and `jobs` from `src/shared/`, the domain and its own files. No use case calls another use case |
-| A use case | One exported function `(request, needs)`, or `(needs)` when nothing is asked, with its request type and its rejections in the same file. No operator and no number: they belong in the domain. Its return type is written out, is a promise, and holds no domain type |
+| `application/` | Imports what the domain may import, `events` and `jobs` from `src/shared/`, the domain and its own files. Nothing here calls a use case |
+| A use case, a step | One exported function: `(request, needs)` or, when nothing is asked, `(needs)` in a use case, and `(sale, needs)` in a step. Its types stand in the same file. No operator and no number: they belong in the domain. Its return type is written out, is a promise, and holds no domain type |
 | A view | Plain data: no domain type and no `Date` |
-| A port | What loads, saves or calls something returns a promise, so that a database or another server fits behind it. A clock and an id source answer at once |
+| A port | What loads, saves or calls something returns a promise, so that a database or another server fits behind it. A clock and an id source answer at once. A store is named after its thing, `SaleStore`: the plural is the name of a door |
 | The core | No class, and no value that is kept between two calls |
 | The core | No `?` on a field or a parameter, except in a type named `…Request`. What may be missing is `\| null`, so nobody leaves it out without knowing |
 | The core | No `throw`, clock, randomness, network, `process`, console or timer: ask for it through a port |

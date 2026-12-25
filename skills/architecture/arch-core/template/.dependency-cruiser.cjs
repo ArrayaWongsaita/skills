@@ -18,8 +18,8 @@ const coreRules = [
     { path: "\\.value\\.ts$" }, { path: "\\.entity\\.ts$" }),
   forbid("application-knows-only-domain-and-ports", "Describe what the use case needs in <module>.ports.ts. An adapter in infrastructure/ provides it.",
     outsideTests(`${FROM}/application/`), { pathNot: [`${OWN}/(application|domain)/`, PLAIN_SHARED, SHARED_PORTS, EVENTS_AND_JOBS] }),
-  forbid("use-cases-do-not-call-each-other", "Move the decision that both need to a rule in domain/. Each use case loads its own data through the ports.",
-    { path: "\\.use-case\\.ts$" }, { path: "\\.use-case\\.ts$", dependencyTypesNot: ["type-only"] }),
+  forbid("use-cases-do-not-call-each-other", "What both do with a stored thing is a .step. A decision that both need is a .rule in domain/.",
+    { path: "\\.(use-case|step)\\.ts$" }, { path: "\\.use-case\\.ts$", dependencyTypesNot: ["type-only"] }),
   forbid("public-api-shows-only-the-application", "Show a view from application/ instead of a domain type.",
     outsideTests(`${FROM}/[^/]+\\.public-api\\.ts$`), { pathNot: [`${OWN}/application/`, PLAIN_SHARED, EVENTS_AND_JOBS] }),
 ];

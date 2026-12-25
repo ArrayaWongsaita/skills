@@ -94,12 +94,33 @@ it("saves a sale whole, and takes the receipt away from one that has none any mo
   const sales = prismaSales(fresh.database);
   const key = { id: "whole-sale", showId: "whole", buyerId: "ann", priceSatang: 1 };
   const save = (sale: Sale) => sales.change({ showId: "whole", buyerId: "ann" }, () => accept({ sale, events: [] }));
+  const stored = async () => (await sales.changeSale({ ...key, status: "paying" }, (sale) => accept({ sale, events: [] }))).value.sale;
   await save({ ...key, status: "paid", receipt: "r-1" });
-  expect(await sales.saleOf("whole-sale")).toMatchObject({ status: "paid", receipt: "r-1" });
+  expect(await stored()).toMatchObject({ status: "paid", receipt: "r-1" });
   await save({ ...key, status: "declined" });
-  expect(await sales.saleOf("whole-sale")).toMatchObject({ status: "declined", receipt: null });
+  expect(await stored()).toMatchObject({ status: "declined", receipt: null });
   const withoutColumn = { ...key, status: "paying", isGift: true } as const;
   await expect(save(withoutColumn)).rejects.toThrow("isGift");
+});
+
+it.each(["busy-show", "busy-buyer"])("changes a sale only after everyone who names its %s", async (name) => {
+  await addShow("busy-show");
+  const sale = { ...saleRow("busy-sale", "busy-show"), buyerId: "busy-buyer" };
+  await fresh.database.orm.tickets.Sale.create(sale);
+  const order: string[] = [];
+  const changing = await aloneWith(fresh.database, [name], async () => {
+    const changed = prismaSales(fresh.database).changeSale({ ...sale }, (found) => (order.push("the sale"), accept({ sale: found, events: [] })));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    order.push("who was first");
+    return { changed };
+  });
+  await changing.changed;
+  expect(order).toEqual(["who was first", "the sale"]);
+});
+
+it("throws when a sale is gone that a step goes on with", async () => {
+  const gone = saleRow("gone-sale", "nowhere");
+  await expect(prismaSales(fresh.database).changeSale(gone, (sale) => accept({ sale, events: [] }))).rejects.toThrow();
 });
 
 it("begins with empty tables, whatever the tests before have stored", async () => {
