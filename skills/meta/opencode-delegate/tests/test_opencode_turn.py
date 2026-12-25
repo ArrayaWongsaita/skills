@@ -329,3 +329,32 @@ def test_a_turn_refused_by_its_model_names_why(fake_opencode, project, tmp_path,
     fake = fake_opencode(f"print('> build · some-model', flush=True); print({line!r}, flush=True); sys.exit(1)")
     turn(fake, project, tmp_path)
     assert f"cause={cause}" in capsys.readouterr().out
+
+
+# The first run counts itself in $RUNS; the body decides what each run prints.
+COUNTED = "runs = os.environ['RUNS']; n = int(open(runs).read()) + 1 if os.path.exists(runs) else 1; open(runs, 'w').write(str(n))\n"
+INTERRUPTED = r"print('\x1b[91mError: \x1b[0mSession interrupted: user', flush=True); sys.exit(1)"
+
+
+def test_a_turn_that_only_reports_the_earlier_cancel_is_sent_once_more(fake_opencode, project, tmp_path, capsys, monkeypatch):
+    monkeypatch.setenv("RUNS", str(tmp_path / "runs"))
+    fake = fake_opencode(COUNTED + f"if n == 1:\n    {INTERRUPTED}\nprint('worked', sys.argv[-1], flush=True)")
+    code, text = turn(fake, project, tmp_path)
+    assert code == 0 and (tmp_path / "runs").read_text() == "2"
+    assert "worked do the thing" in text and "sent the message again" in text
+    assert "status=done" in capsys.readouterr().out
+
+
+def test_the_message_is_sent_again_only_once(fake_opencode, project, tmp_path, capsys, monkeypatch):
+    monkeypatch.setenv("RUNS", str(tmp_path / "runs"))
+    fake = fake_opencode(COUNTED + INTERRUPTED)
+    code, _ = turn(fake, project, tmp_path)
+    assert code == 1 and (tmp_path / "runs").read_text() == "2"
+    assert "status=failed" in capsys.readouterr().out
+
+
+def test_a_turn_interrupted_after_some_work_is_not_sent_again(fake_opencode, project, tmp_path, monkeypatch):
+    monkeypatch.setenv("RUNS", str(tmp_path / "runs"))
+    fake = fake_opencode(COUNTED + "print('wrote a file', flush=True)\n" + INTERRUPTED)
+    code, _ = turn(fake, project, tmp_path)
+    assert code == 1 and (tmp_path / "runs").read_text() == "1"
