@@ -1,0 +1,86 @@
+import cspell from "@cspell/eslint-plugin/configs";
+import { defineConfig } from "eslint/config";
+import tseslint from "typescript-eslint";
+import house from "./scripts/house-rules.mjs";
+
+const DOMAIN = "src/modules/*/domain/**/*.ts";
+const APPLICATION = "src/modules/*/application/**/*.ts";
+const USE_CASES = "src/modules/*/application/**/*.use-case.ts";
+const TESTS = ["**/*.spec.ts", "test/**/*.ts"];
+
+const avoid = (selector, message) => ({ selector, message });
+
+const wordsOverSymbols = [
+  avoid("UnaryExpression[operator='!']", "Write not(...), isMissing(...) or a condition that is named for the bad case."),
+  avoid("BinaryExpression[operator=/^!==?$/]", "Name the condition as a word instead of using '!=='."),
+  avoid("BinaryExpression > Literal[raw='null']", "Write isMissing(...) or isPresent(...)."),
+  avoid("BinaryExpression > Identifier[name='undefined']", "Write isMissing(...) or isPresent(...)."),
+  avoid("BinaryExpression > Literal[value='undefined']", "Write isMissing(...) or isPresent(...)."),
+  avoid("BinaryExpression > Literal[raw=/^(true|false)$/]", "Write the condition itself, or not(...)."),
+  avoid("ConditionalExpression", "Write one if per branch instead of '? :'."),
+  avoid("LogicalExpression[operator='??']", "Ask isMissing(...) and name the default."),
+  avoid("ChainExpression", "Ask isMissing(...) first instead of '?.'."),
+  avoid("LogicalExpression[operator='||'] > LogicalExpression[operator='&&'], LogicalExpression[operator='&&'] > LogicalExpression[operator='||']", "Give each group of conditions its own name."),
+  avoid("IfStatement > LogicalExpression.test", "Give the condition a name."),
+  avoid("ForStatement, ForInStatement, WhileStatement, DoWhileStatement", "Write for...of, or a named list function."),
+  avoid(":function > Identifier > TSTypeAnnotation > TSBooleanKeyword", "A true/false argument says nothing where it is called: name it in an object, or write two functions."),
+];
+
+const coreStaysPure = [
+  avoid("ThrowStatement", "Return reject(...). Only the outer layers throw, when something is broken."),
+  avoid("NewExpression[callee.name='Date'][arguments.length=0]", "Take the time from the clock port and pass it in."),
+  avoid("MemberExpression[object.name='Date'][property.name='now']", "Take the time from the clock port and pass it in."),
+  avoid("MemberExpression[object.name='Math'][property.name='random']", "Take it from a port and pass it in."),
+];
+
+const domainOnlyDecides = [
+  avoid("AwaitExpression, :function[async=true], TSTypeReference > Identifier[name='Promise']", "The domain decides, it never waits: load the data in the use case."),
+  avoid("ClassDeclaration", "Write a readonly type and functions that return a new value."),
+  avoid("AssignmentExpression > MemberExpression.left, UpdateExpression > MemberExpression", "Return a new value instead of changing this one."),
+  avoid("TSPropertySignature:not([readonly=true])", "Mark the field readonly."),
+];
+
+const useCaseOnlyCoordinates = [
+  avoid("BinaryExpression, LogicalExpression", "A use case does not calculate or compare: move this to a named function in domain/."),
+  avoid("Literal[raw=/^[0-9]/]", "A number here is a business rule: name it in domain/."),
+];
+
+const globalsTheCoreCannotTouch = ["fetch", "crypto", "process", "console", "performance", "setTimeout", "setInterval"].map((name) => ({
+  name,
+  message: "The core does not touch the outside world: ask for it through a port.",
+}));
+
+export default defineConfig(
+  { ignores: ["node_modules/**", "*.config.*", ".dependency-cruiser.cjs", "scripts/**"] },
+  { files: ["src/**/*.ts", "test/**/*.ts"], languageOptions: { parser: tseslint.parser, parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } } },
+  {
+    files: [DOMAIN, APPLICATION],
+    ignores: TESTS,
+    linterOptions: { noInlineConfig: true },
+    plugins: { "@typescript-eslint": tseslint.plugin, house },
+    rules: {
+      "house/comments-say-why": "error",
+      "house/only-the-owner-casts": "error",
+      "@typescript-eslint/strict-boolean-expressions": ["error", { allowString: false, allowNumber: false, allowNullableObject: false }],
+      "@typescript-eslint/no-non-null-assertion": "error",
+      "max-params": ["error", { max: 3 }],
+      "max-depth": ["error", { max: 2 }],
+      "id-length": ["error", { min: 2 }],
+      "no-restricted-globals": ["error", ...globalsTheCoreCannotTouch],
+      "no-restricted-syntax": ["error", ...wordsOverSymbols, ...coreStaysPure],
+    },
+  },
+  { files: [DOMAIN], ignores: TESTS, rules: { "no-restricted-syntax": ["error", ...wordsOverSymbols, ...coreStaysPure, ...domainOnlyDecides] } },
+  { files: [USE_CASES], ignores: TESTS, rules: { "house/use-cases-return-plain-data": "error", "@typescript-eslint/explicit-module-boundary-types": "error", "no-restricted-syntax": ["error", ...wordsOverSymbols, ...coreStaysPure, ...useCaseOnlyCoordinates] } },
+  {
+    ...cspell.recommended,
+    files: [DOMAIN, APPLICATION],
+    ignores: TESTS,
+    rules: {
+      "@cspell/spellchecker": ["error", {
+        autoFix: false, checkComments: false, checkStrings: false, checkStringTemplates: false, ignoreImports: true, ignoreImportProperties: true,
+        configFile: "./cspell.json",
+      }],
+    },
+  },
+);

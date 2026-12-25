@@ -8,12 +8,16 @@
     "typecheck": "tsc --noEmit",
     "names": "node scripts/check-file-names.mjs",
     "arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long",
-    "check": "pnpm run typecheck && pnpm run names && pnpm run arch && pnpm run test"
+    "lint": "eslint src",
+    "check": "pnpm run typecheck && pnpm run names && pnpm run arch && pnpm run lint && pnpm run test"
   },
   "devDependencies": {
+    "@cspell/eslint-plugin": "^10.7.0",
     "@types/node": "^26.6.11",
     "dependency-cruiser": "^18.9.0",
+    "eslint": "^10.17.0",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0",
     "vitest": "^5.1.2"
   },
   "engines": {

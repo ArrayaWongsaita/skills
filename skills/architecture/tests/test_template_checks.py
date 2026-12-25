@@ -273,6 +273,175 @@ def test_the_import_checker_reads_the_same_declarations(tmp_path):
     assert code != 0 and expected in out + err
 
 
+# --- How the core is written: part of the message -> faults
+
+THREE_FLAGS = "{ paid, gift, held }: { readonly paid: boolean; readonly gift: boolean; readonly held: boolean }"
+IN_A_RULE = {
+    "Write not(...)": [
+        "export const isOpen = (isPaid: boolean): boolean => !isPaid;",
+        "/* eslint-disable */\nexport const isOpen = (isPaid: boolean): boolean => !isPaid;",
+    ],
+    "Write isMissing": [
+        "export const isNew = (paidAt: Date | null): boolean => paidAt === null;",
+        "export const isNew = (paidAt: Date | null): boolean => paidAt == null;",
+        "export const isNew = (paidAt?: Date): boolean => undefined === paidAt;",
+        'export const isNew = (paidAt?: Date): boolean => typeof paidAt === "undefined";',
+    ],
+    "Name the condition": [
+        'export const isOpen = (status: string): boolean => status !== "paid";',
+        "export const isOld = (paidAt: Date | null): boolean => paidAt != null;",
+    ],
+    "Write the condition itself": ["export const isPaid = ({ paid }: { readonly paid: boolean }): boolean => paid === true;"],
+    "one if per branch": [
+        'export const label = ({ paid }: { readonly paid: boolean }): string =>\n  paid\n    ? "paid"\n    : "open";',
+    ],
+    "name the default": ['export const label = (name: string | null): string => name ?? "guest";'],
+    "Ask isMissing": ["export const city = (home: { readonly city: string } | null): string | undefined => home?.city;"],
+    "its own name": [
+        f"export const canShip = ({THREE_FLAGS}): boolean => (paid && gift) || held;",
+        f"export const canShip = ({THREE_FLAGS}): boolean => (paid || gift) && held;",
+    ],
+    "Give the condition a name": [
+        f'export function label({THREE_FLAGS}): string {{\n  if (paid && held) return "held";\n  return `${{gift}}`;\n}}',
+    ],
+    "for...of": [
+        "export function sumTo(count: number): number {\n  let sum = 0;\n"
+        "  for (let step = 0; step < count; step += 1) sum += step;\n  return sum;\n}",
+    ],
+    "true/false argument": ['export function label(isPaid: boolean): string {\n  if (isPaid) return "paid";\n  return "open";\n}'],
+    "strict-boolean-expressions": [
+        'export function label(name: string): string {\n  if (name) return name;\n  return "guest";\n}',
+        'export function label(paidAt: Date | null): string {\n  if (paidAt) return "paid";\n  return "open";\n}',
+    ],
+    "no-non-null-assertion": ["export const year = (paidAt: Date | null): number => paidAt!.getFullYear();"],
+    "max-params": ["export const total = (price: number, count: number, tax: number, fee: number): number => price * count + tax + fee;"],
+    "max-depth": [
+        "export function firstOpen(groups: readonly (readonly { readonly open: boolean; readonly id: string }[])[]): string | null {\n"
+        "  for (const group of groups) {\n    for (const order of group) {\n      if (order.open) return order.id;\n    }\n  }\n"
+        "  return null;\n}",
+    ],
+    "id-length": ["export const double = (n: number): number => n * 2;"],
+    "@cspell/spellchecker": [
+        "export const totalOf = (qty: number, price: number): number => qty * price;",
+        "export const custName = (name: string): string => name.trim();",
+    ],
+    "start it with 'Why:'": [
+        "// The window is 7 days.\nexport const COOLING_OFF_DAYS = 7;",
+        "export const COOLING_OFF_DAYS = 7; // days",
+        "/** Says when an order may be cancelled. */\nexport const COOLING_OFF_DAYS = 7;",
+    ],
+    "Return reject(...)": ['export function amountOf(cents: number): number {\n  if (cents < 0) throw new Error("negative");\n  return cents;\n}'],
+    "clock port": [
+        "export const today = (): Date => new Date();",
+        "export const isLate = (due: Date): boolean => Date.now() > due.getTime();",
+    ],
+    "Take it from a port": ["export const draw = (): number => Math.random();"],
+    "no-restricted-globals": ["export const newId = (): string => crypto.randomUUID();"],
+    "it never waits": ["export const loaded = async (price: number): Promise<number> => price;"],
+    "readonly type": ["export class Cart {}"],
+    "Return a new value": ['export function pay(order: { status: string }): void {\n  order.status = "paid";\n}'],
+    "Mark the field readonly": ["export type Line = { count: number };"],
+    "Only the file that declares": [
+        'import type { OrderId } from "./order.entity";\n\n' + cast
+        for cast in [
+            "export const read = (text: string): OrderId => text as OrderId;",
+            "export const read = (text: string): OrderId => <OrderId>text;",
+            "export const read = (texts: readonly string[]): readonly OrderId[] => texts as readonly OrderId[];",
+            "export const read = (text: string): OrderId => text as\n  (OrderId);",
+            "export const read = (text: string): string => `${text as OrderId}`;",
+        ]
+    ],
+}
+ORDER_TYPE = 'import type { Order } from "../domain/order.entity";\n\n'
+IN_A_USE_CASE = {
+    "no-restricted-globals": [
+        "export function shopName(): string | undefined {\n  return process.env.SHOP;\n}",
+        'export async function loadRates(): Promise<unknown> {\n  return fetch("https://rates.test");\n}',
+        'export function report(): void {\n  console.log("sold");\n}',
+        "export function later(task: () => void): void {\n  setTimeout(task);\n}",
+    ],
+    "does not calculate": [
+        "export function totalOf({ price, count }: { readonly price: number; readonly count: number }): number {\n  return price * count;\n}",
+    ],
+    "name it in domain/": ["export function pageSize(): number {\n  return 20;\n}"],
+    "explicit-module-boundary-types": ['export function greeting() {\n  return "hello";\n}'],
+    "Return plain data": [
+        ORDER_TYPE + "export function same(order: Order): Order {\n  return order;\n}",
+        ORDER_TYPE + "export const same = async (order: Order): Promise<Order> => order;",
+    ],
+    "Only the file that declares": [
+        'import type { OrderId } from "../domain/order.entity";\n\n'
+        "export function read(text: string): string {\n  const orderId = text as OrderId;\n  return orderId;\n}",
+    ],
+}
+
+
+def faulty_files():
+    """Each fault in a file of its own: test id -> file, code, part of the message."""
+    faults = [("domain", "rule", *item) for item in IN_A_RULE.items()] + [("application", "use-case", *item) for item in IN_A_USE_CASE.items()]
+    return {
+        f"{kind}, {expected}, {code_number}": (f"{ORDERING}/{layer}/fault-{fault_number}-{code_number}.{kind}.ts", code, expected)
+        for fault_number, (layer, kind, expected, codes) in enumerate(faults)
+        for code_number, code in enumerate(codes, start=1)
+    }
+
+
+FAULTY = faulty_files()
+ALLOWED_CODE = {
+    f"{ORDERING}/domain/allowed.rule.ts": """// Why: consumer law sets this limit; do not shorten it.
+export const COOLING_OFF_DAYS = 7;
+
+export type ItemOf<List> = List extends readonly (infer Item)[] ? Item : List;
+export type Address = { readonly street: string; readonly floor?: number };
+export const STATUSES = ["open", "paid"] as const;
+export const GREETING = "wow! === null ? : ??";
+
+export interface Receipt {
+  readonly number: string;
+}
+
+export const receiptFrom = (text: string): Receipt => ({ number: text }) as Receipt;
+""",
+    f"{ORDERING}/domain/allowed.rule.spec.ts": "export const anything = (n?: number) => (n ? !n : new Date());\n",
+    f"{ORDERING}/infrastructure/in-memory/allowed.adapter.ts": "export const name = (text?: string) => text?.trim() ?? process.env.NAME;\n",
+}
+
+
+@pytest.fixture(scope="session")
+def lint(tmp_path_factory):
+    files = {file: f"{code}\n" for file, code, _ in FAULTY.values()} | ALLOWED_CODE
+    root = make_project(tmp_path_factory.mktemp("lint") / "project", files)
+    code, out, err = run(root, "node_modules/.bin/eslint", "src", "--format", "json")
+    assert code == 1, out + err
+    messages = {
+        Path(file["filePath"]).resolve().relative_to(root.resolve()).as_posix(): [f"{one['ruleId']} {one['message']}" for one in file["messages"]]
+        for file in json.loads(out)
+    }
+    return root, messages
+
+
+@pytest.mark.parametrize("fault", FAULTY)
+def test_a_planted_fault_is_reported_by_the_right_lint_rule(lint, fault):
+    file, _, expected = FAULTY[fault]
+    messages = lint[1][file]
+    assert any(expected in message for message in messages), messages
+
+
+def test_allowed_code_gets_no_message(lint):
+    faulty = {file for file, _, _ in FAULTY.values()}
+    assert {file: messages for file, messages in lint[1].items() if messages and file not in faulty} == {}
+
+
+@pytest.mark.parametrize("file", [f"{ORDERING}/domain/order.entity.ts", f"{ORDERING}/application/buy-product.use-case.ts"])
+def test_every_lint_rule_that_is_on_was_seen_to_fire(lint, file):
+    root, reported = lint
+    _, out, _ = run(root, "node_modules/.bin/eslint", "--print-config", file)
+    seen = "\n".join(message for messages in reported.values() for message in messages)
+    rules = {name: options for name, (severity, *options) in json.loads(out)["rules"].items() if severity == 2}
+    forbidden_code = [one["message"] for one in rules.pop("no-restricted-syntax")]
+    assert [expected for expected in [*rules, *forbidden_code] if expected not in seen] == []
+
+
 # --- Types, and the whole check
 
 
@@ -286,7 +455,7 @@ def test_a_refusal_without_a_status_does_not_compile(tmp_path):
     assert code != 0 and "product-not-found" in out, out + err
 
 
-@pytest.mark.parametrize("make", [make_empty_project], ids=["empty project"])
+@pytest.mark.parametrize("make", [make_empty_project, make_project], ids=["empty project", "sample project"])
 def test_the_whole_check_passes(tmp_path, make):
     code, out, err = run(make(tmp_path / "project"), "pnpm", "run", "--silent", "check")
     assert code == 0, out + err

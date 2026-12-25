@@ -1,0 +1,10 @@
+{
+  "version": "0.2",
+  "language": "en",
+  "minWordLength": 3,
+  "allowCompoundWords": false,
+  "dictionaryDefinitions": [{ "name": "project-words", "path": "./architecture/words.txt", "addWords": true }],
+  "dictionaries": ["project-words", "!typescript", "!node", "!npm", "!softwareTerms", "!filetypes", "!companies", "!misc", "!fonts", "!html", "!css", "!aws", "!public-licenses", "!cryptocurrencies"],
+  "words": ["readonly"],
+  "flagWords": ["calc", "amt", "qty", "prc", "msg", "num", "addr", "acct", "tmp", "cfg", "ctx", "idx", "btn", "desc", "prev", "curr", "param", "params", "args", "deps", "obj", "arr", "val"]
+}
