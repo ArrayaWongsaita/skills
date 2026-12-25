@@ -459,6 +459,12 @@ def test_a_refusal_without_a_status_does_not_compile(tmp_path):
     assert code != 0 and "product-not-found" in out, out + err
 
 
+def test_the_tests_of_a_skill_installed_in_the_project_do_not_run(tmp_path):
+    root = make_project(tmp_path / "project", {".claude/skills/other/broken.spec.ts": 'import "./nothing";\n'})
+    code, out, err = run(root, "pnpm", "run", "--silent", "test")
+    assert code == 0 and "short-names.spec.ts" in run(root, "node_modules/.bin/vitest", "list", "--filesOnly")[1], out + err
+
+
 @pytest.mark.parametrize("make", [make_empty_project, make_project], ids=["empty project", "sample project"])
 def test_the_whole_check_passes(tmp_path, make):
     code, out, err = run(make(tmp_path / "project"), "pnpm", "run", "--silent", "check")
