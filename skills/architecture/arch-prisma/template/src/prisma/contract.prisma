@@ -1,0 +1,8 @@
+// use prisma-8
+
+// Each module has a file of its own beside this one, <module>.prisma, with its tables in `namespace <module> { … }`.
+
+capabilities {
+  +postgres17
+  +postgresDriver
+}

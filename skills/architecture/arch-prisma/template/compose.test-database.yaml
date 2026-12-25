@@ -1,0 +1,15 @@
+# The server for `pnpm check`. It keeps its data in memory, and only this computer can reach it.
+# docker compose -f compose.test-database.yaml up -d --wait
+services:
+  test-database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: test
+    ports:
+      - "127.0.0.1:55432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 1s
+      retries: 30
