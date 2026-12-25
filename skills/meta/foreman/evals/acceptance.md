@@ -55,3 +55,4 @@ Not tested: a worker longer than the harness's call limit (the longest was 120 s
 | 6 | The stand-in worker: wrong then right answers per session, a slow turn, a token failure, notes for other commands, an unknown mode is an error | `test_fake_opencode.py` |
 | 7 | A detached turn whose child never wrote anything is reported `stalled` by the documented wake-up check (`--max 0 --stall 2400`), not `running` for ever | `test_wait_status.py` |
 | 8 | The stop list takes its boundary from the brief's "Where work may happen" (the words "outside the work folder" are gone, and deleting what the run created is not on the list); block mode tells the agent to raise its shell tool's timeout | `test_skill_md.py` |
+| 9 | A worker's session id carries the run, so it never continues an earlier run's session; the environment `run-loop.md` gives makes git refuse `ssh` and `https` remotes before it connects, and still reaches a stand-in on disk | `test_skill_md.py` |
