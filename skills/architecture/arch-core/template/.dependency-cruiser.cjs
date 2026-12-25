@@ -52,12 +52,13 @@ const rulesForEveryFile = [
     {}, { couldNotResolve: true, path: "^[#.]" }),
 ];
 
-// A package keeps its types in @types/. A database is opened in a host, so a host may use its package.
+// A package is known by its folder, or by the name in the import when it is not installed or only its "exports" say where its files are.
+// It keeps its types in @types/. A database is opened in a host, so a host may use its package.
 function rulesOf({ name, skill, layer, packages, ownFolders }) {
   const folders = Object.keys(ownFolders).map((folder) => `^${folder}/`);
   const home = [`^src/modules/[^/]+/${layer}/${name}/`, `^src/hosts/${name}-`, `^src/shared/${name}-responses\\.ts$`, ...folders];
   const outside = { path: "^src/", pathNot: [...home, ...(layer === "infrastructure" ? ["^src/hosts/"] : []), TESTS] };
-  const packagePaths = packages.map((one) => (one.startsWith("node:") ? `^(${one}|${one.slice(5)})$` : `node_modules/(@types/)?${one}/`));
+  const packagePaths = packages.map((one) => (one.startsWith("node:") ? `^(${one}|${one.slice(5)})$` : `(^|node_modules/)(@types/)?${one}(/|$)`));
   const advise = (advice) => `${advice} The skill ${skill} says more.`;
   const rules = [forbid(`nothing-else-relies-on-${name}`, advise("Move what others need to application/ or src/shared/."), outside, { path: home })];
   if (packages.length > 0) rules.push(forbid(`${name}-packages-stay-in-its-folders`, advise(`Use the package in ${layer}/${name}/, and pass on plain data.`), outside, { path: packagePaths }));

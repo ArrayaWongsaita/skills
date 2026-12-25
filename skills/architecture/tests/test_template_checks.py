@@ -218,6 +218,8 @@ IMPORTS = {
         f"{ORDERING}/infrastructure/in-memory/c.adapter.ts", USES.format("respondWith", "#shared/web-responses"), "nothing-else-relies-on-web"),
     "adapter uses the package of a stack": (
         f"{ORDERING}/infrastructure/in-memory/d.adapter.ts", USES.format("version", "typescript"), "web-packages-stay-in-its-folders"),
+    "adapter uses a package of a stack that the checker cannot find": (
+        f"{ORDERING}/infrastructure/in-memory/e.adapter.ts", USES.format("serve", "pretend-framework/server"), "web-packages-stay-in-its-folders"),
     "route uses the database package": (
         f"{ORDERING}/presentation/web/c.routes.ts", USES.format("DatabaseSync", "node:sqlite"), "filedb-packages-stay-in-its-folders"),
     "page builds a module": (
