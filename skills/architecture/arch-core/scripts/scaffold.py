@@ -7,8 +7,9 @@
 It creates what is missing and brings the project's copy of the template up to date: the contract is always replaced; a file
 the project has not changed (it matches a version in template-versions.json) is replaced by the current version; a file the
 project changed is never overwritten and is listed under `kept`. Nothing is deleted: `retired` lists the files that only an
-older template had, and `package_json_differs` what a kept package.json lacks. The contract goes to
-docs/architecture/contract.md.
+older template had. For a kept package.json, `package_json_lacks` lists what it does not have and `package_json_differs` the
+scripts that the project wrote differently. The contract goes to docs/architecture/contract.md; another document there stops
+the script.
 When the contract's MAJOR version differs from the project's, nothing is touched without --upgrade-major. A project whose
 MAJOR is ahead of the skill's needs the skill updated.
 --from does the same with the template of a stack skill, which holds only the stack's own files. The report is JSON on stdout.
@@ -66,10 +67,18 @@ def contract_major(text: str) -> int | None:
     return int(found.group(1)) if found else None
 
 
-def _check_major(project_contract: Path, template_text: str, upgrade_major: bool) -> None:
+def _project_major(project_contract: Path) -> int | None:
+    """None when the project has no contract yet. Another document in its place is the project's own, so it stops the script."""
     if not project_contract.is_file():
-        return
-    project_major = contract_major(project_contract.read_text(encoding="utf-8"))
+        return None
+    major = contract_major(project_contract.read_text(encoding="utf-8", errors="replace"))
+    if major is None:
+        raise ScaffoldError(f"{DESTINATIONS[CONTRACT]} is another document, without a line `Contract version: …`: move it or rename it, then run again. Nothing was changed.")
+    return major
+
+
+def _check_major(project_contract: Path, template_text: str, upgrade_major: bool) -> None:
+    project_major = _project_major(project_contract)
     skill_major = contract_major(template_text)
     if project_major is None or skill_major is None or project_major == skill_major:
         return
@@ -93,7 +102,7 @@ def find_skill(name: str) -> Path:
 def _check_reviewed_major(project_contract: Path, skill: Path) -> None:
     if not project_contract.is_file():
         raise ScaffoldError(f"the project has no {DESTINATIONS[CONTRACT]}: run scaffold.py on it without --from first")
-    project_major = contract_major(project_contract.read_text(encoding="utf-8"))
+    project_major = _project_major(project_contract)
     reviewed = json.loads((skill / REVIEWED).read_text(encoding="utf-8"))["contract"]
     skill_major = int(reviewed.split(".")[0])
     if project_major == skill_major:
@@ -105,13 +114,18 @@ def _check_reviewed_major(project_contract: Path, skill: Path) -> None:
     )
 
 
-def package_differences(project_text: str, template_text: str) -> list[str]:
-    """What the template's package.json has and the project's does not. A project may pick its own versions."""
+def package_differences(project_text: str, template_text: str) -> dict[str, list[str]]:
+    """What the project's package.json does not have, and the scripts it wrote differently. A project may pick its own versions."""
     project, template = json.loads(project_text), json.loads(template_text)
     installed = {**project.get("dependencies", {}), **project.get("devDependencies", {})}
     own_scripts = project.get("scripts", {})
-    scripts = [f"scripts.{name}" for name, command in template.get("scripts", {}).items() if own_scripts.get(name) != command]
-    return scripts + [f"devDependencies.{name}" for name in template.get("devDependencies", {}) if name not in installed]
+    scripts = template.get("scripts", {})
+    return {
+        "package_json_lacks": (["type"] if "type" in template and "type" not in project else [])
+        + [f"scripts.{name}" for name in scripts if name not in own_scripts]
+        + [f"devDependencies.{name}" for name in template.get("devDependencies", {}) if name not in installed],
+        "package_json_differs": [f"scripts.{name}" for name, command in scripts.items() if own_scripts.get(name, command) != command],
+    }
 
 
 def _run_install(root: Path) -> None:
@@ -149,7 +163,7 @@ def scaffold(project: Path, template_dir: Path = TEMPLATE_DIR, skip_install: boo
     if "package.json" in report["kept"]:
         own_package = (project / "package.json").read_text(encoding="utf-8")
         try:
-            report["package_json_differs"] = package_differences(own_package, files["package.json"])
+            report |= package_differences(own_package, files["package.json"])
         except json.JSONDecodeError as error:
             raise ScaffoldError(f"package.json is not valid JSON: {error}. Fix it and run again.") from error
     return report
@@ -161,7 +175,7 @@ def scaffold_stack(project: Path, skill: Path, skip_install: bool = False) -> di
 
 
 def _bring_up_to_date(project: Path, files: dict[str, str], versions: dict[str, list[str]], skip_install: bool) -> dict:
-    report = {"created": [], "updated": [], "kept": [], "unchanged": [], "retired": [], "package_json_differs": [], "installed": False}
+    report = {"created": [], "updated": [], "kept": [], "unchanged": [], "retired": [], "package_json_lacks": [], "package_json_differs": [], "installed": False}
     needs_install = (project / "package.json").exists() and not (project / "node_modules").exists()
     for rel, text in files.items():
         destination = DESTINATIONS.get(rel, rel)

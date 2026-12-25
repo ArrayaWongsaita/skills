@@ -5,7 +5,7 @@ description: Use when starting or updating a TypeScript project in the owner's a
 
 # Architecture core
 
-The shared base of the architecture skills: the contract (layout, file kinds, rules), the checkers that enforce it, and the project template. It is the owner's house style (modular Clean Architecture with a functional core), not a result of experiments. A rule that a tool can test is tested by `pnpm check`, not only written down.
+The shared base of the architecture skills: the contract (layout, file kinds, rules), the checkers that enforce it, and the project template. It is the owner's house style (modular Clean Architecture with a functional core), not a result of experiments. `pnpm check` tests the rules as far as a tool can.
 
 ## Start or update a project
 
@@ -20,10 +20,11 @@ It creates what is missing, replaces what the project has not changed, runs `pnp
 | `created`, `updated`, `unchanged` | files that are now equal to the template | nothing |
 | `kept` | files that the project changed | compare each with its copy in `<skill>/template/`, and take over what is new there |
 | `retired` | files that only an older template had | move what still uses them, then delete them |
-| `package_json_differs` | scripts and packages that a kept `package.json` lacks | copy them from `<skill>/template/package.json`, then run `pnpm install`; until then `pnpm check` runs fewer checks |
+| `package_json_lacks` | what a kept `package.json` does not have | copy it from `<skill>/template/package.json`, then run `pnpm install`; until then `pnpm check` runs fewer checks |
+| `package_json_differs` | scripts that the project wrote differently | keep what the project added to a script, and take over what is new in the template's |
 | `installed` | whether `pnpm install` ran | |
 
-Two files belong to the project, so they stay under `kept` once it has written in them: `src/modules/module-map.json` and `architecture/words.txt`. The contract, `docs/architecture/contract.md`, is always replaced.
+Two files belong to the project, so they stay under `kept` once it has written in them: `src/modules/module-map.json` and `architecture/words.txt`. The contract, `docs/architecture/contract.md`, is always replaced; another document with that name stops the script.
 
 ## What the project gets
 
@@ -36,10 +37,12 @@ Two files belong to the project, so they stay under `kept` once it has written i
 | `typecheck` | types, and that every rejection has an HTTP status |
 | `names` | the kind at the end of each file name, the folder it is in, and what `module-map.json` and `architecture/stacks/` declare |
 | `arch` | which file imports which |
-| `lint` | how `domain/` and `application/` are written |
+| `lint` | how `domain/`, `application/` and the `.value` and `.ports` files of `src/shared/` are written |
 | `test` | the tests |
 
-Run `pnpm check` after every change that adds, moves or renames a file. Each message names the file and says what to do instead. When a message is wrong, leave the checkers and their configuration as they are and report it (see below).
+Run `pnpm check` after every change in `src/`. A message names the file and the rule, and most say what to do instead. When a message is wrong, leave the checkers and their configuration as they are and report it (see below).
+
+The checkers need Node.js 22.18 or later and TypeScript 5.9 or 6. With TypeScript 7, `lint` stops, and with 7.0 `arch` passes without reading a file.
 
 ## Connect a stack
 
@@ -56,9 +59,10 @@ They are the registration in `architecture/stacks/` and the configuration that o
 `scaffold.py` stops when the contract's MAJOR version differs. On a branch of its own:
 
 1. Run it again with `--upgrade-major`.
-2. Take over what `package_json_differs` lists.
-3. List every module in `src/modules/module-map.json`.
-4. Move the code, and delete the files under `retired` when nothing uses them any more:
+2. For every checker and configuration file under `kept`, such as `.dependency-cruiser.cjs` or `tsconfig.json`, copy the template's version over it and put the project's own change back in. With an old copy the old rules go on, and `pnpm check` passes with imports that 1.0 forbids.
+3. Take over what `package_json_lacks` and `package_json_differs` list.
+4. List every module in `src/modules/module-map.json`, and register each stack in use in `architecture/stacks/`.
+5. Move the code, and delete the files under `retired` when nothing uses them any more:
 
 | Contract 0.1.0 | Contract 1.0 |
 |---|---|
@@ -71,8 +75,10 @@ They are the registration in `architecture/stacks/` and the configuration that o
 | `composition/` | `create<Module>(needs)` in `<module>.public-api.ts` |
 | `.router`, `.controller`, `.nest-module`, `.cli`, `.request`, `.response` | `presentation/http/` for what HTTP means, `presentation/<stack>/` for the framework |
 | `src/shared/predicates/`, `src/shared/results/` | `src/shared/words.ts`, `src/shared/result.ts` |
+| `reject(rejection)`, read from `result.error` | `reject("reason", details)`, read from `result.reason` and `result.details` |
+| the entry points in `src/hosts/` | `<system>.modules.ts` opens the stores and builds the modules, `<stack>-<system>.host.ts` puts them on one stack |
 
-5. Run `pnpm check`, and fix what it reports until it passes.
+6. Run `pnpm check`, and fix what it reports until it passes.
 
 If the project is ahead of the skill, update the skill.
 
@@ -82,8 +88,7 @@ A layer or a stack can have a skill of its own. Use the one whose description ma
 
 ## Limits
 
-- The checkers read names, imports and syntax, not meaning: a use case in the wrong module passes if its imports are legal.
-- The rule that a use case returns no domain type reads the return type only. A type alias in the same file hides a domain type from it.
+- What `pnpm check` does not see is under Limits in the contract. A passing check does not replace reading the code.
 - The contract does not solve a crash between charging and saving, concurrent stock reservation, or a unit of work across aggregates. When your design meets one, say so and choose a handling; do not copy a pattern that ignores it.
 - The rules assume the layout of the contract. A project that uses another layout needs its own rules.
 

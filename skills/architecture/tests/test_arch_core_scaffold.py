@@ -104,6 +104,18 @@ def test_a_project_ahead_of_the_skill_is_an_error_even_with_the_flag(template, p
         scaffold.scaffold(project, template, upgrade_major=True)
 
 
+def test_another_document_in_the_contracts_place_is_never_overwritten(template, project, stack_skill, no_install):
+    lease = project / "docs/architecture/contract.md"
+    lease.parent.mkdir(parents=True)
+    lease.write_text("# Contract with the builder\n", encoding="utf-8")
+    with pytest.raises(ScaffoldError, match="move it or rename it"):
+        scaffold.scaffold(project, template, upgrade_major=True)
+    with pytest.raises(ScaffoldError, match="move it or rename it"):
+        scaffold.scaffold_stack(project, stack_skill)
+    assert lease.read_text(encoding="utf-8") == "# Contract with the builder\n"
+    assert not (project / "package.json").exists()
+
+
 def test_install_runs_only_when_package_files_changed(template, project, monkeypatch):
     calls = []
     monkeypatch.setattr(scaffold, "_run_install", lambda root: (calls.append(root), (root / "node_modules").mkdir()))
@@ -220,12 +232,13 @@ def test_files_the_template_no_longer_has_are_listed_and_left_alone(template, pr
 
 
 def test_a_project_with_its_own_package_file_is_told_what_it_lacks(template, project, no_install):
-    wanted = {"scripts": {"check": "a && b", "lint": "eslint src"}, "devDependencies": {"eslint": "^10.0.0", "vitest": "^5.0.0"}}
+    wanted = {"type": "module", "scripts": {"check": "a && b", "lint": "eslint src"}, "devDependencies": {"eslint": "^10.0.0", "vitest": "^5.0.0"}}
     set_file(template, "package.json", json.dumps(wanted))
     (project / "package.json").write_text(json.dumps({"scripts": {"check": "a"}, "dependencies": {"vitest": "^4.0.0"}}), encoding="utf-8")
     report = scaffold.scaffold(project, template)
     assert report["kept"] == ["package.json"]
-    assert report["package_json_differs"] == ["scripts.check", "scripts.lint", "devDependencies.eslint"]
+    assert report["package_json_lacks"] == ["type", "scripts.lint", "devDependencies.eslint"]
+    assert report["package_json_differs"] == ["scripts.check"]
 
 
 def test_from_and_upgrade_major_do_not_go_together(project, capsys):

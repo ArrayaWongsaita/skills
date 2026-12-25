@@ -38,3 +38,19 @@ def test_every_template_file_a_skill_names_exists(skill):
     named = re.findall(r"`((?:src|scripts|architecture|docs)/[\w./-]+\.\w+)`", text)
     written = {scaffold.DESTINATIONS.get(rel, rel) for rel in scaffold.template_files(scaffold.TEMPLATE_DIR)}
     assert named and [path for path in named if path not in written] == []
+
+
+def section(skill, heading):
+    text = (ARCH_DIR / skill / "SKILL.md").read_text(encoding="utf-8")
+    return text.partition(f"\n## {heading}\n")[2].partition("\n## ")[0]
+
+
+def test_the_skill_explains_every_key_of_the_report(tmp_path):
+    report = scaffold.scaffold(tmp_path, skip_install=True)
+    first_cells = re.findall(r"^\| (`.+?) \|", section("arch-core", "Start or update a project"), re.MULTILINE)
+    assert set(re.findall(r"`(\w+)`", " ".join(first_cells))) == set(report)
+
+
+def test_the_upgrade_steps_deal_with_the_checkers_that_the_project_changed():
+    steps = section("arch-core", "Move a project from contract 0.1.0")
+    assert "`kept`" in steps and "`.dependency-cruiser.cjs`" in steps
