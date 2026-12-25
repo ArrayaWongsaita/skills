@@ -140,7 +140,7 @@ Refuse the other statuses first, each with its own reason. After that the compil
 
 Spread the old thing only when the step adds fields. When a step takes fields away, write out the ones that stay: `{ ...released, status: "held" }` compiles, but the object still has its `releasedAt`, and a store would save it.
 
-Some things change without a step: a hold runs out, a contract ends. Nobody saves that, so the stored status still says `held`. Give every function that changes the thing the current moment or day, and refuse what has ended, as `hasRunOut` does above.
+Some things change without a step: a hold runs out, a contract ends. Nobody saves that, so the stored status still says `held`. Give every function that changes the thing the current moment or day, and refuse what has ended, as `hasRunOut` does above. When the end moves other things too, such as a kept copy that goes to the next one in line, one function brings all that was found up to date for a moment, and every decision begins with it. A decision that leaves it out is right only when a job has just come by.
 
 Start from the shortest history: what is known when the thing is created, then what each step adds.
 

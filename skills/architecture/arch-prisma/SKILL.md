@@ -132,13 +132,17 @@ async function save(transaction: Transaction, { sale, events }: SaleChange): Pro
 | You read | Use |
 |---|---|
 | what a use case decides about | the ORM: `database.orm.<module>.<Table>` |
-| one thing with its few children | the ORM with `include` |
+| things with their children, or with how many they have | the ORM with `include` |
 | columns of two or more tables, a list for a screen, a total | the SQL builder with `innerJoin`, `outerLeftJoin`, `groupBy` |
 | what the builder cannot say: `WITH`, `UNION`, a window function | raw SQL, and Zod checks the rows |
 
 **A list reads all its tables of the module in one statement.** Never read the show first and its sales afterwards, and put them together in code: the two answers are from different moments. This also holds when the use case has to know whether the show exists. Start the join at the show with `outerLeftJoin`: no row means that there is no such show, and a row without a sale means that it has none yet. With thousands of rows, `include` took more than twice the time of a join.
 
-A list for a screen has a port of its own beside the store, because it shows columns that no decision needs. The use case calls only this port, not the store as well. The port gives the rows as the query finds them, with a moment as a `Date`. The use case makes the view of each, and adds what a rule works out: `{ ...loan, dueAt: loan.dueAt.toISOString(), daysLeft: daysLeftOf(loan.dueAt, now) }`. So neither the port nor the query changes for a field that is worked out:
+A list for a screen has a port of its own beside the store, because it shows columns that no decision needs. The use case calls only this port, not the store as well. The port gives the rows as the query finds them, with a moment as a `Date`. The use case makes the view of each, and adds what a rule works out: `{ ...loan, dueAt: loan.dueAt.toISOString(), daysLeft: daysLeftOf(loan.dueAt, now) }`. So neither the port nor the query changes for a field that is worked out.
+
+A number that a decision works out too, such as the seats that are left, comes from the same function of the domain, and the query brings what that function needs. `Show.include("sales", (sales) => sales.where((sale) => sale.status.neq("declined")).count())` gives each show with its number. One statement reads several kinds of children in this way, and none multiplies the others, as two joins do. Worked out in SQL, the rule stands twice, and only one of them is changed later.
+
+A list that joins two tables:
 
 ```typescript
 // add to src/modules/tickets/application/tickets.ports.ts

@@ -246,6 +246,8 @@ After a decline, asking `buySeat` again is a new purchase. Say so in the report.
 
 A sale without an answer holds its seat until someone asks again, and the buyer may never do that. Give the module a use case that lists what is unfinished, such as `listUnfinishedSales`. A job of the host calls `finishSale` for each of them, by its id. It must not ask `buySeat`: when the sale was declined a moment ago, that would start a new one and charge a buyer who did not ask.
 
+What time ends by itself, such as a copy that is kept until noon, needs a job too, but no request may depend on it: every decision first brings what it found up to date (`arch-domain`, section 3). The job is for the case that nobody asks. It lists what is due and calls `change` for each, with a decision that does only this, so that the next one in line hears of it. A list that shows such a thing gives what the port found to the same function, and counts afterwards. Otherwise it says that a copy is left, and the next request is refused.
+
 ## 5. An event is part of the change
 
 An event that is published after the change is lost when publishing breaks, and the next try finds the work done. So the store keeps the events of a change together with it, and one use case sends all of them, whatever their kind:
@@ -311,7 +313,8 @@ In `<module>.public-api.spec.ts`, on the store that the program uses. What is ou
 - A store that throws at the change after the outside step. Ask again: taken once, finished.
 - A call without an answer: what was taken stays taken, the list shows it, asking again finishes it.
 - A refusal, while the job runs: what was taken is free again, and nothing new was started.
-- An event line that throws: the event goes out later.
+- What time has ended, asked for before a job has come by.
+- A listener that throws: the event goes out later.
 
 End your final report with this part, next to the one that `arch-domain` asks for. When there is nothing to list, write "none":
 
