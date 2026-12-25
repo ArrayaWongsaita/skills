@@ -66,6 +66,7 @@ export type Running = { readonly url: string; close(): Promise<void> };
 type HowItRuns = {
   /** Without it, a port that is free. */
   readonly port?: number;
+  /** Without it, every address of the machine, as a container needs it. */
   readonly host?: string;
   readonly jobs?: readonly Job[];
   /** Closes what requests and jobs use, such as the database. */
@@ -82,7 +83,7 @@ export async function runServer(server: NestNodeApplication, { port = 0, host, j
     await running.stop();
     await closeLast();
   }
-  return { url: await server.getUrl(), close: () => (closing ??= closeAll()) };
+  return { url: (await server.getUrl()).replace("[::1]", "localhost"), close: () => (closing ??= closeAll()) };
 }
 
 // --- Work without a request

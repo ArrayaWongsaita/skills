@@ -125,7 +125,7 @@ async function save(transaction: Transaction, { sale, events }: SaleChange): Pro
 - **Every thing that `about` names goes to `aloneWith`,** and everything that is read there hangs on one of them. A request that changes the same rows under other names does not wait. What only narrows the search, such as a day, is no name.
 - **`find` reads what can still change the answer,** such as the sales that hold a seat, and not all that the buyer has ever bought: the others wait for it, and the rows grow for years.
 - Inside `aloneWith` use only `transaction`, never `database`: each one that waits keeps a connection, and when all are taken, a query outside the transaction waits for ever. Never catch an error there: after the first one PostgreSQL stores nothing, so `aloneWith` throws.
-- **A thing is saved whole and read whole.** Its columns have the names of its fields. What only some kinds of it have stands in front with `null`, `{ receipt: null, ...sale }`, so that a thing which loses it also loses it in the table. `storedAs<Sale>(row)` gives it back, because only `save` writes these rows, and a field without a column that fits it does not compile. Do not copy field by field, and do not send a row through the `…From` functions again: a rule that becomes stricter would make old rows unreadable.
+- **A thing is saved whole and read whole.** Its columns have the names of its fields. What only some kinds of it have stands in front with `null`, `{ receipt: null, ...sale }`, so that a thing which loses it also loses it in the table. `storedAs<Sale>(row)` gives it back, because only `save` writes these rows, and a field without a column that fits it does not compile. Of one kind, ask the domain: `allStoredAs<Sale>(rows).filter(isPaid)`. Do not copy field by field, and do not send a row through the `…From` functions again: a rule that becomes stricter would make old rows unreadable.
 
 ## 4. Which way to read
 
@@ -248,7 +248,7 @@ it("sells one seat to a buyer who asks twenty times at once, and tells it once",
 
 - `freshDatabase()` builds a database for this test file with the migrations, and drops it at the end. Every test begins with empty tables, so it stores what it needs, also what a migration has put in. A run that is stopped halfway leaves a database named `test_…` behind, which nothing reads. A test of the host gives it `fresh.url`.
 - On a real database nobody knows which of two requests wins. Count: one accepted, one charge. Do not expect the first one to win, or an id that the winner has made.
-- PostgreSQL promises no order without `orderBy`, but mostly gives the rows as they came in, so a forgotten one is found late. `fresh.database` turns such rows round. A list that comes back the wrong way in a test needs an `orderBy`. Two rows can have the same moment, so "who came first" is a number that only goes up, like the `position` of an event.
+- PostgreSQL promises no order without `orderBy`, but mostly gives the rows as they came in, so a forgotten one is found late. `fresh.database` turns such rows round. A list that comes back the wrong way in a test needs an `orderBy`. Two rows can have the same moment, so "who came first" is a number that only goes up: beside the `id`, `position BigInt(as: number) @unique @default(autoincrement())`.
 - An adapter has a `.spec` of its own only for its queries. Test a list with rows, one without rows, and one of something that does not exist.
 
 ## 7. Change a table

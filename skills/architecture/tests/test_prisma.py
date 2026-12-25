@@ -192,6 +192,7 @@ STORED = {
     "a thing of several kinds with checked values": ("Sale", 'Common & ({ readonly status: "paid"; readonly receipt: string } | { readonly status: "paying" })', None),
     "a thing with its children": ("Show", "{ readonly id: string; readonly priceSatang: Satang; readonly sales: readonly Common[] }", None),
     "a field that has no column": ("Sale", "Common & { readonly gift: boolean }", "gift"),
+    "one kind, whose field is empty in the rows of the others": ("Sale", 'Common & { readonly status: "paid"; readonly receipt: string }', "receipt"),
     "a column of another type": ("Sale", "Common & { readonly receipt: number | null }", "receipt"),
     "a column that may be empty although every kind has the field": ("Sale", "Common & { readonly receipt: string }", "receipt"),
 }
@@ -216,6 +217,17 @@ export const common = (thing: Common) => thing;
         errors = re.findall(rf"stored-{number}\.adapter\.ts\((\d+),.*?(?=\nsrc|\Z)", out, re.DOTALL)
         assert errors == ([] if missing is None else ["7", "8"]), f"{name}: {out}"
         assert missing is None or f"'{missing}'" in out, f"{name}: {out}"
+
+
+def test_one_kind_is_taken_out_with_the_question_of_the_domain(project):
+    (project / TICKETS / "infrastructure/prisma/paid-sales.adapter.ts").write_text("""import { allStoredAs, type Database } from "../../../../prisma/database";
+import { isPaid, type PaidSale, type Sale } from "../../domain/sale.entity";
+
+export const paidSales = async (database: Database): Promise<readonly PaidSale[]> =>
+  allStoredAs<Sale>(await database.orm.tickets.Sale.where({ status: "paid" }).all()).filter(isPaid);
+""", encoding="utf-8")
+    code, out = run(project, "node_modules/.bin/tsc", "--noEmit", "--pretty", "false")
+    assert code == 0, out
 
 
 def test_types_that_were_not_emitted_are_reported(project):

@@ -380,6 +380,7 @@ describe("a running server", () => {
     const write = async () => (await pause(120), ended.push("request"), accept({ noteId: "n1" }));
     const count = { name: "count", everyMilliseconds: 1, run: async () => (await pause(200), void ended.push("job")) };
     const { url, close } = await runServer(await serverWith({ module: notes({ write }) }), { jobs: [count], closeLast: async () => void ended.push("database") });
+    expect(url).toMatch(/^http:\/\/localhost:\d+$/);
     const agent = new Agent({ keepAlive: true });
     const status = new Promise((resolve) => askOver(`${url}/notes`, { agent, method: "POST", headers: { authorization: "ann" } }, (answer) => resolve(answer.resume().statusCode)).end('{"words":"a"}'));
     await pause(50);
