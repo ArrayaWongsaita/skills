@@ -15,6 +15,8 @@ The Part is a technical explanation of the real thing: its real names, its real 
   3. **parts** (ส่วนประกอบ): one slide per argument, option, field or step: what it is, what you write, what happens when it runs, and **what happens when it is left out or given something else** (the value that is overwritten, the branch that ends, the real error message). For a subject with code, what happens is shown, not told: beside the picture slides, the topic's parts have `Example` slides, each the smallest program of one case with what it printed, and every sentence about a left-out or wrong case is on such a slide or the one right before it. Say the case you ran and no wider one: calling it with no argument shows nothing about what a value of the wrong type does. A part is never squeezed into another to save a slide.
   4. **example** (ตัวอย่าง): one working program, ending with **the whole program**: the file the learner could copy, run and get the shown output from, so it holds every function it calls, and every input it reads (the lines of a data file) is shown as its own listing before it. A helper shown on an earlier slide is written out again here: "the function from before" is not something the learner can copy. When the helpers make it too long for one slide, the whole program runs over the slides that follow each other, helpers first. Its real output is on the same `Example` slide when both fit. A program too long for one slide is first walked from top to bottom in pieces that follow each other; a program of up to about 9 lines is shown once, whole, with its output on one `Example` slide, never first in pieces and never cut into (1/2) and (2/2). A second, different example when the first shows only one path. For a subject with no code, one worked case with its real values.
   5. **check** (ทบทวน): off unless the user asks for it, except in a `concept` chapter of a course (no exercise): there, each hard idea ends with a `Question` that asks the learner to predict what happens, then its `Answer`, since nothing else makes them use the idea. Prediction before the answer is what makes the idea stick.
+
+     **One prediction in any chapter.** A topic whose hardest idea the learner can guess at may have one `Question` right before the slide that would tell the answer, then its `Answer`, in any kind of Part and without the user asking. Both take the `phase` of the slides around them (`know` or `parts`), not `check`. The `Question` shows the topic's picture with the answer covered (`slides.md`, Pictures). Plan it only where a wrong guess teaches something; a topic with no such idea has none.
 - **Closing:** a `Compare` or table of the choices the learner now has (this way against the way they knew), what the learner can now do, the bridge to the next Part, and one sources slide (the only place source names and URLs appear; it has a plain title such as "Sources" in the Part's language, and a note that a source was not opened goes in `research.md` and in your reply, never on the slide; each source must be about the idea this Part teaches). It leads on to the next Part and does not teach the playground: no steps, no command and no real run on the practice repo's branches belong here, since the repo's README says how to work in it. A Part that goes with a practice repo (`course-builder`) may end its summary with one line that names the chapter's folder.
 
 **No warnings section.** There is no "common mistakes" phase and no "next:" slide that announces one. What a beginner would get wrong is a fact about how the thing behaves, so it is explained on the `parts` slide of the argument or step it belongs to, as "when you write X, Y happens". Show it as you show the rest: the code that does it and what it printed (`Example`), not the `Error` layout, whose symptom, cause and fix labels turn the slide back into a warnings page.
@@ -88,16 +90,16 @@ Words first: the terms and commands the Part leans on, each with the slide that 
 The route of each hard idea: the picture of the real parts, then the code, then the real values traced through it, then what happens when it is left out or wrong.
 
 ## Opening
-| # | phase | layout | title | what the text says | picture |
-|---|---|---|---|---|---|
-| 1-001 | — | Cover | … | … | none |
+| # | phase | layout | title | what the text says | picture | notice |
+|---|---|---|---|---|---|---|
+| 1-001 | — | Cover | … | … | none | |
 
 ## <topic name>
-| # | phase | layout | title | what the text says | picture |
-| 1-004 | — | Topic | … | tagline | … |
-| 1-005 | know | Explain | … | … | Flow: a, b, c |
-| 1-006 | parts | Explain | … | … | same picture, "b" highlighted |
-| 1-007 | example | Code | … | what these lines do | the code |
+| # | phase | layout | title | what the text says | picture | notice |
+| 1-004 | — | Topic | … | tagline | … | |
+| 1-005 | know | Explain | … | … | Flow: a, b, c | |
+| 1-006 | parts | Explain | … | … | same picture, "b" highlighted | |
+| 1-007 | example | Code | … | what these lines do | the code | |
 
 ## Closing
 …
@@ -113,7 +115,7 @@ The route of each hard idea: the picture of the real parts, then the code, then 
 | "why keep a copy at all?" | 1-002 |
 ```
 
-`#` is the slide's id (`<part>-<nnn>`). Number the rows in the order the slides run, phase order inside each topic, with no gaps. When an edit adds, removes or moves a row, renumber the rows after it; once slides exist, renumber them the same way and update every `revisit` that names a renumbered id. `layout` is a component of `slides.md`. `picture` says in words what the picture is, so the user can see it: a figure and its labels, "a drawing of …", "the code line, cut in 3 pieces", "the code and its output", or `none: <why>` (a divider, the Opening and the Sources need no reason).
+`#` is the slide's id (`<part>-<nnn>`). Number the rows in the order the slides run, phase order inside each topic, with no gaps. When an edit adds, removes or moves a row, renumber the rows after it; once slides exist, renumber them the same way and update every `revisit` that names a renumbered id. `layout` is a component of `slides.md`. `notice` is the caveat the slide shows in its notice box, in the words the learner will read ("your version may print another number"), and is empty on most rows; never add a caveat to "what the text says". `picture` says in words what the picture is, so the user can see it: a figure and its labels, "a drawing of …", "the code line, cut in 3 pieces", "the code and its output", or `none: <why>` (a divider, the Opening and the Sources need no reason).
 
 Choosing a layout:
 - `Explain` is the default: a title, a short paragraph and a picture beside it, and the layout of a topic's first `know` slide. `Focus` is for a single point or a hook. `Steps` is for 2 to 6 numbered items; a how-to too long for one slide is split into slides whose titles end `(1/2)`, `(2/2)`; the second passes `start` (the number of its first step), so the numbers go on and it does not look like a leftover.
@@ -129,4 +131,6 @@ Choosing a layout:
 3. Ask what to change. Accept any edit: add, remove, merge, split, move, reword, a different picture, a different example. Apply each edit to `plan.md`, show only the rows that changed, and keep the coverage table true (an edit that drops an item from the plan is said out loud, and the user decides).
 4. When the user approves, change the line to `Status: approved` and go on to build. Do not build before that.
 
-The one exception: a worker building one chapter of a course for `course-builder`'s waves has no user to ask. The course's `pattern.md` and its approved pilot Part stand in for the approval: the worker checks the plan against them, writes `Status: approved (pattern.md)` and goes on, and reports any departure from `pattern.md` to the foreman.
+The one exception: a worker that was handed the build and has no user to ask. Whoever handed it over approves in the user's place, and the file says who:
+- **A chapter in `course-builder`'s waves:** the course's `pattern.md` and its approved pilot Part stand in for the approval. The worker checks the plan against them, writes `Status: approved (pattern.md)` and goes on, and reports any departure from `pattern.md` to the foreman.
+- **Any other delegated build:** the worker writes `plan.md`, runs `plan_check.py`, and ends its turn with the plan as its answer. The coordinator (the foreman, or the agent that started the worker) reads the plan, corrects it, and sends the approval; the worker then writes `Status: approved (<coordinator>)`. A message that says in advance that the plan needs no review is an approval too, once `plan_check.py` prints no `problem`. A worker never approves its own plan on its own word.

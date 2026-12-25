@@ -249,11 +249,18 @@ export function CodeBlock({ listing, lines, highlight, language, groups = [] }: 
   );
 }
 
-/** `hiddenCode`: the code above it leaves out every line that writes this output (`hidesOutput`); the check page notes it. */
-export function OutputBlock({ block, language, hiddenCode = false }: { block: Block; language: string; hiddenCode?: boolean }) {
+/** `command`: the line that printed the output, shown above it with its copy button.
+ *  `hiddenCode`: the code above it leaves out every line that writes this output (`hidesOutput`); the check page notes it. */
+export function OutputBlock({ block, language, hiddenCode = false, command }: { block: Block; language: string; hiddenCode?: boolean; command?: string }) {
   const scroll = useScrolls<HTMLPreElement>();
   return (
     <figure className="rs-output" {...(hiddenCode ? { 'data-hidden-output': 'true' } : {})}>
+      {command !== undefined ? (
+        <div className="rs-command">
+          <code>{command}</code>
+          <CopyButton text={withNewline(command)} label="copy" language={language} />
+        </div>
+      ) : null}
       {block.info.split(/\s+/).includes('illustrative') ? <figcaption>{t(language, 'illustrative')}</figcaption> : null}
       <pre ref={scroll}>{block.text}</pre>
       <SketchOutline target={scroll} seedKey={`run:${block.text}`} stroke={RUN_EDGE} />

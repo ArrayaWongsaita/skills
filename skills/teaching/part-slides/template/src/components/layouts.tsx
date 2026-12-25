@@ -9,7 +9,7 @@ import { SketchFrame, SketchOutline } from './sketch';
 import { SlideFrame } from './SlideFrame';
 import { roleColour } from '../theme/roles';
 import { topicPosition, topicTitle } from './topics';
-import type { AssemblyLabel, Base, Block, Piece, Range, Rich, Visual, VisualProp } from './types';
+import type { AssemblyLabel, Base, Block, Listing, Piece, Range, Rich, Visual, VisualProp } from './types';
 import { chapterTitle, unitPosition, unitTitle } from './units';
 import { VisualSlot } from './Visual';
 
@@ -60,6 +60,19 @@ function Labelled({ label, name, children }: { label: string; name: string; chil
       <Field name={name}>{children}</Field>
     </div>
   );
+}
+
+/** A mistake in what a slide names, for the check page (`broken-ref`): it takes no room and the learner never sees it. */
+function Lint({ problems }: { problems: (string | false)[] }) {
+  return <>{problems.map((problem) => (problem ? <span key={problem} hidden data-lint={problem} /> : null))}</>;
+}
+
+/** What is wrong with the listing a slide shows: no listing of that name, or `lines` past its end (they show as blank numbered lines). */
+function snippetProblems(snippet: string, listing: Listing | undefined, lines?: Range[]): (string | false)[] {
+  if (!listing) return [`no listing is named "${snippet}", so the slide shows no code`];
+  const count = listing.code.split('\n').length;
+  const last = Math.max(0, ...(lines ?? []).map(([, end]) => end));
+  return [last > count && `\`lines\` asks for line ${last} of "${snippet}", which has ${count}: the rest shows as blank lines`];
 }
 
 const isData = (visual: VisualProp): visual is Visual => typeof visual === 'object' && visual !== null && 'kind' in visual && typeof (visual as { kind: unknown }).kind === 'string';
@@ -126,6 +139,7 @@ export function Code(props: Base & { title: Rich; body: Rich; notice?: Rich; sni
   const listing = listings[props.snippet];
   return (
     <SlideFrame slide={props} title={props.title} wide>
+      <Lint problems={snippetProblems(props.snippet, listing, props.lines)} />
       <Field name="body">{props.body}</Field>
       {props.notice !== undefined ? (
         <Notice>
@@ -144,6 +158,7 @@ export function Example(props: Base & { title: Rich; body: Rich; notice?: Rich; 
   const block = outputs[props.snippet];
   return (
     <SlideFrame slide={props} title={props.title} wide className="rs-example">
+      <Lint problems={[...snippetProblems(props.snippet, listing, props.lines), !block && `no output is named "${props.snippet}", so the slide shows no output: use the listing's own name for its output, or \`Code\` for a program that prints nothing`]} />
       <Field name="body">{props.body}</Field>
       {props.notice !== undefined ? (
         <Notice>
@@ -201,18 +216,20 @@ export function Anatomy(props: Base & { title: Rich; items: Rich[]; body?: Rich;
   );
 }
 
-export function Output(props: Base & { title: Rich; body: Rich; notice?: Rich; snippet: string }) {
+/** An output alone. `command` is the line that printed it, for a run too long to share a slide with a code box. */
+export function Output(props: Base & { title: Rich; body: Rich; notice?: Rich; snippet: string; command?: string }) {
   const { outputs, meta } = useDeck();
   const block = outputs[props.snippet];
   return (
     <SlideFrame slide={props} title={props.title} wide>
+      <Lint problems={[!block && `no output is named "${props.snippet}", so the slide shows none`]} />
       <Field name="body">{props.body}</Field>
       {props.notice !== undefined ? (
         <Notice>
           {props.notice}
         </Notice>
       ) : null}
-      {block ? <OutputBlock block={block} language={meta.language} /> : null}
+      {block ? <OutputBlock block={block} language={meta.language} command={props.command} /> : null}
     </SlideFrame>
   );
 }
@@ -284,7 +301,7 @@ export function Answer(props: Base & { answer: Rich; why: Rich; revisit: string;
         {props.why}
       </Labelled>
       {n ? (
-        <a className="rs-revisit" href={formatRoute({ name: 'part', part: meta.part, slide: props.revisit })}>
+        <a className="rs-revisit" data-revisit={props.revisit} href={formatRoute({ name: 'part', part: meta.part, slide: props.revisit })}>
           ↩ {t(meta.language, 'revisit', { n })}
         </a>
       ) : null}
@@ -378,6 +395,7 @@ export function MapSlide(props: Base & { title: Rich; body?: Rich }) {
  */
 export function Topic(props: Base & { unit?: string; title: Rich; body?: Rich; visual?: VisualProp }) {
   const { meta, units, topics } = useDeck();
+  const lost = topics.topics.length > 0 && !props.unit && (props.topic === undefined || !topicPosition(topics, props.topic));
   const place = props.topic ? topicPosition(topics, props.topic) : null;
   if (place) {
     return (
@@ -390,6 +408,7 @@ export function Topic(props: Base & { unit?: string; title: Rich; body?: Rich; v
   const kicker = position ? t(meta.language, 'unit', { n: position.n, m: position.m }) : undefined;
   return (
     <SlideFrame slide={props} title={props.title} kicker={kicker} visual={slot(props.visual)} className={props.unit ? 'rs-topic' : 'rs-topic rs-divider'}>
+      <Lint problems={[lost && 'the Part has a topic list, but this divider has no `topic` of that list, so it loses its "next topic" line']} />
       {props.body !== undefined ? <Field name="body">{props.body}</Field> : null}
       {position ? (
         <ol className="rs-topic-units">

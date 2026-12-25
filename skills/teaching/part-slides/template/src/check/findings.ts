@@ -16,6 +16,8 @@ export type Measurement = {
   outOfCanvas: string[];
   /** Pairs of labels in the slide's drawings that sit on top of each other. */
   textOverlaps: number;
+  /** The labels of the slide's drawings that a drawn line runs through: an arrow, or the border of a box that is too narrow. */
+  struckLabels?: string[];
   fallback: boolean;
   /** Text boxes that do not scroll (a Compare panel, its takeaway) whose content is wider than they are: the rest is cut off. */
   clippedText?: { where: string; scrollW: number; clientW: number }[];
@@ -28,10 +30,10 @@ export type Measurement = {
   /** An output shown under a code excerpt that leaves out every line that writes it. */
   hiddenOutput?: boolean;
 };
-export type FindingKind = 'prose-overflow' | 'out-of-canvas' | 'fallback' | 'font-missing' | 'console-error' | 'scrolling-block' | 'clipped-code' | 'wide-line' | 'highlight' | 'text-overlap' | 'budget' | 'id-order' | 'clipped-text' | 'clipped-drawing' | 'split-piece' | 'small-label' | 'hidden-output' | 'slide-id';
+export type FindingKind = 'prose-overflow' | 'out-of-canvas' | 'fallback' | 'font-missing' | 'console-error' | 'scrolling-block' | 'clipped-code' | 'wide-line' | 'highlight' | 'text-overlap' | 'budget' | 'id-order' | 'clipped-text' | 'clipped-drawing' | 'split-piece' | 'small-label' | 'hidden-output' | 'slide-id' | 'struck-label' | 'broken-ref' | 'unknown-hash';
 export type Finding = { slide: string; frame: string; kind: FindingKind; level: 'problem' | 'note'; detail: string };
 /** What the check page knows about one slide, for the readability budgets and for the agent's slide list. */
-export type SlideInfo = { id: string; section: string; phase?: Phase; divider: boolean; title: string; chars: number; idRefs?: string[] };
+export type SlideInfo = { id: string; section: string; phase?: Phase; divider: boolean; title: string; chars: number; idRefs?: string[]; lint?: string[]; choices?: number; question?: boolean; revisit?: string; answer?: string; hashes?: string[]; drawnHashes?: string[] };
 export type CheckResult = { course: string; part: number; done: boolean; findings: Finding[]; measurements: Measurement[]; slides: SlideInfo[] };
 
 declare global {
@@ -102,6 +104,8 @@ export function findings(ms: Measurement[], fontsOk: { mali: boolean; mono: bool
     }
     if (m.highlightedRows * 2 > m.codeRows) perSlide(m, 'highlight', `${m.highlightedRows} of ${m.codeRows} code lines are highlighted: highlight the one place to look at, or nothing`);
     if (m.textOverlaps > 0) perSlide(m, 'text-overlap', `${m.textOverlaps} pair(s) of labels in a drawing overlap: move them apart or shorten them`);
+    const struck = m.struckLabels ?? [];
+    if (struck.length > 0) perSlide(m, 'struck-label', `a line of the drawing runs through ${struck.map((text) => `"${text}"`).join(', ')}: move the label off the arrow, or make its box wider than the text`);
     if (m.outOfCanvas.length > 0) perSlide(m, 'out-of-canvas', `diagram nodes outside the canvas: ${m.outOfCanvas.join(', ')}`);
     const small = m.smallLabels ?? [];
     if (small.length > 0) {

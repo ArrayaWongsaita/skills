@@ -45,9 +45,9 @@ Required props are first; optional ones are marked `?`. `visual` takes a figure,
 | `Anatomy` | `title`, `pieces`, `items` (2–6), `body?`, `notice?` | a call or a formula in numbered pieces |
 | `Example` | `title`, `body`, `snippet`, `lines?`, `highlight?`, `notice?` | code with its output |
 | `Code` | `title`, `body`, `snippet`, `lines?`, `highlight?`, `notice?` | code alone |
-| `Output` | `title`, `body`, `snippet`, `notice?` | an output alone |
+| `Output` | `title`, `body`, `snippet`, `command?`, `notice?` | an output alone; `command` is the line that printed it, shown above it with a copy button |
 | `Error` | `title`, `cause`, `fix`, `symptom?`, `blocks?`, `visual?` | a mistake, its cause and its fix; with a `visual` it is a two-column slide, so leave the code for the next slide |
-| `Question`, `Answer` | `question`, `body`, `items?` · `answer`, `why`, `revisit` | the optional review |
+| `Question`, `Answer` | `question`, `body`, `items?` · `answer`, `why`, `revisit` | a prediction or a review. The choices in `items` are lettered a, b, c on the slide, so the answer says "b", never "2"; `revisit` names the slide that explains the answer, never the question |
 | `Summary` | `title`, `items`, `visual?` | the Closing's summary |
 | `Sources` | `title`, `items` (`<A href>` links) | the last slide |
 | `Objectives` | `title`, `items`, `visual?` | what the learner will be able to do |
@@ -72,6 +72,9 @@ Rules for a drawing:
 - Words in a drawing are labels: keep each next to the thing it names (a note about an arrow goes on the arrow, a note about a box goes in or beside that box), and put any sentence in the slide's text. A drawing says one thing: when it needs a second picture, make a second slide.
 - Give the drawing the props the slides need (`highlight`, `current`), so one drawing serves several slides: the same picture for the same concept, with the part under discussion highlighted, is what keeps a learner oriented. The topic's picture grows (`plan-list.md`): give it a `step` (or `mode`) prop whose values add one element each, draw every element of every step in the same place on every slide, and show the later elements only from their step on, so the picture never jumps between slides.
 - A drawing of data (points, bars, a line, numbers) takes its positions from the numbers the code uses and prints: put the same values in the drawing's code and compute each position from them with one scale function, never by eye, so the picture and the real output agree.
+- **A prediction shows the picture with the answer covered.** When a `Question` asks about something the topic's picture shows, give the drawing a `hide` prop that draws a `?` in place of that one element, and pass it as the `visual`: `<Graph step={2} hide="result" />` on the `Question`, the same drawing without `hide` on the `Answer`. The learner then sees the one thing appear. A `Question` with no picture is mostly an empty slide.
+- Spaces in a `<text>` are drawn as written, so terminal output in a drawing keeps its indent and columns (`fontFamily="var(--rs-mono)"` lines them up).
+- A commit hash, an id or a number in a drawing is the one in the Part's output. When you run an example again, change the drawing too.
 - The same concept has the same colour all through the Part (and the course: see `course-notes.md`).
 - Draw nothing you have not looked at: you will take a screenshot of every distinct drawing in the check step.
 - No faces, hands, realistic objects or logos: a sketch gets them wrong. Use a labelled shape instead.
@@ -88,10 +91,10 @@ A topic with code shows the real program and its real output.
 
 Otherwise:
 1. Write the program in `part-NN.data.ts`: `listings.<name> = { lang: 'python', status: 'verified', reason: '', code: '…' }`.
-2. **Run it** with the real interpreter (Bash). Put exactly what it printed in `outputs.<name> = { lang: 'text', info: 'text', text: '…' }`.
-3. When you cannot run it, set `status: 'unverified'`, give a `reason`, mark the output `info: 'text illustrative'` and put a `notice` on the slide that says so. Tell the user.
+2. **Run it** with the real interpreter (Bash). Put exactly what it printed in a terminal (`research.md`, How to research) in `outputs.<name> = { lang: 'text', info: 'text', text: '…' }`.
+3. When you cannot run it, set `status: 'unverified'`, give a `reason`, mark the output `info: 'text illustrative'` and put a `notice` on the slide that says so to the learner: what they may see that differs, or what to check ("your version may print another number here"). Never write it about yourself or the making of the slides ("not tested while making the slides"): that goes in `research.md` and in your reply. Tell the user.
 4. `<Example snippet="name" highlight={[[2, 3]]} …/>` shows the lines; `lines` picks an excerpt (whole listing by default). An `Example`'s excerpt keeps the lines that print what its output shows, joined to the rest with `⋯` (`lines={[[4, 5], [8, 9]]}`): output under code that prints nothing reads as numbers from nowhere, and the check page notes it as `hidden-output`. The one copy button copies exactly what the slide shows.
-5. **Room on an `Example` slide:** as a starting point, with a body of two or three lines it holds about 11 rows of code and output together at 1280 × 720 (a notice takes two of them), and each `⋯` marker between two ranges of `lines` takes a row. A line longer than about 100 characters does not fit across at 1280 (about 37 on a phone). The check page measures each box and is the judge: `clipped-code` names the rows cut off at the bottom (and a highlighted line among them), `wide-line` the line wider than the box. Show fewer lines with `lines`, shorten the output, drop the body, or break a long line in the program.
+5. **Room on an `Example` slide:** as a starting point, with a body of two or three lines it holds about 11 rows of code and output together at 1280 × 720 (a notice takes two of them), and each `⋯` marker between two ranges of `lines` takes a row. A line longer than about 100 characters does not fit across at 1280 (about 37 on a phone). The check page measures each box and is the judge: `clipped-code` names the rows cut off at the bottom (and a highlighted line among them), `wide-line` the line wider than the box. Show fewer lines with `lines`, shorten the output, drop the body, or break a long line in the program. When one short command prints more than that (a real `git status`), use `Output` with `command`: it holds about 15 rows under a one-line body, and the learner still has the command to copy.
 6. **Highlight only the one place the learner must look at** (a line or two). When most of the lines matter, highlight none: a highlight on everything points at nothing. The check page reports a highlight on more than half of the shown lines.
 
 ## Writing the text

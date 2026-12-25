@@ -326,6 +326,21 @@ def test_rerunning_a_part_in_a_course_of_two_languages_takes_that_parts_language
     assert "web/src/parts/part-01.data.ts" in report["skipped"]
 
 
+def test_a_new_part_takes_the_slug_the_course_has_not_the_name_of_a_copys_folder(tmp_path, mini_template):
+    course = tmp_path / "courses" / "ml-basics"
+    run(course, mini_template)
+    copy = course.rename(tmp_path / "unit-7")
+    run(copy, mini_template, part=1, slug="a", part_title="A", language="en")
+    assert '"course": "ml-basics"' in (copy / "web/src/parts/part-01.data.ts").read_text(encoding="utf-8")
+
+
+def test_a_hand_edited_course_ts_still_gives_its_slug(tmp_path, mini_template):
+    course = tmp_path / "unit-7"
+    run(course, mini_template)
+    (course / "web/src/course.ts").write_text("export const course = {\n  'title': 'T',\n  'slug': 'ml-basics',\n};\n", encoding="utf-8")
+    assert scaffold.course_slug(course) == "ml-basics"
+
+
 def test_a_relative_course_dir_still_names_the_course(tmp_path, mini_template, monkeypatch):
     # `scaffold.py .` run from inside the course: Path(".").name is "", which left the slug and the title empty.
     course = tmp_path / "courses" / "ml-basics"

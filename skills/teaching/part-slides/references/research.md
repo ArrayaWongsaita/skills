@@ -21,6 +21,7 @@ For each topic find:
 - Use a search tool when you have one, then read the best pages (official documentation, standards, a respected textbook or reference). Use two sources that agree for any definition.
 - Without a search tool, read pages you know the address of. Without any web access, use what you know and mark every such fact `unverified`.
 - About ten searches and page reads for a Part is enough. If you need many more, the subject is too big for one Part: say so.
+- **Record an output from a terminal, not through a pipe or a redirect.** Many programs print less, or something else, when no terminal reads them: `git log` and `git show` leave out `(HEAD -> main)`, `git push` and `git clone` leave out their progress lines, `ls` prints one name per line. The learner sees the terminal's version. Run the command under `script`: `script -q out.txt <command>` on macOS, `script -qc "<command>" out.txt` on Linux, with `GIT_PAGER=cat` and `TERM=dumb` so that no pager or colour codes get in.
 - Do not copy the sources' voice. You will explain it yourself, to this learner, in their words.
 
 ## The research file

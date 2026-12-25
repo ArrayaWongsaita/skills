@@ -20,3 +20,16 @@ export function countOverlaps(boxes: Box[]): number {
   }
   return pairs;
 }
+
+export type Point = { x: number; y: number };
+
+/** The part of a label's box that its letters fill: the box has room above and below them, and a hand-drawn line wobbles by a pixel or two. */
+const LETTERS = { x: 0.04, y: 0.28 };
+
+/** Whether a drawn line passes through the letters of a label. `points` are taken along the line, closer together than a letter is tall. */
+export function strikes(label: Box, points: Point[]): boolean {
+  if (area(label) === 0) return false;
+  const dx = (label.right - label.left) * LETTERS.x;
+  const dy = (label.bottom - label.top) * LETTERS.y;
+  return points.some(({ x, y }) => x > label.left + dx && x < label.right - dx && y > label.top + dy && y < label.bottom - dy);
+}

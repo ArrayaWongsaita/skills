@@ -8,7 +8,7 @@ import type { PartEntry } from '../parts';
 import { consoleErrors } from './console';
 import { budgets, idOrder } from './budgets';
 import { type Finding, findings, type Frame, MIN_LABEL_PX, type Measurement, type SlideInfo } from './findings';
-import { countOverlaps } from './overlap';
+import { type Box, countOverlaps, type Point, strikes } from './overlap';
 
 const FRAMES: { frame: Frame; width: number; height: number }[] = [
   { frame: 'desktop', width: 1280, height: 720 },
@@ -59,6 +59,48 @@ function smallLabels(stage: HTMLElement): { px: number; text: string }[] {
     .sort((a, b) => a.px - b.px);
 }
 
+/** Points along a drawn line in screen px, about every 3 px; none when the browser cannot measure it. */
+function pointsOn(line: SVGGeometryElement): Point[] {
+  if (typeof line.getTotalLength !== 'function' || typeof line.getScreenCTM !== 'function') return [];
+  const ctm = line.getScreenCTM();
+  const length = line.getTotalLength();
+  if (!ctm || !(length > 0)) return [];
+  const steps = Math.min(800, Math.ceil((length * Math.hypot(ctm.a, ctm.b)) / 3));
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const { x, y } = line.getPointAtLength((length * i) / steps);
+    return { x: ctm.a * x + ctm.c * y + ctm.e, y: ctm.b * x + ctm.d * y + ctm.f };
+  });
+}
+
+/** Whether an element is drawn: a drawing hides the parts of a later step with an opacity of 0. */
+function isDrawn(element: Element, root: Element): boolean {
+  for (let node: Element | null = element; node && node !== root; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    if (style.opacity === '0' || style.visibility === 'hidden' || style.display === 'none') return false;
+  }
+  return true;
+}
+
+/** The labels of a slide's drawings that a stroke runs through. A label with a halo (`paint-order: stroke`) is made to sit on a line. */
+function struckLabels(stage: HTMLElement): string[] {
+  const struck: string[] = [];
+  for (const svg of stage.querySelectorAll('svg')) {
+    const labels = [...svg.querySelectorAll('text')]
+      .map((label) => ({ label, box: label.getBoundingClientRect() as Box, text: (label.textContent ?? '').trim() }))
+      .filter(({ label, box, text }) => text !== '' && box.right > box.left && !(getComputedStyle(label).paintOrder ?? '').startsWith('stroke') && isDrawn(label, svg));
+    if (labels.length === 0) continue;
+    for (const line of svg.querySelectorAll<SVGGeometryElement>('path, line, polyline, polygon, rect, circle, ellipse')) {
+      if (labels.every(({ text }) => struck.includes(text))) break;
+      const around = line.getBoundingClientRect();
+      const near = labels.filter(({ box, text }) => !struck.includes(text) && box.left <= around.right && box.right >= around.left && box.top <= around.bottom && box.bottom >= around.top);
+      if (near.length === 0 || line.closest('defs, marker, clipPath, mask') || getComputedStyle(line).stroke === 'none' || !isDrawn(line, svg)) continue;
+      const points = pointsOn(line);
+      for (const { box, text } of near) if (strikes(box, points)) struck.push(text);
+    }
+  }
+  return struck;
+}
+
 /** The drawings of a slide that run past its bottom or right edge, where a slide that does not scroll cuts them off. */
 function cutDrawings(slide: HTMLElement): { bottom: number; right: number }[] {
   const overflow = getComputedStyle(slide).overflowY;
@@ -103,6 +145,7 @@ function measure(root: HTMLElement): Measurement[] {
         codeRows: stage.querySelectorAll('.rs-codeblock .rs-row').length,
         highlightedRows: stage.querySelectorAll('.rs-codeblock .rs-hl').length,
         textOverlaps: [...stage.querySelectorAll('svg')].reduce((sum, svg) => sum + countOverlaps([...svg.querySelectorAll('text')].map((label) => label.getBoundingClientRect())), 0),
+        struckLabels: struckLabels(stage),
         outOfCanvas: [...new Set(outside.filter(Boolean))],
         fallback: stage.querySelector('[data-fallback]') !== null,
         clippedText: [...stage.querySelectorAll<HTMLElement>('.rs-panel, .rs-takeaway')]
@@ -132,6 +175,10 @@ function proseText(slide: HTMLElement): string {
   return parts.join(' ').replace(/\s+/g, ' ').trim();
 }
 
+/** Commit hashes in a text: 7 to 40 hex digits with both a digit and a letter, so a plain number or word is not one. */
+const hashesIn = (elements: Iterable<Element>): string[] =>
+  [...elements].flatMap((element) => (element.textContent ?? '').match(/(?<![\w-])(?=[a-f]*\d)(?=\d*[a-f])[0-9a-f]{7,40}(?![\w-])/g) ?? []);
+
 /** One entry per slide, read from the desktop layout. */
 function readSlides(root: HTMLElement): SlideInfo[] {
   const frame = root.querySelector<HTMLElement>('[data-frame="desktop"]');
@@ -139,6 +186,8 @@ function readSlides(root: HTMLElement): SlideInfo[] {
   return [...frame.querySelectorAll<HTMLElement>('[data-check-slide]')].map((stage) => {
     const slide = stage.querySelector<HTMLElement>('.rs-slide');
     const phase = slide?.dataset.phase;
+    const revisit = stage.querySelector<HTMLElement>('[data-revisit]')?.dataset.revisit;
+    const answer = slide?.querySelector('[data-field="answer"]');
     return {
       id: stage.dataset.checkSlide ?? '',
       section: slide?.dataset.section ?? '',
@@ -147,6 +196,13 @@ function readSlides(root: HTMLElement): SlideInfo[] {
       title: slide?.querySelector('.rs-title')?.textContent?.trim() ?? '',
       chars: slide ? proseText(slide).length : 0,
       idRefs: slide ? (proseText(slide).match(/(?<![\d-])\d+-\d{3}(?![\d-])/g) ?? []) : [],
+      lint: [...stage.querySelectorAll<HTMLElement>('[data-lint]')].map((el) => el.dataset.lint ?? ''),
+      question: stage.querySelector('[data-field="question"]') !== null,
+      choices: stage.querySelectorAll('.rs-choices > li').length,
+      ...(revisit !== undefined ? { revisit } : {}),
+      ...(slide && answer ? { answer: proseText(slide) } : {}),
+      hashes: hashesIn(stage.querySelectorAll('pre, .rs-command code')),
+      drawnHashes: hashesIn(stage.querySelectorAll('svg text')),
     };
   });
 }

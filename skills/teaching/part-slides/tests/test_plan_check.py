@@ -137,3 +137,8 @@ def test_a_topic_with_no_code_needs_none_in_its_parts():
 
 def test_an_approved_plan_keeps_its_picture_only_parts():
     assert not [p for p in check(CODE_TOPIC.replace("Status: draft", "Status: approved")) if "parts" in p]
+
+def test_a_notice_counts_as_text_of_its_slide():
+    head = "Language: th\n\n## T\n| # | phase | layout | title | what the text says | picture | notice |\n|---|---|---|---|---|---|---|\n"
+    assert plan_check.notes(head + f"| 1-001 | know | Explain | t | {'ก' * 200} | x | |") == []
+    assert len(plan_check.notes(head + f"| 1-001 | know | Explain | t | {'ก' * 200} | x | {'ก' * 200} |")) == 1

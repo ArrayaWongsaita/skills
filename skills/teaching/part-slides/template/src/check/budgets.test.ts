@@ -124,3 +124,36 @@ test('a slide that names another slide by its id is a problem, since the learner
 test('digits that look like an id but name no slide of the Part are not reported', () => {
   expect(budgets([slide('Opening', { idRefs: ['1-900'] })], 'th')).toEqual([]);
 });
+
+const refs = (slides: SlideInfo[]) => budgets(slides, 'th').filter((f) => f.kind === 'broken-ref');
+const ask = (id: string) => slide('Opening', { id, question: true, choices: 3 });
+const reply = (id: string, over: Partial<SlideInfo>) => slide('Opening', { id, answer: 'คำตอบ', ...over });
+
+test('an Answer that sends the learner back to its question, to itself or nowhere is a broken reference', () => {
+  const taught = slide('Opening', { id: '1-901' });
+  expect(refs([taught, ask('1-902'), reply('1-903', { revisit: '1-901' })])).toEqual([]);
+  expect(refs([taught, ask('1-902'), reply('1-903', { revisit: '1-902' })])[0]).toMatchObject({ slide: '1-903', level: 'problem' });
+  expect(refs([taught, reply('1-903', { revisit: '1-903' })])).toHaveLength(1);
+  expect(refs([taught, reply('1-903', { revisit: '1-999' })])[0]!.detail).toContain('1-999');
+});
+
+test('an Answer that names a choice by its number is reported with the letter, and only right after a question with choices', () => {
+  expect(refs([ask('1-902'), reply('1-903', { answer: 'ข้อ 2 ถูก' })])[0]!.detail).toContain('write b');
+  expect(refs([ask('1-902'), reply('1-903', { answer: 'It is option 3' })])[0]!.detail).toContain('write c');
+  expect(refs([ask('1-902'), reply('1-903', { answer: 'ข้อ b ถูก' })])).toEqual([]);
+  expect(refs([ask('1-902'), reply('1-903', { answer: 'ข้อ 12' })])).toEqual([]); // no such choice
+  expect(refs([slide('Opening', { id: '1-902' }), reply('1-903', { answer: 'ข้อ 2' })])).toEqual([]);
+});
+
+test('what a layout found wrong with a name is passed on', () => {
+  expect(refs([slide('Opening', { id: '1-901', lint: ['no output is named "x"'] })])).toEqual([expect.objectContaining({ slide: '1-901', detail: 'no output is named "x"' })]);
+});
+
+test('a hash that only a drawing shows is a problem, in a Part whose code or output shows hashes', () => {
+  const drawn = slide('Opening', { id: '1-901', drawnHashes: ['9d8e7f6', '4f2a9c1'] });
+  const found = budgets([drawn, slide('Opening', { id: '1-902', hashes: ['4f2a9c1d5e6f708192a3b4c5d6e7f8091a2b3c4d'] })], 'th');
+  expect(found).toEqual([expect.objectContaining({ slide: '1-901', kind: 'unknown-hash', level: 'problem' })]);
+  expect(found[0]!.detail).toContain('9d8e7f6');
+  expect(found[0]!.detail).not.toContain('4f2a9c1');
+  expect(budgets([drawn], 'th')).toEqual([]); // a drawing of the idea alone may use any hash
+});

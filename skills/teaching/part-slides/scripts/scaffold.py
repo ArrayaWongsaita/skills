@@ -33,6 +33,7 @@ PACKAGE_FILES = ("package.json", "pnpm-lock.yaml")  # a new or updated one needs
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 PNPM_MISSING = "node and pnpm are needed to build the app: install Node.js 20 or later from https://nodejs.org and pnpm from https://pnpm.io/installation"
 LANGUAGE_RE = re.compile(r"""["']?language["']?:\s*["']([^"']+)["']""")  # as the skeleton writes it, or as a hand-edited data file may
+COURSE_SLUG_RE = re.compile(r"""["']?slug["']?:\s*["']([^"']+)["']""")  # in src/course.ts
 SLIDE_COUNT_RE = re.compile(r"""(?P<key>["']?slideCount["']?):\s*\d+""")  # as the skeleton writes it, or as a hand-edited data file may
 
 
@@ -187,6 +188,13 @@ def _part_files(course: str, part: int, slug: str, title: str, language: str) ->
     return {f"src/parts/part-{nn}.data.ts": data, f"src/parts/part-{nn}.tsx": tsx}
 
 
+def course_slug(course_dir: Path) -> str:
+    """The slug the course already has in its course.ts, whatever its folder is called now (a copy is often renamed); else the folder's name."""
+    course_ts = course_dir / WEB_DIR / "src/course.ts"
+    match = COURSE_SLUG_RE.search(course_ts.read_text(encoding="utf-8", errors="replace")) if course_ts.is_file() else None
+    return match.group(1) if match else course_dir.resolve().name  # not course_dir.name: Path('.').name is empty
+
+
 def course_language(web: Path, part: int | None = None) -> str | None:
     """The language of Part `part` when it exists, else the one language the course's Parts use; None when there is no Part yet.
     Parts in more than one language need --language."""
@@ -225,7 +233,7 @@ def run(course_dir: Path, *, title: str | None, language: str | None, part: int 
 
     report: dict = {"created": [], "updated": [], "removed": [], "kept": [], "skipped": [], "warnings": [], "install": "skipped"}
     web = course_dir / WEB_DIR
-    course = course_dir.resolve().name  # not course_dir.name: Path('.').name is empty
+    course = course_slug(course_dir)
     course_title = title or course
     files = template_files(template_dir)
     versions = load_versions(template_dir)

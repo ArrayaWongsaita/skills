@@ -11,7 +11,7 @@ It prints one `problem` line for each of these and exits 1, or prints `ok`:
 - a `watchout` row in a plan that is not approved yet (a Part approved by an earlier version keeps its rows);
 - a topic with code (an `Example`, `Code` or `Output` row) whose `parts` rows are none of those, in a plan not approved yet.
 
-It also prints a `note` line, which does not fail the check, for a row whose title and "what the text says" are together over
+It also prints a `note` line, which does not fail the check, for a row whose title, "what the text says" and notice are together over
 the characters a slide may hold (320 in Thai, 440 in other languages, from the plan's `Language:`): a plan row is a summary, so
 the slide may come out shorter, but a row that already says this much is most often two slides. A `Sources` row is not counted.
 The check page measures the real slides after the build.
@@ -89,7 +89,7 @@ def notes(text: str) -> list[str]:
         for row in _slide_rows(lines):
             if row.get("layout", "").strip("` ").lower() == "sources":
                 continue
-            prose = re.sub(r"\s+", " ", f"{row.get('title', '')} {row.get('what the text says', '')}").strip()
+            prose = re.sub(r"\s+", " ", f"{row.get('title', '')} {row.get('what the text says', '')} {row.get('notice', '')}").strip()
             if len(prose) > most:
                 found.append(f"slide {row['#']}: the title and text are {len(prose)} characters, over the {most} a {code or 'non-Thai'} slide may hold; if the slide says this much, plan two slides")
     return found
