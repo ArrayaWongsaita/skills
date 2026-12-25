@@ -1,0 +1,155 @@
+---
+name: arch-domain
+description: Use when writing or changing business rules in `domain/` of an architecture project, when a request brings numbers, texts or dates that a rule relies on, when something has a status that changes, or when a task leaves a business decision open.
+---
+
+# Domain
+
+`domain/` decides from values that are already checked, about things that can only be in a state the business has. `pnpm check` cannot see whether a rule accepts nonsense: a cart with `-1` pieces passes every check. This skill makes such a mistake a compile error, and makes the decisions that the task left open visible to the owner.
+
+The contract, `docs/architecture/contract.md`, says where a file goes. `readable-code` covers names and conditions.
+
+## 1. Before the code: the table
+
+List every number, text, list and date that comes in with a request or out of a store. Fill in each row before you write a type:
+
+| Comes in | Refused or broken | Decided by |
+|---|---|---|
+| `seats` | not a whole number, below 1, above 8 | the task: at most 8. Me: whole, at least 1 |
+| `showId` | blank, unknown | the task |
+| "the day of the show" | nothing | me: the day in Bangkok, where the hall is |
+
+Then ask of each request:
+
+- Can the list be empty? Can the same thing be in it twice, or on both sides?
+- Whose calendar day is it, and does the last day still count?
+- What is left after rounding, and who gets it?
+
+Every "me" goes into your final report (step 6).
+
+## 2. A checked value has its own type
+
+`numberFrom` in `src/shared/http.ts` gives `NaN` for anything that is not a number, and every comparison with `NaN` is false, so `if (seats > MOST_SEATS)` lets it pass. Say what is allowed, in one `…From` function:
+
+```typescript
+// seat-count.value.ts
+const MOST_SEATS = 8;
+
+export type SeatCount = number & { readonly measures: "seats" };
+
+export function seatCountFrom(count: number): SeatCount | null {
+  if (isSellable(count)) return count as SeatCount;
+  return null;
+}
+
+function isSellable(count: number): boolean {
+  return Number.isSafeInteger(count) && count >= 1 && count <= MOST_SEATS;
+}
+```
+
+- Rules and entities use `SeatCount`, never `number`, for what came from outside. A plain number then does not compile.
+- Arithmetic gives a plain number again. Put the function that adds or multiplies in the file that owns the type, so that its result has the type too.
+- A text that must not be blank is an `Identifier` from `#shared/identifier`, also when it is a name or a reason.
+- One function in the domain turns the whole request into values or refuses, as `holdSeats` does below. For a list, the refusal says which line it was.
+- A store builds its values with the same `…From` functions and throws when one gives `null`. Stored data that breaks a rule is broken, not refused: do not cut it to fit.
+
+## 3. Every status has its own type
+
+A type holds only what its status has. No field is there "for later", as `null`:
+
+```typescript
+// reservation.entity.ts
+import { identifierFrom, type Identifier } from "#shared/identifier";
+import { accept, reject, type Result } from "#shared/result";
+import { isMissing } from "#shared/words";
+import { seatCountFrom, type SeatCount } from "./seat-count.value";
+
+export type ReservationId = Identifier<"Reservation">;
+export type ShowId = Identifier<"Show">;
+export type PaymentReference = Identifier<"Payment">;
+
+type Reserved = { readonly id: ReservationId; readonly showId: ShowId; readonly seats: SeatCount; readonly heldAt: Date };
+type Paid = { readonly paidAt: Date; readonly payment: PaymentReference };
+
+export type HeldReservation = Reserved & { readonly status: "held" };
+export type PaidReservation = Reserved & Paid & { readonly status: "paid" };
+export type ReleasedReservation = Reserved & { readonly status: "released"; readonly releasedAt: Date };
+export type Reservation = HeldReservation | PaidReservation | ReleasedReservation;
+
+export type SeatRequest = { readonly showId: string; readonly seats: number };
+export type HoldRejection = "show-is-unknown" | "seat-count-is-invalid";
+export type PaymentRejection = "reservation-is-already-paid" | "reservation-is-released";
+
+export function holdSeats(id: ReservationId, request: SeatRequest, heldAt: Date): Result<HeldReservation, HoldRejection> {
+  const showId = identifierFrom<"Show">(request.showId);
+  if (isMissing(showId)) return reject("show-is-unknown");
+
+  const seats = seatCountFrom(request.seats);
+  if (isMissing(seats)) return reject("seat-count-is-invalid");
+
+  return accept({ status: "held", id, showId, seats, heldAt });
+}
+
+export function paymentOf(reservation: Reservation, paid: Paid): Result<PaidReservation, PaymentRejection> {
+  if (isPaid(reservation)) return reject("reservation-is-already-paid");
+  if (isReleased(reservation)) return reject("reservation-is-released");
+  return accept({ ...reservation, ...paid, status: "paid" });
+}
+
+function isPaid(reservation: Reservation): reservation is PaidReservation {
+  return reservation.status === "paid";
+}
+
+function isReleased(reservation: Reservation): reservation is ReleasedReservation {
+  return reservation.status === "released";
+}
+```
+
+Refuse the other statuses first, each with its own reason. After that the compiler knows which one is left, and `paid` cannot be forgotten. When all other statuses have the same reason, ask for the right one instead: `if (isHeld(reservation)) return accept(…)`, and refuse on the last line.
+
+Start from the shortest history: what is known when the thing is created, then what each step adds.
+
+## 4. A calendar day is not a moment
+
+"The last day", "per day" and "today" need a time zone. Make the day a value that names it, and compare days with days:
+
+```typescript
+// calendar-day.value.ts
+export type CalendarDay = string & { readonly names: "a day in Bangkok" };
+
+const DAY_IN_BANGKOK = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", dateStyle: "short" });
+
+export function dayOf(moment: Date): CalendarDay {
+  return DAY_IN_BANGKOK.format(moment) as CalendarDay;
+}
+```
+
+## 5. One decision, one function
+
+The domain function gets everything the decision needs, and returns the new state or the refusal. The use case turns ids into things, asks once, and saves. A use case with a row of business refusals holds a decision that belongs here.
+
+## 6. Tests and the report
+
+- For every `…From` function, one table of what it refuses: `NaN`, `0`, `-1`, `1.5`, one above the most, and blank for a text.
+- For every status, each step that it does not allow.
+
+End your final report with this part. When there is nothing to list, write "none":
+
+```
+Decisions the task did not make
+- <what I decided> - <where it is in the code> - <what changes if you want it otherwise>
+```
+
+## When not to
+
+- A value that is only passed on, and that no rule reads, needs no type of its own.
+- A thing without statuses needs no union. A module without rules has no `domain/`.
+- Existing code that the task does not touch stays as it is. Say in the report where it accepts unchecked values.
+
+## Reporting problems with this skill
+
+When something in this skill goes wrong or does not fit (a message from the check that was wrong, a rule that did not fit real code), add one line to a list you keep in the conversation as soon as you see it:
+
+`- <bug|improvement|docs> · <what happened> · <where: the message or rule> · <stage>`
+
+On resume, read the list first. At the end of the run, if any line has no ` → ` mark yet, offer once to report them with the `report-skill-issue` skill, or at once if a problem stops the run. Then mark each line the offer covered: ` → <issue URL>` once reported, or ` → not reported (<date>)` if the user declined or dropped it. A marked line is never offered again. If `report-skill-issue` is not installed, list the unmarked lines in your final report instead.
