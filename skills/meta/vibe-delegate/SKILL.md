@@ -19,6 +19,7 @@ Keep a decision that belongs to the user, anything outside the project folder, a
 
 - `vibe --version`, then `vibe --help` for any flag not named here. The CLI changes between versions; this was checked on 3.1.5.
 - A model is an alias from `~/.vibe/config.toml` (its `models` list) or from vibe's catalog. The script's default is `deepseek-v4-1-flash-1017` (DeepSeek V4.1 Flash) with thinking `max`. If vibe says `Unknown model`, its message lists the aliases that exist: pass one with `--model`, or add the default to the user's `models` list.
+- The default is the October release. Mistral, which serves it to vibe, did not have the newer DeepSeek-V4.1-Flash-1214 on 2026-12-26: its API answers `Invalid model`, even when the model is added to `models` by hand. For a task that needs 1214, use the `opencode-delegate` or `cmd-delegate` skill, whose defaults run it. Once `deepseek-v4-1-flash-1214` is in the list that vibe prints for an unknown model, `--model` takes it.
 - Thinking levels: `off`, `low`, `medium`, `high`, `xhigh`, `max`, or a level the model lists.
 
 ## One turn
