@@ -537,14 +537,52 @@ FAULTY = faulty_files() | {
 
 
 def examples_in(skill):
-    """The code blocks of a skill that start with their file name, such as `// loan.entity.ts`."""
+    """The code blocks of a skill that start with their file name or path, such as `// loan.entity.ts`."""
     text = (ARCH_DIR / skill / "SKILL.md").read_text(encoding="utf-8")
     return dict(re.findall(r"```typescript\n// (\S+)\n(.*?)```", text, re.DOTALL))
 
 
 DOMAIN_EXAMPLE = {f"{ORDERING}/domain/{name}": code for name, code in examples_in("arch-domain").items()}
+TICKETS = "src/modules/tickets"
+APPLICATION_EXAMPLE = {f"{TICKETS}/{path}": code for path, code in examples_in("arch-application").items()}
+REST_OF_THE_APPLICATION_EXAMPLE = {
+    f"{TICKETS}/application/sale.view.ts": """export type SaleView = { readonly saleId: string; readonly showId: string; readonly priceSatang: number; readonly receipt: string };
+export type UnfinishedSaleView = { readonly saleId: string; readonly showId: string };
+""",
+    f"{TICKETS}/application/list-unfinished-sales.use-case.ts": """import type { UnfinishedSaleView } from "./sale.view";
+import type { TicketsNeeds } from "./tickets.ports";
+
+export type ListUnfinishedSalesRequest = Readonly<Record<string, never>>;
+
+export async function listUnfinishedSales(_request: ListUnfinishedSalesRequest, { sales }: TicketsNeeds): Promise<readonly UnfinishedSaleView[]> {
+  const unfinished = await sales.unfinishedSales();
+  return unfinished.map(({ id, showId }) => ({ saleId: id, showId }));
+}
+""",
+    f"{TICKETS}/tickets.public-api.ts": """import type { Result } from "#shared/result";
+import { buySeat, type BuySeatRejection, type BuySeatRequest } from "./application/buy-seat.use-case";
+import { listUnfinishedSales } from "./application/list-unfinished-sales.use-case";
+import { publishEvents } from "./application/publish-events.use-case";
+import type { SaleView, UnfinishedSaleView } from "./application/sale.view";
+import type { TicketsNeeds } from "./application/tickets.ports";
+
+export type Tickets = {
+  buySeat(request: BuySeatRequest): Promise<Result<SaleView, BuySeatRejection>>;
+  listUnfinishedSales(): Promise<readonly UnfinishedSaleView[]>;
+  publishEvents(): Promise<void>;
+};
+
+export function createTickets(needs: TicketsNeeds): Tickets {
+  return {
+    buySeat: (request) => buySeat(request, needs),
+    listUnfinishedSales: () => listUnfinishedSales({}, needs),
+    publishEvents: () => publishEvents({}, needs),
+  };
+}
+""",
+}
 EXAMPLE_IN_THE_SKILL = (ARCH_DIR / "readable-code" / "SKILL.md").read_text(encoding="utf-8").partition("```typescript\n")[2].partition("```")[0]
-ALLOWED_CODE = DOMAIN_EXAMPLE | {
+ALLOWED_CODE = DOMAIN_EXAMPLE | APPLICATION_EXAMPLE | REST_OF_THE_APPLICATION_EXAMPLE | {
     f"{ORDERING}/domain/renewal.rule.ts": EXAMPLE_IN_THE_SKILL,
     f"{ORDERING}/domain/loan.entity.ts": """export type Loan = { readonly dueAt: Date; readonly renewals: number };
 
@@ -680,6 +718,14 @@ def test_the_domain_example_does_what_the_skill_says(tmp_path):
     spec = f"{ORDERING}/domain/example.spec.ts"
     text = (Path(__file__).parent / "domain-example.spec.ts").read_text(encoding="utf-8")
     code, out, err = run(make_project(tmp_path / "project", DOMAIN_EXAMPLE | {spec: text}), "node_modules/.bin/vitest", "run", spec)
+    assert code == 0, out + err
+
+
+def test_the_application_example_passes_the_check_and_survives_clashes_and_breakdowns(tmp_path):
+    modules = json.loads((SAMPLE / MODULE_MAP).read_text(encoding="utf-8")) | {"tickets": []}
+    spec = (Path(__file__).parent / "application-example.spec.ts").read_text(encoding="utf-8")
+    files = {MODULE_MAP: json.dumps(modules), f"{TICKETS}/tickets.public-api.spec.ts": spec}
+    code, out, err = run(make_project(tmp_path / "project", APPLICATION_EXAMPLE | REST_OF_THE_APPLICATION_EXAMPLE | files), "pnpm", "run", "--silent", "check")
     assert code == 0, out + err
 
 
