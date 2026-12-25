@@ -547,7 +547,9 @@ REWARDS = Path(__file__).parent / "rewards-module"
 CONNECTED_MODULES = {path: code for path, code in examples_in("arch-application").items() if path.startswith("src/")} | {
     f"src/modules/rewards/{file.relative_to(REWARDS)}": file.read_text(encoding="utf-8") for file in REWARDS.rglob("*.ts")
 }
+IN_MEMORY = "infrastructure/in-memory/sales.adapter.ts"
 REST_OF_THE_APPLICATION_EXAMPLE = {
+    f"{TICKETS}/{IN_MEMORY}": (Path(__file__).parent / "tickets-module" / IN_MEMORY).read_text(encoding="utf-8"),
     f"{TICKETS}/application/sale.view.ts": """export type SaleView = { readonly saleId: string; readonly showId: string; readonly priceSatang: number; readonly receipt: string };
 export type StartedSaleView = { readonly saleId: string };
 export type UnfinishedSaleView = { readonly saleId: string; readonly showId: string };

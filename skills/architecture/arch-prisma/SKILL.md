@@ -62,7 +62,7 @@ namespace tickets {
 ```
 
 - What belongs to another module is a plain id without a relation, such as `buyerId`. No query touches the tables of another module: ask its public API, once for the whole list and not once for each row. `src/prisma/module-tables.spec.ts` reports what crosses.
-- Money and other large numbers are `BigInt(as: number)`. An `Int` ends at 2,147,483,647, which is about 21 million baht in satang, and the store in memory does not show that.
+- Money and other large numbers are `BigInt(as: number)`. An `Int` ends at 2,147,483,647, which is about 21 million baht in satang.
 - The unpublished events are a table of the module, because they are saved with the change. `position` keeps their order, which a table alone does not. When one sale can have events of several kinds, the unique key is the name of the event and `saleId` together; otherwise the second event refuses the save.
 - What makes two requests the same gets a unique key when no guard protects it. The use case then reads by that key first: without it, the second request is told `changed-meanwhile` each time it asks.
 
@@ -170,14 +170,19 @@ function isOpen(sale: Sale): sale is PayingSale | PaidSale {
 
 **A list reads all its tables of the module in one statement.** Never read the show first and its sales afterwards, and put them together in code: the two answers are from different moments. This also holds when the use case has to know whether the show exists. Start the join at the show with `outerLeftJoin`: no row means that there is no such show, and a row without a sale means that it has none yet. With thousands of rows, `include` took more than twice the time of a join.
 
-A list for a screen has a port of its own beside the store, because it shows columns that no decision needs. The use case calls only this port, not the store as well:
+A list for a screen has a port of its own beside the store, because it shows columns that no decision needs. The use case calls only this port, not the store as well. The port gives the view itself, with a moment as ISO text, so that a new field has two places: the view and the query. The use case adds only what a rule works out, such as the days that are left:
+
+```typescript
+// add to src/modules/tickets/application/sale.view.ts
+export type ListedSaleView = { readonly saleId: string; readonly showTitle: string; readonly buyerId: string; readonly status: "paying" | "paid" | "declined" };
+```
 
 ```typescript
 // add to src/modules/tickets/application/tickets.ports.ts
-export type ListedSale = { readonly saleId: string; readonly showTitle: string; readonly buyerId: string; readonly status: Sale["status"] };
+import type { ListedSaleView } from "./sale.view";
 
 /** Gives null when there is no such show, and an empty list when it has no sales yet. */
-export type SaleLists = { salesOfShow(showId: ShowId): Promise<readonly ListedSale[] | null> };
+export type SaleLists = { salesOfShow(showId: ShowId): Promise<readonly ListedSaleView[] | null> };
 ```
 
 ```typescript
@@ -213,7 +218,7 @@ export function prismaSaleLists(database: Database): SaleLists {
 
 Only the missing id says that there is no sale. For the builder every column of the other side can be `null`; a row is never left out because of another column.
 
-The builder checks names and types when it compiles, so these rows need no Zod. A text that means one of a few values, such as the status, goes through the same check as in the store. The store in memory gets the same port, for the fast tests. When the list needs names that another module owns, the use case takes the ids from this list and asks once, through a port that `infrastructure/<other module>/` provides.
+The builder checks names and types when it compiles, so these rows need no Zod. A text that means one of a few values, such as the status, goes through the same check as in the store. When the list needs names that another module owns, the use case takes the ids from this list and asks once, through a port that `infrastructure/<other module>/` provides.
 
 Raw SQL is not checked by anyone: a wrong type gives a wrong value or `null`, without an error. So the adapter declares the columns and Zod checks every row (`pnpm add zod`). Values go in as `${value}`, never into the text. A JSON column is checked the same way.
 
@@ -234,87 +239,59 @@ In `src/hosts/<system>.modules.ts`, `openDatabase(url)` stands where the stores 
 
 ## 6. Tests on the real database
 
-What every store must do is a function in `infrastructure/`, and the test of each adapter calls it. So memory and PostgreSQL cannot drift apart:
-
-```typescript
-// src/modules/tickets/infrastructure/sales.contract.ts
-import { expect, it } from "vitest";
-import { isAccepted } from "#shared/result";
-import type { Sales } from "../application/tickets.ports";
-import { salePaid, saleStarted, type ReceiptNumber, type Show } from "../domain/sale.entity";
-
-/** `salesWith` gives a store that has these shows. */
-export function salesContract(salesWith: (shows: readonly Show[]) => Promise<Sales>): void {
-  const showNamed = (id: string) => ({ id, seatsLeft: 5, priceSatang: 10_000, version: 0 }) as Show;
-  const startedFor = (show: Show, id: string) => {
-    const started = saleStarted({ id, showId: show.id, buyerId: `buyer-of-${id}` } as never, show);
-    if (!isAccepted(started)) throw new Error(started.reason);
-    return started.value;
-  };
-
-  it("lets one of many simultaneous changes win, and stores nothing of the others", async () => {
-    const show = showNamed("crowded");
-    const sales = await salesWith([show]);
-    const results = await Promise.all(["a", "b", "c", "d"].map((id) => sales.save(startedFor(show, id))));
-    expect(results.filter(isAccepted)).toHaveLength(1);
-    expect(await sales.unfinishedSales()).toHaveLength(1);
-    expect(await sales.showOf(show.id)).toMatchObject({ seatsLeft: 4, version: 1 });
-  });
-
-  it("keeps the event of a paid sale until it is published", async () => {
-    const show = showNamed("paid");
-    const sales = await salesWith([show]);
-    const saved = await sales.save(startedFor(show, "sold"));
-    if (!isAccepted(saved)) throw new Error(saved.reason);
-    const change = salePaid(saved.value, "receipt" as ReceiptNumber);
-    expect(await sales.save(change)).toMatchObject({ accepted: true, value: { status: "paid", version: 2 } });
-    expect(await sales.save(change)).toMatchObject({ accepted: false, reason: "changed-meanwhile" });
-    expect(await sales.unpublishedEvents()).toEqual(change.events);
-    await sales.markPublished(change.events[0]!);
-    expect(await sales.unpublishedEvents()).toEqual([]);
-  });
-
-  it("gives the events in the order in which they happened", async () => {
-    const show = showNamed("ordered");
-    const sales = await salesWith([show]);
-    for (const id of ["first", "second", "third"]) {
-      const saved = await sales.save(startedFor((await sales.showOf(show.id))!, id));
-      if (!isAccepted(saved)) throw new Error(saved.reason);
-      await sales.save(salePaid(saved.value, `receipt-${id}` as ReceiptNumber));
-    }
-    expect((await sales.unpublishedEvents()).map(({ saleId }) => saleId)).toEqual(["first", "second", "third"]);
-  });
-}
-```
+The tests of the store and of the module run on PostgreSQL. There is no second store in memory and no list of tests that two stores share:
 
 ```typescript
 // src/modules/tickets/infrastructure/prisma/sales.adapter.spec.ts
 import { all } from "@prisma/orm-postgres/orm-client";
+import { beforeEach, expect, it } from "vitest";
+import { isAccepted } from "#shared/result";
 import { freshDatabase } from "../../../../prisma/test-database";
-import { salesContract } from "../sales.contract";
+import { salePaid, saleStarted, type ReceiptNumber, type ShowId } from "../../domain/sale.entity";
 import { prismaSales } from "./sales.adapter";
 
 const fresh = freshDatabase();
+const opera = "opera" as ShowId;
 
-salesContract(async (shows) => {
+beforeEach(async () => {
   const { Show, Sale, SeatSoldEvent } = fresh.database.orm.tickets;
   for (const table of [SeatSoldEvent, Sale, Show]) await table.where(all()).deleteAll();
-  for (const show of shows) await Show.create({ ...show, title: `The ${show.id}` });
-  return prismaSales(fresh.database);
+  await Show.create({ id: opera, title: "The opera", seatsLeft: 5, priceSatang: 10_000, version: 0 });
 });
-```
 
-```typescript
-// src/modules/tickets/infrastructure/in-memory/sales.adapter.spec.ts
-import { salesContract } from "../sales.contract";
-import { inMemorySales } from "./sales.adapter";
+async function startedSale(id: string) {
+  const show = await prismaSales(fresh.database).showOf(opera);
+  const started = saleStarted({ id, showId: opera, buyerId: `buyer-of-${id}` } as never, show);
+  if (!isAccepted(started)) throw new Error(started.reason);
+  return started.value;
+}
 
-salesContract(async (shows) => inMemorySales(shows));
+it("lets one of many simultaneous changes win, and stores nothing of the others", async () => {
+  const sales = prismaSales(fresh.database);
+  const changes = await Promise.all(["a", "b", "c", "d"].map(startedSale));
+  const results = await Promise.all(changes.map((change) => sales.save(change)));
+  expect(results.filter(isAccepted)).toHaveLength(1);
+  expect(await sales.unfinishedSales()).toHaveLength(1);
+  expect(await sales.showOf(opera)).toMatchObject({ seatsLeft: 4, version: 1 });
+});
+
+it("keeps the events in their order until they are published", async () => {
+  const sales = prismaSales(fresh.database);
+  for (const id of ["first", "second"]) {
+    const saved = await sales.save(await startedSale(id));
+    if (!isAccepted(saved)) throw new Error(saved.reason);
+    await sales.save(salePaid(saved.value, `receipt-${id}` as ReceiptNumber));
+  }
+  const events = await sales.unpublishedEvents();
+  expect(events.map(({ saleId }) => saleId)).toEqual(["first", "second"]);
+  await sales.markPublished(events[0]!);
+  expect(await sales.unpublishedEvents()).toEqual([events[1]]);
+});
 ```
 
 - `freshDatabase()` builds a database for this test file with the migrations, and drops it at the end. A run that is stopped halfway leaves one named `test_…` behind, which nothing reads. A test of the host gives it `fresh.url`.
 - On a real database nobody knows which of two requests wins. Count: one accepted, one charge, one seat less. Do not expect the first one to win, or an id that the winner has made.
-- Run the clash tests of `arch-application` through the public API on `prismaSales` too, with more requests at once than there are seats.
+- Run the clash tests of `arch-application` through the public API, with more requests at once than there are seats.
 - Test a list with rows, one without rows, and one of something that does not exist.
 
 ## 7. Change a table

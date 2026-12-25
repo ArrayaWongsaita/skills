@@ -35,7 +35,7 @@ A domain function returns everything that the decision changes, as one value. Th
 - **Read the guard first,** or all guards, and wait for them before you read a list or an earlier sale. Read afterwards, or together in one `Promise.all`, it can already be newer than the list: the save is accepted, and the decision was made on old data.
 - The refusal is `changed-meanwhile`, and it goes to the caller, who asks again. The use case does not try again by itself.
 
-A store in memory checks the versions too, with no `await` between the check and the last change. Otherwise the tests cannot show a clash.
+A module with a database has this one store and no second one in memory: that one would repeat every query, and its tests pass where the database refuses. Only a module without a database keeps its data in memory. Its store checks the versions too, with no `await` between the check and the last change.
 
 ## 3. An outside step stands between two saves
 
@@ -220,80 +220,30 @@ One use case saves the intent, the other calls and saves the outcome. No use cas
 
 ```typescript
 // tickets.public-api.ts
-import { isRejected, type Result } from "#shared/result";
-import { finishSale, type FinishSaleRejection, type FinishSaleRequest } from "./application/finish-sale.use-case";
+import { isRejected } from "#shared/result";
+import { finishSale, type FinishSaleRequest } from "./application/finish-sale.use-case";
 import { listUnfinishedSales } from "./application/list-unfinished-sales.use-case";
 import { publishEvents } from "./application/publish-events.use-case";
-import type { SaleView, UnfinishedSaleView } from "./application/sale.view";
-import { startSale, type StartSaleRejection, type StartSaleRequest } from "./application/start-sale.use-case";
+import { startSale, type StartSaleRequest } from "./application/start-sale.use-case";
 import type { TicketsNeeds } from "./application/tickets.ports";
 
-export type Tickets = {
-  buySeat(request: StartSaleRequest): Promise<Result<SaleView, StartSaleRejection | FinishSaleRejection>>;
-  finishSale(request: FinishSaleRequest): Promise<Result<SaleView, FinishSaleRejection>>;
-  listUnfinishedSales(): Promise<readonly UnfinishedSaleView[]>;
-  publishEvents(): Promise<void>;
-};
+export type Tickets = ReturnType<typeof createTickets>;
 
-export function createTickets(needs: TicketsNeeds): Tickets {
+export function createTickets(needs: TicketsNeeds) {
   return {
-    async buySeat(request) {
+    async buySeat(request: StartSaleRequest) {
       const started = await startSale(request, needs);
       if (isRejected(started)) return started;
       return finishSale(started.value, needs);
     },
-    finishSale: (request) => finishSale(request, needs),
+    finishSale: (request: FinishSaleRequest) => finishSale(request, needs),
     listUnfinishedSales: () => listUnfinishedSales(needs),
     publishEvents: () => publishEvents(needs),
   };
 }
 ```
 
-```typescript
-// infrastructure/in-memory/sales.adapter.ts
-import { accept, reject } from "#shared/result";
-import type { Sales } from "../../application/tickets.ports";
-import { isPaid, isPaying, type PaidSale, type PayingSale, type Sale, type SaleChange, type SaleId, type SeatSold, type Show, type ShowId } from "../../domain/sale.entity";
-
-export function inMemorySales(initialShows: readonly Show[] = []): Sales {
-  const shows = new Map<ShowId, Show>(initialShows.map((show) => [show.id, show]));
-  const sales = new Map<SaleId, Sale>();
-  const unpublished = new Set<SeatSold>();
-
-  function isStale({ sale, shows: changedShows }: SaleChange<Sale>): boolean {
-    const storedVersion = sales.get(sale.id)?.version ?? 0;
-    return storedVersion !== sale.version || changedShows.some((show) => shows.get(show.id)?.version !== show.version);
-  }
-
-  return {
-    showOf: async (showId) => shows.get(showId) ?? null,
-    async showOfSale(sale) {
-      const show = shows.get(sale.showId);
-      if (show === undefined) throw new Error(`The show of sale ${sale.id} is gone`);
-      return show;
-    },
-    saleOf: async (saleId) => sales.get(saleId) ?? null,
-    saleOfBuyer: async (showId, buyerId) => [...sales.values()].filter(isOpen).find((sale) => sale.showId === showId && sale.buyerId === buyerId) ?? null,
-    async save(change) {
-      if (isStale(change)) return reject("changed-meanwhile");
-      const sale = { ...change.sale, version: change.sale.version + 1 };
-      sales.set(sale.id, sale);
-      for (const show of change.shows) shows.set(show.id, { ...show, version: show.version + 1 });
-      for (const event of change.events) unpublished.add(event);
-      return accept(sale);
-    },
-    unfinishedSales: async () => [...sales.values()].filter(isPaying),
-    unpublishedEvents: async () => [...unpublished],
-    async markPublished(event) {
-      unpublished.delete(event);
-    },
-  };
-}
-
-function isOpen(sale: Sale): sale is PayingSale | PaidSale {
-  return isPaying(sale) || isPaid(sale);
-}
-```
+The type of the door follows from its functions, so a new function stands in the door once.
 
 `saleOfBuyer` finds what an earlier try left, so `buySeat` can be asked again after any breakdown and goes on where it stopped. A sale that is already paid gives its first answer here, because the box office has no rule against asking twice. When the task has one, such as once per customer or not enrolled yet, the domain refuses a finished one with that reason, with its id and receipt in the details, and only an unfinished one goes on.
 
@@ -361,7 +311,7 @@ The one exception: when nobody would miss a lost event, the use case publishes i
 
 ## 6. Tests and the report
 
-Through the public API, with the store in memory:
+Through the public API, on the store that the program uses. What is outside, such as the payment, is a few lines in the test:
 
 - Two requests at once with `Promise.all`: two people for the last one, and the same request twice. Count what was charged and what is left, not only the answers.
 - The same two requests a few hundred times, with a store that waits a random number of turns (`await null`) before and after each call. `Promise.all` alone tries only one order, and does not show a guard that is read too late.

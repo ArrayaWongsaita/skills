@@ -182,6 +182,8 @@ function isRealDay(text: string): boolean {
 
 The domain function gets everything the decision needs, and returns the new state or the refusal. The use case turns ids into things, asks once, and saves. A use case with a row of business refusals holds a decision that belongs here.
 
+When two ways lead to the same outcome, such as a payment that is declined and a ticket that is given back, which both free a seat, both call the one function that decides it. Written twice, the two drift apart, and each has tests that pass. In the same way a number is either stored, such as the seats that are left, or counted from what is stored. When a rule does both, it has to prove each time that they agree.
+
 ## 6. Tests and the report
 
 - For every `…From` function, one table of what it refuses: `NaN`, `Infinity`, `0`, `-1`, `1.5` and one above the most for a number, blank for a text, 30 February for a day.
