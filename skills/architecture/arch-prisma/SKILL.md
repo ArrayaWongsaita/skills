@@ -248,6 +248,7 @@ it("sells one seat to a buyer who asks twenty times at once, and tells it once",
 
 - `freshDatabase()` builds a database for this test file with the migrations, and drops it at the end. A run that is stopped halfway leaves one named `test_…` behind, which nothing reads. A test of the host gives it `fresh.url`.
 - On a real database nobody knows which of two requests wins. Count: one accepted, one charge. Do not expect the first one to win, or an id that the winner has made.
+- PostgreSQL promises no order without `orderBy`, but mostly gives the rows as they came in, so a forgotten one is found late. `fresh.database` turns such rows round. A list that comes back the wrong way in a test needs an `orderBy`.
 - An adapter has a `.spec` of its own only for its queries. Test a list with rows, one without rows, and one of something that does not exist.
 
 ## 7. Change a table

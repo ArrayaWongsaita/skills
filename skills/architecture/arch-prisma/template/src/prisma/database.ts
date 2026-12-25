@@ -1,5 +1,6 @@
 import postgres from "@prisma/orm-postgres/runtime";
 import { contractFromJson } from "@prisma/orm-postgres/static";
+import type pg from "pg";
 import type { Contract } from "./contract.d";
 import contractJson from "./contract.json" with { type: "json" };
 
@@ -8,7 +9,12 @@ export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 /** Connects at the first query. A host calls this once and passes the result to the adapters. */
 export function openDatabase(url: string, mostConnections = 10) {
-  return postgres({ contract: contractFromJson<Contract>(contractJson), url, poolOptions: { max: mostConnections } });
+  return databaseThrough({ url, poolOptions: { max: mostConnections } });
+}
+
+/** With `pg`, the connections belong to the caller, who also closes them. */
+export function databaseThrough(connections: { readonly url: string; readonly poolOptions: { readonly max: number } } | { readonly pg: pg.Pool }) {
+  return postgres({ contract: contractFromJson<Contract>(contractJson), ...connections });
 }
 
 /**

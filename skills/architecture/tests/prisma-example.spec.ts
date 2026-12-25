@@ -84,10 +84,32 @@ it("throws when the database is gone", async () => {
 
 it("stores no status that the domain does not know", async () => {
   await addShow("odd");
-  const { Sale } = fresh.database.orm.tickets;
-  await expect(Sale.create({ ...saleRow("odd-sale", "odd"), status: "refunded" as never })).rejects.toThrow();
-  await Sale.create({ ...saleRow("free-sale", "odd"), status: "paid" });
-  await expect(prismaSales(fresh.database).saleOf("free-sale")).rejects.toThrow("no receipt");
+  await expect(fresh.database.orm.tickets.Sale.create({ ...saleRow("odd-sale", "odd"), status: "refunded" as never })).rejects.toThrow();
+});
+
+it("saves a sale whole, and takes the receipt away from one that has none any more", async () => {
+  await addShow("whole");
+  const sales = prismaSales(fresh.database);
+  const key = { id: "whole-sale", showId: "whole", buyerId: "ann", priceSatang: 1 };
+  const save = (sale: Sale) => sales.change({ showId: "whole", buyerId: "ann" }, () => accept({ sale, events: [] }));
+  await save({ ...key, status: "paid", receipt: "r-1" });
+  expect(await sales.saleOf("whole-sale")).toMatchObject({ status: "paid", receipt: "r-1" });
+  await save({ ...key, status: "declined" });
+  expect(await sales.saleOf("whole-sale")).toMatchObject({ status: "declined", receipt: null });
+  const withoutColumn = { ...key, status: "paying", isGift: true } as const;
+  await expect(save(withoutColumn)).rejects.toThrow("isGift");
+});
+
+it("turns rows round that no query has put in an order, so that a test notices a forgotten one", async () => {
+  await addShow("rows");
+  for (const number of [1, 2, 3]) await fresh.database.orm.tickets.Sale.create(saleRow(`row-${number}`, "rows"));
+  const rows = fresh.database.orm.tickets.Sale.where({ showId: "rows" });
+  const builder = fresh.database.sql.tickets.Sale.as("sale").select((field) => ({ id: field.sale.id })).where((field, is) => is.eq(field.sale.showId, "rows")).build();
+  const idsOf = (found: readonly { readonly id: string }[]) => found.map(({ id }) => id);
+  expect(idsOf(await rows.all())).toEqual(["row-3", "row-2", "row-1"]);
+  expect(idsOf(await fresh.database.query(builder))).toEqual(["row-3", "row-2", "row-1"]);
+  expect(idsOf(await fresh.database.transaction((transaction) => transaction.orm.tickets.Sale.where({ showId: "rows" }).all()))).toEqual(["row-3", "row-2", "row-1"]);
+  expect(idsOf(await rows.orderBy((sale) => sale.id.asc()).all())).toEqual(["row-1", "row-2", "row-3"]);
 });
 
 it("lists the sales of a show with its title, and tells an unknown show from one without sales", async () => {

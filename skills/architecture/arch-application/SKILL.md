@@ -307,8 +307,9 @@ The one exception: when nobody would miss a lost event, the use case publishes i
 
 ## 6. Tests and the report
 
-In `<module>.public-api.spec.ts`, on the store that the program uses. What is outside, such as the payment, is a few lines in the test:
+`<module>.public-api.spec.ts` runs on the store that the program uses. What is outside, such as the payment, is a few lines in the test. It has these tests and no others, because the domain has shown what it refuses:
 
+- Each function of the door once, when all goes well.
 - Twenty requests at once with `Promise.all`: twenty people for the last one, and twenty times the same request. Count what was charged and what is left, not only the answers. A test that hangs has a `change` that asks the database outside its transaction.
 - A store that throws at the change after the outside step. Ask again: taken once, finished.
 - A call without an answer: what was taken stays taken, the list shows it, asking again finishes it.

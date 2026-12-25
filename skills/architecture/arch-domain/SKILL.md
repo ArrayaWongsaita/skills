@@ -180,6 +180,7 @@ When two ways lead to the same outcome, such as a payment that is declined and a
 ## 6. Tests and the report
 
 - For every `…From` function, one table of what it refuses: `NaN`, `Infinity`, `0`, `-1`, `1.5` and one above the most for a number, blank for a text, 30 February for a day.
+- For every limit in a rule, the last value that passes and the first that does not: the third loan and the fourth, the due moment and one millisecond later.
 - For every status, each step that it does not allow, and each step after the thing has ended by itself.
 
 End your final report with this part. When there is nothing to list, write "none":

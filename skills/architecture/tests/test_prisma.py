@@ -352,7 +352,8 @@ SAFEGUARDS = {
     "a swallowed error": (DATABASE, "await run(transaction, transaction.raw.sql`select 1`);", "", "an error was caught inside the work"),
     "the end of a dead program": (DATABASE, "'10s'", "'0'", "whose program is gone"),
     "the order of the events": (STORE, ".orderBy((event) => event.position.asc())", "", "in the order in which they happened"),
-    "a sale without its receipt": (STORE, "if (receipt === null) throw", "if (receipt === undefined) throw", "without a receipt"),
+    "the receipt that a sale has lost": (STORE, "{ receipt: null, ...sale }", "sale", "takes the receipt away"),
+    "rows that are turned round": ("src/prisma/test-database.ts", 'pool.on("connect", turnRowsRound);', "", "turns rows round"),
 }
 
 
