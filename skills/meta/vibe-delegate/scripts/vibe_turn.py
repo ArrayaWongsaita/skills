@@ -2,13 +2,16 @@
 """Run one headless `vibe` (Mistral Vibe CLI) turn and report how it ended.
 
     vibe_turn.py --out LOG [--dir PROJECT] [--resume SESSION_ID] [--model ALIAS] [--thinking LEVEL]
-                 [--max-turns N] [--max-price USD] [--timeout 3600] [--status-file FILE] [--detach]
+                 [--max-turns N] [--max-price USD] [--trust] [--timeout 3600] [--status-file FILE] [--detach]
                  [--vibe PATH] MESSAGE
 
 A new turn runs `vibe -p` with the default model `deepseek-v4-1-flash-1017` (DeepSeek V4.1 Flash) at thinking `max`.
 `--model` and `--thinking` replace those. vibe chooses the session id itself; the script reads it from vibe's export
 and prints it as `session=<id>`. Pass it back as `--resume <id>` for a follow-up turn; vibe rejects `--model` and
 `--thinking` on a resumed session, so the script does not send them then.
+
+vibe ignores the project's AGENTS.md and .agents/ in a folder it does not trust, such as a new scratch copy. `--trust`
+passes vibe's own `--trust`, which trusts the folder for this turn only.
 
 The message goes to vibe in a file (`<log>.prompt`), so a message that starts with "-" or is very long is safe. vibe
 writes its export (outcome, usage, cost, session journal) to `<log>.export/`.
@@ -69,6 +72,8 @@ def command(args: argparse.Namespace, log: Path) -> list[str]:
         cmd += ["--max-turns", str(args.max_turns)]
     if args.max_price is not None:
         cmd += ["--max-price", str(args.max_price)]
+    if args.trust:
+        cmd.append("--trust")
     return cmd
 
 
@@ -150,6 +155,8 @@ def child_command(args: argparse.Namespace) -> list[str]:
         cmd += ["--max-turns", str(args.max_turns)]
     if args.max_price is not None:
         cmd += ["--max-price", str(args.max_price)]
+    if args.trust:
+        cmd.append("--trust")
     return cmd + ["--", args.message]
 
 
@@ -163,6 +170,7 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--thinking", default=DEFAULT_THINKING, help="thinking level: off, low, medium, high, xhigh, max (default: %(default)s)")
     parser.add_argument("--max-turns", type=int, help="stop after this many assistant turns")
     parser.add_argument("--max-price", type=float, help="stop once the run has cost this many dollars")
+    parser.add_argument("--trust", action="store_true", help="trust the folder for this turn, so vibe reads its AGENTS.md and .agents/")
     parser.add_argument("--timeout", type=float, default=3600, help="seconds before the turn is stopped as a timeout")
     parser.add_argument("--status-file", help="also write the final status line to this file when the turn ends")
     parser.add_argument("--detach", action="store_true", help="start the turn in the background and return at once; needs --status-file")

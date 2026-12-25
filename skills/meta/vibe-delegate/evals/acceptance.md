@@ -21,6 +21,8 @@ uv run --no-project --python 3.12 --with pytest pytest skills/meta/vibe-delegate
 | 11 | `--detach` returns at once with `started status-file=… log=… pid=…`, needs `--status-file`, and the child is built from parsed arguments | `test_vibe_turn.py` |
 | 12 | SIGTERM stops vibe and what it started, writes `status=cancelled exit=4`, and `SKILL.md` shows `--detach`, the status file, `kill -TERM` and `.err` | `test_vibe_turn.py`, `test_skill_md.py` |
 | 13 | `SKILL.md` says to check the work itself, and to find a leftover server by its listening socket | `test_skill_md.py` |
+| 14 | `--trust` reaches vibe only when it is passed, on new, resumed and detached turns; `SKILL.md` says `AGENTS.md` is read only in a trusted folder | `test_vibe_turn.py`, `test_skill_md.py` |
+| 15 | `SKILL.md` covers a provider failure (new session, not `--resume`), turn limits for the two rounds, long work and a stalled turn, and Turbopack with a linked `node_modules` | `test_skill_md.py` |
 
 ## Runs against the real vibe (3.1.5, manual, 2026-11-30)
 

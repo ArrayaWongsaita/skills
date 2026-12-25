@@ -197,3 +197,18 @@ def test_sigterm_cancels_the_turn_stops_vibe_and_writes_the_status(fake_vibe, pr
     assert "status=cancelled exit=4" in status.read_text()
     time.sleep(0.3)
     assert not alive(worker)
+
+
+@pytest.mark.parametrize("extra", [[], ["--resume", "abc-123"]])
+def test_trust_is_passed_only_when_asked_for(extra, fake_vibe, project, tmp_path):
+    fake = fake_vibe(EXPORT + "print('ARGV', argv, flush=True); export(outcome='finished')")
+    _, text, _ = turn(fake, project, tmp_path, *extra)
+    assert "'--trust'" not in text
+    _, text, _ = turn(fake, project, tmp_path, "--trust", *extra)
+    assert "'--trust'" in text
+
+
+def test_a_detached_turn_keeps_trust():
+    base = ["--detach", "--out", "o.log", "--status-file", "s.status"]
+    assert "--trust" in vibe_turn.child_command(vibe_turn.parse([*base, "--trust", "go"]))
+    assert "--trust" not in vibe_turn.child_command(vibe_turn.parse([*base, "go"]))
