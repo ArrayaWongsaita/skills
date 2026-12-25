@@ -231,6 +231,7 @@ stopOnSignal(async () => {
 ```
 
 - **The order of the stop** matters: the server finishes the requests in progress, then the jobs end, then the database closes. `jobs.stop()` gives a stuck job 10 seconds, names it in the log and goes on. `stopOnSignal` ends the program after 20 seconds with exit code 1, whatever still hangs, so the platform has to wait longer than that before it kills it. A stream that stays open has to end itself.
+- **A stand-in** for something that does not exist yet, such as the payment service or the sign-in, is named `pretended…`, logs a warning when the program starts, and stands in the report. Otherwise it reaches real users, and nobody has noticed.
 - **Build:** Node cannot run these sources directly. Put into `package.json`, and add `dist/` to `.gitignore`:
 
 ```json
@@ -259,6 +260,7 @@ End the report with this part, next to those of the other skills:
 Who can reach the server
 - open to everyone: <routes>
 - web apps that are trusted: <addresses, and where they are set>
+- pretended: <what has only a stand-in, and where the real one goes in>
 ```
 
 ## Next to the skills of NestJS
