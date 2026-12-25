@@ -2,7 +2,7 @@
 import { expect, it } from "vitest";
 import { accept, reject, type Result } from "#shared/result";
 import type { Payments, Sales } from "./application/tickets.ports";
-import type { ChargeRejection, ReceiptNumber, SeatSold, Show, ShowId } from "./domain/sale.entity";
+import type { ChargeRejection, ReceiptNumber, SaleId, SeatSold, Show, ShowId } from "./domain/sale.entity";
 import { inMemorySales } from "./infrastructure/in-memory/sales.adapter";
 import { createTickets, type Tickets } from "./tickets.public-api";
 
@@ -19,14 +19,32 @@ function boxOffice({ seatsLeft = 5, answers = [] as string[] } = {}) {
       return answer === "silent" ? reject("no-answer") : first;
     },
   };
+  let lastNumber = 0;
+  const ids = { nextSaleId: () => `sale-${(lastNumber += 1)}` as SaleId };
   const door = (changed: Partial<Sales> = {}, publish = async (event: SeatSold) => void published.push(event)) =>
-    createTickets({ sales: { ...sales, ...changed }, payments, announcements: { publish } });
+    createTickets({ sales: { ...sales, ...changed }, payments, announcements: { publish }, ids });
   const seats = async (id = "opera") => (await sales.showOf(id as ShowId))?.seatsLeft;
   return { sales, door, published, seats, charged: () => [...known.values()].filter((answer) => answer.accepted).length };
 }
 
 const told = (results: readonly Result<unknown, string>[]) => results.map((result) => (result.accepted ? "accepted" : result.reason));
-const buy = (tickets: Tickets, saleId = "ann", showId = "opera") => tickets.buySeat({ saleId, showId });
+const buy = (tickets: Tickets, buyerId = "ann", showId = "opera") => tickets.buySeat({ buyerId, showId });
+
+/** The same store, but every call waits a random number of turns before and after it. */
+function slowed(sales: Sales, seed: number): Sales {
+  let state = seed + 1;
+  const wait = async () => {
+    state = (state * 48271) % 2147483647;
+    for (let turns = state % 12; turns > 0; turns -= 1) await null;
+  };
+  const slow = <Asked extends readonly unknown[], Answer>(call: (...asked: Asked) => Promise<Answer>) => async (...asked: Asked) => {
+    await wait();
+    const answer = await call(...asked);
+    await wait();
+    return answer;
+  };
+  return { ...sales, showOf: slow(sales.showOf), saleOfBuyer: slow(sales.saleOfBuyer), save: slow(sales.save) as Sales["save"] };
+}
 
 it("sells the last seat once, and charges nobody else", async () => {
   const { door, seats, charged } = boxOffice({ seatsLeft: 1 });
@@ -35,24 +53,31 @@ it("sells the last seat once, and charges nobody else", async () => {
   expect([await seats(), charged()]).toEqual([0, 1]);
 });
 
-it("sells one seat for one sale id, asked twice at once and once more", async () => {
+it("sells one seat to one buyer, asked twice at once and once more", async () => {
   const { door, seats, charged } = boxOffice();
   expect(told(await Promise.all([buy(door()), buy(door())]))).toEqual(["accepted", "changed-meanwhile"]);
-  expect(await buy(door())).toMatchObject({ accepted: true, value: { receipt: "receipt-ann" } });
+  expect(await buy(door())).toMatchObject({ accepted: true, value: { receipt: "receipt-sale-1" } });
   expect([await seats(), charged()]).toEqual([4, 1]);
 });
 
-it("keeps to the first show when an id comes again with another one", async () => {
-  const { door, seats, charged } = boxOffice();
-  await buy(door());
-  expect(await buy(door(), "ann", "circus")).toMatchObject({ value: { showId: "opera" } });
-  expect([await seats("circus"), charged()]).toEqual([5, 1]);
+it("sells one seat to one buyer in whatever order the store answers", async () => {
+  for (let seed = 0; seed < 500; seed += 1) {
+    const { door, seats, charged, sales } = boxOffice();
+    const tickets = door(slowed(sales, seed));
+    const untilSettled = async () => {
+      for (let tries = 0; tries < 5; tries += 1) if ((await buy(tickets)).accepted) return;
+    };
+    await Promise.all([untilSettled(), untilSettled()]);
+    expect([seed, await seats(), charged()]).toEqual([seed, 4, 1]);
+  }
 });
 
-it("gives the seat back once after a decline", async () => {
-  const { door, seats } = boxOffice({ answers: ["declined"] });
-  expect(told([await buy(door()), await buy(door())])).toEqual(["payment-declined", "payment-declined"]);
+it("gives the seat back after a decline, and the buyer can try again", async () => {
+  const { door, seats, charged } = boxOffice({ answers: ["declined"] });
+  expect(told([await buy(door())])).toEqual(["payment-declined"]);
   expect(await seats()).toBe(5);
+  expect(told([await buy(door())])).toEqual(["accepted"]);
+  expect([await seats(), charged()]).toEqual([4, 1]);
 });
 
 it("gives the seat back later when the show changed during the decline", async () => {
@@ -97,5 +122,5 @@ it("keeps an event until it is out", async () => {
   await expect(door({}, noLine).publishEvents()).rejects.toThrow("the line is down");
   await door().publishEvents();
   await door().publishEvents();
-  expect(published).toEqual([{ name: "seat-sold", saleId: "ann", showId: "opera" }]);
+  expect(published).toEqual([{ name: "seat-sold", saleId: "sale-1", showId: "opera", buyerId: "ann" }]);
 });

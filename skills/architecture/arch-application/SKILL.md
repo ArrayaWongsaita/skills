@@ -21,7 +21,7 @@ Write down each step that reads, saves or calls something outside, and what happ
 
 Then answer:
 
-- **What makes two requests the same?** A natural key, such as this student and this course, or an id that the caller sends along. The next try has to find what the first one left. An id made anew for each try cannot do that.
+- **What makes two requests the same?** Something that is already in them, such as this buyer and this show, or an id that the caller makes and sends along. By it the next try finds what the first one left. When a second request may just as well be a new one, such as sending the same amount again, say so in the report.
 - **Which requests compete, and what do they all change?** That thing is the guard (step 2).
 - **Who comes back** when the caller does not? (step 4)
 
@@ -29,9 +29,10 @@ Then answer:
 
 A domain function returns everything that the decision changes, as one value. The store saves it whole or not at all, and refuses when a part of it was saved by someone else since it was read:
 
-- Every stored thing has a `version`. The store raises it at each save; the domain only passes it on.
+- Every stored thing that can change has a `version`. The store raises it at each save; the domain only passes it on.
 - Two `save` calls after one decision are a fault: the process can stop between them.
 - **The guard:** requests that compete must all save the same thing, even when only its version changes: the show for its seats, the course for its places, the paying wallet for its limit per day. Then the version also protects the lists that the decision has read. Two requests that each only add a new sale would not notice each other.
+- **Read the guard first,** and wait for it before you read a list or an earlier sale. Read afterwards, or together in one `Promise.all`, it can already be newer than the list: the save is accepted, and the decision was made on old data.
 - The refusal is `changed-meanwhile`, and it goes to the caller, who asks again. The use case does not try again by itself.
 
 A store in memory checks the versions too, with no `await` between the check and the last change. Otherwise the tests cannot show a clash.
@@ -48,7 +49,7 @@ Never call first and save afterwards. When there are several outside steps, each
 
 **No answer is not a refusal.** The adapter catches a failed call and returns `no-answer`. The status stays open and nothing is given back, because the step may have happened. A refusal that your module cannot explain is broken: the adapter throws.
 
-The example sells one seat. Plain numbers keep it short; `arch-domain` gives them types of their own.
+The example sells one seat to a buyer. Plain numbers keep it short; `arch-domain` gives them types of their own.
 
 ```typescript
 // domain/sale.entity.ts
@@ -57,32 +58,35 @@ import { accept, reject, type Rejected, type Result } from "#shared/result";
 import { isMissing } from "#shared/words";
 
 export type ShowId = Identifier<"Show">;
+export type BuyerId = Identifier<"Buyer">;
 export type SaleId = Identifier<"Sale">;
 export type ReceiptNumber = Identifier<"Receipt">;
 
 export type Show = { readonly id: ShowId; readonly seatsLeft: number; readonly priceSatang: number; readonly version: number };
 
-type SaleDetails = { readonly id: SaleId; readonly showId: ShowId; readonly priceSatang: number; readonly version: number };
+type SaleKey = { readonly id: SaleId; readonly showId: ShowId; readonly buyerId: BuyerId };
+type SaleDetails = SaleKey & { readonly priceSatang: number; readonly version: number };
 export type PayingSale = SaleDetails & { readonly status: "paying" };
 export type PaidSale = SaleDetails & { readonly status: "paid"; readonly receipt: ReceiptNumber };
 export type DeclinedSale = SaleDetails & { readonly status: "declined" };
 export type Sale = PayingSale | PaidSale | DeclinedSale;
 
-export type SeatSold = { readonly name: "seat-sold"; readonly saleId: SaleId; readonly showId: ShowId };
+export type SeatSold = { readonly name: "seat-sold"; readonly saleId: SaleId; readonly showId: ShowId; readonly buyerId: BuyerId };
 export type SaleChange<Changed extends Sale> = { readonly sale: Changed; readonly shows: readonly Show[]; readonly events: readonly SeatSold[] };
 
 export type StartRejection = "show-is-unknown" | "show-is-sold-out";
 export type ChargeRejection = "payment-declined" | "no-answer";
 
-export function saleStarted(id: SaleId, show: Show | null): Result<SaleChange<PayingSale>, StartRejection> {
+export function saleStarted(key: SaleKey, show: Show | null): Result<SaleChange<PayingSale>, StartRejection> {
   if (isMissing(show)) return reject("show-is-unknown");
   if (isSoldOut(show)) return reject("show-is-sold-out");
-  const sale: PayingSale = { status: "paying", id, showId: show.id, priceSatang: show.priceSatang, version: 0 };
+  const sale: PayingSale = { status: "paying", ...key, priceSatang: show.priceSatang, version: 0 };
   return accept({ sale, shows: [{ ...show, seatsLeft: show.seatsLeft - 1 }], events: [] });
 }
 
 export function salePaid(sale: PayingSale, receipt: ReceiptNumber): SaleChange<PaidSale> {
-  return { sale: { ...sale, status: "paid", receipt }, shows: [], events: [{ name: "seat-sold", saleId: sale.id, showId: sale.showId }] };
+  const { id, showId, buyerId } = sale;
+  return { sale: { ...sale, status: "paid", receipt }, shows: [], events: [{ name: "seat-sold", saleId: id, showId, buyerId }] };
 }
 
 export function saleDeclined(sale: PayingSale, show: Show): SaleChange<DeclinedSale> {
@@ -109,13 +113,14 @@ function isSoldOut(show: Show): boolean {
 ```typescript
 // application/tickets.ports.ts
 import type { Result } from "#shared/result";
-import type { ChargeRejection, PayingSale, ReceiptNumber, Sale, SaleChange, SaleId, SeatSold, Show, ShowId } from "../domain/sale.entity";
+import type { BuyerId, ChargeRejection, PaidSale, PayingSale, ReceiptNumber, Sale, SaleChange, SaleId, SeatSold, Show, ShowId } from "../domain/sale.entity";
 
 export type Sales = {
   showOf(showId: ShowId): Promise<Show | null>;
   /** Throws when the show is gone: that is broken data. */
   showOfSale(sale: Sale): Promise<Show>;
-  saleOf(saleId: SaleId): Promise<Sale | null>;
+  /** Gives the sale that is paying or paid. A declined one does not count: the buyer may try again. */
+  saleOfBuyer(showId: ShowId, buyerId: BuyerId): Promise<PayingSale | PaidSale | null>;
   /** Saves the whole change or nothing, and gives the sale as it is stored now. Refuses when someone else saved a part of it since it was read. */
   save<Changed extends Sale>(change: SaleChange<Changed>): Promise<Result<Changed, "changed-meanwhile">>;
   unfinishedSales(): Promise<readonly PayingSale[]>;
@@ -130,7 +135,9 @@ export type Payments = {
 
 export type Announcements = { publish(event: SeatSold): Promise<void> };
 
-export type TicketsNeeds = { readonly sales: Sales; readonly payments: Payments; readonly announcements: Announcements };
+export type SaleIds = { nextSaleId(): SaleId };
+
+export type TicketsNeeds = { readonly sales: Sales; readonly payments: Payments; readonly announcements: Announcements; readonly ids: SaleIds };
 ```
 
 ```typescript
@@ -138,34 +145,35 @@ export type TicketsNeeds = { readonly sales: Sales; readonly payments: Payments;
 import { identifierFrom } from "#shared/identifier";
 import { accept, isAccepted, isRejected, reject, type Result } from "#shared/result";
 import { isMissing, isPresent } from "#shared/words";
-import { isPaid, isPaying, isUnanswered, saleDeclined, salePaid, saleStarted } from "../domain/sale.entity";
-import type { ChargeRejection, PaidSale, PayingSale, Sale, SaleId, StartRejection } from "../domain/sale.entity";
+import { isPaid, isUnanswered, saleDeclined, salePaid, saleStarted } from "../domain/sale.entity";
+import type { ChargeRejection, PaidSale, PayingSale, StartRejection } from "../domain/sale.entity";
 import type { SaleView } from "./sale.view";
 import type { TicketsNeeds } from "./tickets.ports";
 
-export type BuySeatRequest = { readonly saleId: string; readonly showId: string };
-export type BuySeatRejection = "sale-id-is-blank" | StartRejection | ChargeRejection | "changed-meanwhile";
+export type BuySeatRequest = { readonly buyerId: string; readonly showId: string };
+export type BuySeatRejection = "buyer-is-unknown" | StartRejection | ChargeRejection | "changed-meanwhile";
 
 export async function buySeat(request: BuySeatRequest, needs: TicketsNeeds): Promise<Result<SaleView, BuySeatRejection>> {
-  const saleId = identifierFrom<"Sale">(request.saleId);
-  if (isMissing(saleId)) return reject("sale-id-is-blank");
-
-  const begun = await begunSale(saleId, request, needs);
-  if (isRejected(begun)) return begun;
-  if (isPaid(begun.value)) return accept(viewOf(begun.value));
-  if (isPaying(begun.value)) return settledSale(begun.value, needs);
-  return reject("payment-declined");
-}
-
-async function begunSale(saleId: SaleId, request: BuySeatRequest, { sales }: TicketsNeeds): Promise<Result<Sale, BuySeatRejection>> {
-  const earlier = await sales.saleOf(saleId);
-  if (isPresent(earlier)) return accept(earlier);
-
+  const buyerId = identifierFrom<"Buyer">(request.buyerId);
+  if (isMissing(buyerId)) return reject("buyer-is-unknown");
   const showId = identifierFrom<"Show">(request.showId);
   if (isMissing(showId)) return reject("show-is-unknown");
-  const started = saleStarted(saleId, await sales.showOf(showId));
+
+  // Why: the show is the guard. Read first, its version notices every sale that is saved after it.
+  const show = await needs.sales.showOf(showId);
+  const earlier = await needs.sales.saleOfBuyer(showId, buyerId);
+  if (isPresent(earlier)) return finishedSale(earlier, needs);
+
+  const started = saleStarted({ id: needs.ids.nextSaleId(), showId, buyerId }, show);
   if (isRejected(started)) return started;
-  return sales.save(started.value);
+  const saved = await needs.sales.save(started.value);
+  if (isRejected(saved)) return saved;
+  return settledSale(saved.value, needs);
+}
+
+async function finishedSale(earlier: PayingSale | PaidSale, needs: TicketsNeeds): Promise<Result<SaleView, BuySeatRejection>> {
+  if (isPaid(earlier)) return accept(viewOf(earlier));
+  return settledSale(earlier, needs);
 }
 
 async function settledSale(sale: PayingSale, { sales, payments }: TicketsNeeds): Promise<Result<SaleView, BuySeatRejection>> {
@@ -191,7 +199,7 @@ function viewOf({ id, showId, priceSatang, receipt }: PaidSale): SaleView {
 // infrastructure/in-memory/sales.adapter.ts
 import { accept, reject } from "#shared/result";
 import type { Sales } from "../../application/tickets.ports";
-import { isPaying, type Sale, type SaleChange, type SaleId, type SeatSold, type Show, type ShowId } from "../../domain/sale.entity";
+import { isPaid, isPaying, type PaidSale, type PayingSale, type Sale, type SaleChange, type SaleId, type SeatSold, type Show, type ShowId } from "../../domain/sale.entity";
 
 export function inMemorySales(initialShows: readonly Show[] = []): Sales {
   const shows = new Map<ShowId, Show>(initialShows.map((show) => [show.id, show]));
@@ -210,7 +218,7 @@ export function inMemorySales(initialShows: readonly Show[] = []): Sales {
       if (show === undefined) throw new Error(`The show of sale ${sale.id} is gone`);
       return show;
     },
-    saleOf: async (saleId) => sales.get(saleId) ?? null,
+    saleOfBuyer: async (showId, buyerId) => [...sales.values()].filter(isOpen).find((sale) => sale.showId === showId && sale.buyerId === buyerId) ?? null,
     async save(change) {
       if (isStale(change)) return reject("changed-meanwhile");
       const sale = { ...change.sale, version: change.sale.version + 1 };
@@ -226,9 +234,13 @@ export function inMemorySales(initialShows: readonly Show[] = []): Sales {
     },
   };
 }
+
+function isOpen(sale: Sale): sale is PayingSale | PaidSale {
+  return isPaying(sale) || isPaid(sale);
+}
 ```
 
-`begunSale` finds what an earlier try left, so `buySeat` can be asked again after any breakdown and goes on where it stopped.
+`saleOfBuyer` finds what an earlier try left, so `buySeat` can be asked again after any breakdown and goes on where it stopped. A sale that is already paid gives its first answer here, because the box office has no rule against asking twice. When the task has one, such as once per customer or not enrolled yet, a finished one is refused with that reason, and only an unfinished one goes on.
 
 ## 4. Somebody has to come back
 
@@ -261,6 +273,7 @@ When nobody would miss a lost event, publish it after the save instead, and say 
 Through the public API, with the store in memory:
 
 - Two requests at once with `Promise.all`: two people for the last one, and the same request twice. Count what was charged and what is left, not only the answers.
+- The same two requests a few hundred times, with a store that waits a random number of turns (`await null`) before and after each call. `Promise.all` alone tries only one order, and does not show a guard that is read too late.
 - A store that throws at the save after the outside step. Ask again: taken once, finished.
 - A call without an answer: what was held stays held, the list shows it, asking again finishes it.
 - A refusal: what was held is back, once.
