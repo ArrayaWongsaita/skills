@@ -4,7 +4,7 @@ import { basename, dirname, extname, join } from "node:path";
 import architecture from "./architecture.cjs";
 
 const MODULE = "src/modules/<module>";
-const PLAIN_SHARED = ["words", "result", "identifier", "http"];
+const PLAIN_SHARED = ["words", "result", "identifier", "events", "http"];
 const NO_FOLDER = "no file belongs in this folder";
 const CODE = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"];
 

@@ -13,7 +13,7 @@ src/
   hosts/
     <system>.modules.ts             opens the stores and builds the modules
     <stack>-<system>.host.ts        puts the modules on one stack
-  shared/                           words, result, identifier, http, and what several modules share
+  shared/                           words, result, identifier, events, http, and what several modules share
   modules/
     module-map.json                 which module may use which, without circles
     <module>/
@@ -44,7 +44,7 @@ Every file ends with its kind, and a folder accepts only the kinds in this table
 | `presentation/<stack>/` | the kinds in the stack's registration file |
 | `<module>/` | `.public-api`, named after the module and the only file there |
 | `src/hosts/` | `.modules` `.host` |
-| `src/shared/` | `.value` `.ports` `.adapters`, and the files `words`, `result`, `identifier`, `http` and `<stack>-responses` |
+| `src/shared/` | `.value` `.ports` `.adapters`, and the files `words`, `result`, `identifier`, `events`, `http` and `<stack>-responses` |
 
 `.spec` may follow any kind, and vitest may keep its `__snapshots__/` beside a test. Files ending in `.tsx`, stylesheets and images belong only in the folders of a stack.
 
@@ -55,7 +55,7 @@ The core is `domain/` and `application/`, with two kinds of file from `src/share
 | Where | Rule |
 |---|---|
 | `domain/` | Imports only itself and, from `src/shared/`, `words`, `result`, `identifier`, `.value` and `.ports` files. A `.value` file imports no entity. Decides and never waits: no `async`, no changed value, every field and list `readonly` |
-| `application/` | Imports what the domain may import, the domain and its own files. No use case calls another use case |
+| `application/` | Imports what the domain may import, `events` from `src/shared/`, the domain and its own files. No use case calls another use case |
 | A use case | One exported function `(request, needs)`, or `(needs)` when nothing is asked, with its request type and its rejections in the same file. No operator and no number: they belong in the domain. Its return type is written out, is a promise, and holds no domain type |
 | A view | Plain data: no domain type and no `Date` |
 | A port | What loads, saves or calls something returns a promise, so that a database or another server fits behind it. A clock and an id source answer at once |

@@ -29,7 +29,7 @@ It creates what is missing, replaces what the project has not changed, runs `pnp
 ## What the project gets
 
 - `docs/architecture/contract.md`: the rules. Read it before you write or move a file.
-- `src/shared/`: `words.ts` (`isMissing`, `isPresent`, `isBlank`, `isEmpty`, `not`), `result.ts` (`accept`, `reject`, `isAccepted`, `isRejected`), `identifier.ts` and `http.ts` (the parts of a route table, `RoutesOf` and others), each with a test.
+- `src/shared/`: `words.ts` (`isMissing`, `isPresent`, `isBlank`, `isEmpty`, `not`), `result.ts` (`accept`, `reject`, `isAccepted`, `isRejected`), `identifier.ts`, `events.ts` (`tell`, `ListenersOf`) and `http.ts` (the parts of a route table, `RoutesOf` and others), each with a test.
 - `pnpm check`, which stops at the first check that fails:
 
 | Check | Looks at |

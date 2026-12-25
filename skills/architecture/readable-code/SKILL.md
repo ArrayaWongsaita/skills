@@ -47,9 +47,9 @@ The function that decides holds no comparison: each refusal is one line, and the
 | A condition that decides something has a name, even a single comparison | `if (isOverdue(loan, today))` | `if (today > loan.dueAt)` |
 | When the business has a word for the opposite, write that function and define it with `not(...)` from the positive one | `if (hasNoRenewalsLeft(loan))` | `if (not(hasRenewalsLeft(loan)))` |
 | The name says what is true when the condition holds. Read the line aloud to check | `isNoticeTooShort` | `isWithinNoticeLimit` for a notice that is too short |
-| A number has its unit in the name | `priceCents`, `windowDays` | `amount`, `window` |
+| A number has its unit in the name, and stands as the business says it, so that a search finds it | `KEPT_HOURS = 24`, `priceCents` | `KEPT_DAYS = 1` for 24 hours, `amount` |
 | A moment is a `Date`, not a number | `paidAt: Date`, `today: Date` | `paidAt: number`, `now: number` |
-| One word for one thing in the whole module. A reason to refuse is a `Rejection`, as in `#shared/result` | `RenewalRejection` | `RefusalReason` in one file and `Rejection` in another |
+| One word for one thing in the whole module, from the request to the table and the view. A reason to refuse is a `Rejection`, as in `#shared/result` | `borrowerId` everywhere | `personId` in the request, `borrowerId` in the table |
 | Two things never share a name. A use case is named after the request, a rule after what it decides | `renewLoan` in `application/`, `renewalOf` in `domain/` | `renewLoan` in both, and an import with `as` |
 
 `isMissing`, `isPresent`, `isBlank`, `isEmpty` and `not` come from `src/shared/words.ts`. Import them; do not define them again.

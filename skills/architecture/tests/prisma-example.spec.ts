@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { createTickets } from "#modules/tickets/tickets.public-api";
 import { prismaSaleLists } from "#modules/tickets/infrastructure/prisma/sale-lists.adapter";
 import { prismaSales } from "#modules/tickets/infrastructure/prisma/sales.adapter";
+import type { Sale } from "#modules/tickets/domain/sale.entity";
 import { rankedSales } from "#modules/tickets/infrastructure/prisma/ranked-sales.adapter";
 import { accept, isAccepted } from "#shared/result";
 import { aloneWith, openDatabase, type Database } from "../src/prisma/database";
@@ -16,7 +17,7 @@ const storedSales = async (showId: string) => (await fresh.database.orm.tickets.
 let lastNumber = 0;
 function ticketsOn(database: Database, charged = new Set<string>()) {
   const payments = { charge: async ({ reference }: { readonly reference: string }) => (charged.add(reference), accept(`receipt-${reference}`)) };
-  const door = createTickets({ sales: prismaSales(database), payments, announcements: { publish: async () => undefined }, ids: { nextSaleId: () => `sale-${(lastNumber += 1)}` } });
+  const door = createTickets({ sales: prismaSales(database), payments, listeners: { "seat-sold": async () => undefined }, ids: { nextSaleId: () => `sale-${(lastNumber += 1)}` } });
   return { door, charged };
 }
 
@@ -81,7 +82,7 @@ it("throws when the database is gone", async () => {
   await elsewhere.close();
 });
 
-it("stores no status that the domain does not know, and throws at a paid sale without a receipt", async () => {
+it("stores no status that the domain does not know", async () => {
   await addShow("odd");
   const { Sale } = fresh.database.orm.tickets;
   await expect(Sale.create({ ...saleRow("odd-sale", "odd"), status: "refunded" as never })).rejects.toThrow();
@@ -108,13 +109,13 @@ it("gives the events in the order in which they happened, also after old ones ar
   await addShow("events", 10);
   const { door } = ticketsOn(fresh.database);
   const sales = prismaSales(fresh.database);
-  const waiting = async () => (await sales.unpublishedEvents()).filter(({ showId }) => showId === "events");
+  const waiting = async () => (await sales.unpublishedEvents()).filter(({ event }) => event.showId === "events");
   const sell = (number: number) => door.buySeat({ buyerId: `event-${number}`, showId: "events" });
   for (const number of [1, 2, 3, 4]) await sell(number);
-  for (const event of (await waiting()).slice(0, 2)) await sales.markPublished(event);
+  for (const stored of (await waiting()).slice(0, 2)) await sales.markPublished(stored);
   await fresh.database.execute(fresh.database.raw.sql`vacuum`.affectedCount().build());
   for (const number of [5, 6]) await sell(number);
-  expect((await waiting()).map(({ buyerId }) => buyerId)).toEqual(["event-3", "event-4", "event-5", "event-6"]);
+  expect((await waiting()).map(({ event }) => event.buyerId)).toEqual(["event-3", "event-4", "event-5", "event-6"]);
 });
 
 it("opens few connections, so that many test files can run at once", async () => {

@@ -55,8 +55,8 @@ it("brings the points once when an event goes out twice", async () => {
 
 it("keeps an event that the receiver refuses", async () => {
   const marked: unknown[] = [];
-  const nameless = { name: "seat-sold", saleId: "sale-1", showId: "opera", buyerId: "" } as const;
-  const { tickets } = await afterOneSale(({ sales }) => ({ sales: { ...sales, unpublishedEvents: async () => [nameless], markPublished: async (event) => void marked.push(event) } }));
-  await expect(tickets.publishEvents()).rejects.toThrow(/sale-1.*customer-is-unknown/);
+  const nameless = { position: 1, event: { name: "seat-sold", saleId: "sale-1", showId: "opera", buyerId: "" } } as const;
+  const { tickets } = await afterOneSale(({ sales }) => ({ sales: { ...sales, unpublishedEvents: async () => [nameless], markPublished: async (stored) => void marked.push(stored) } }));
+  await expect(tickets.publishEvents()).rejects.toThrow("seat-sold was refused: customer-is-unknown");
   expect(marked).toEqual([]);
 });

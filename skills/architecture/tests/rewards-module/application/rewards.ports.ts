@@ -5,8 +5,8 @@ export type Reference = Identifier<"Reference">;
 
 export type Points = {
   pointsOf(customerId: CustomerId): Promise<number>;
-  /** Says false when the reference was used before. Nothing changes then. */
-  addOnce(reference: Reference, customerId: CustomerId, points: number): Promise<boolean>;
+  /** Adds them once for each reference: asked again, it changes nothing. */
+  addOnce(reference: Reference, customerId: CustomerId, points: number): Promise<void>;
 };
 
 export type RewardsNeeds = { readonly points: Points };

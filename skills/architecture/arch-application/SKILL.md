@@ -34,10 +34,11 @@ const started = await sales.change({ showId, buyerId }, (found) => saleStarted({
 ```
 
 - **The first part names what the decision depends on.** Requests with a name in common wait for each other, so each one decides on what the one before it has saved. Every limit has its own name: with places per course and three courses per student, an enrolment names the course and the student.
-- **`found` is what is stored about these names now.** The decision relies on nothing else that can change, and least of all on what the use case has read before. A count behind a limit includes the unfinished ones.
+- **`found` is what is stored about these names now.** The decision relies on nothing else that can change, and least of all on what the use case has read before. A count behind a limit includes the unfinished ones. A list in it has no order: who is first is a rule of the domain, by a moment or a number that is stored.
 - **The decision is a function of the domain.** It gives back the whole change, or a refusal and nothing is saved. It cannot wait, so no payment and no other module is called while other requests are waiting.
+- **The module has one `change` for all its decisions.** It always finds the same and saves the same way: a change lists the things as they are afterwards, the ids of those that are gone, and the events. So a new use case brings a function of the domain and its steps, and the store stays as it is. A name that only some decisions need is optional in the first part.
 - Two `change` calls for one decision are a fault: the process can stop between them.
-- When a request has only an id, read the thing first, to learn the names that never change. `finishSale` takes the show and the buyer from the sale.
+- When a request has only an id, read the thing first, to learn the names that never change. `finishSale` takes the show and the buyer from the sale. It refuses only that the thing is missing: whose it is and in which state is said by the decision, and nowhere else.
 
 What nobody competes for, such as a new show, needs no decision: the store has a plain `add` for it.
 
@@ -80,8 +81,9 @@ export type DeclinedSale = SaleDetails & { readonly status: "declined" };
 export type Sale = PayingSale | PaidSale | DeclinedSale;
 
 export type BuyerAtShow = { readonly show: Show | null; readonly seatsTaken: number; readonly salesOfBuyer: readonly Sale[] };
-export type SeatSold = { readonly name: "seat-sold"; readonly saleId: SaleId; readonly showId: ShowId; readonly buyerId: BuyerId };
-export type SaleChange = { readonly sale: Sale; readonly events: readonly SeatSold[] };
+export type SeatSold = { readonly name: "seat-sold"; readonly saleId: string; readonly showId: string; readonly buyerId: string };
+export type TicketsEvent = SeatSold;
+export type SaleChange = { readonly sale: Sale; readonly events: readonly TicketsEvent[] };
 
 export type StartRejection = "show-is-unknown" | "show-is-sold-out";
 export type ChargeRejection = "payment-declined" | "no-answer";
@@ -134,8 +136,11 @@ function seatSold({ id, showId, buyerId }: Sale): SeatSold {
 
 ```typescript
 // application/tickets.ports.ts
+import type { ListenersOf } from "#shared/events";
 import type { Result } from "#shared/result";
-import type { BuyerAtShow, BuyerId, ChargeRejection, PayingSale, ReceiptNumber, Sale, SaleChange, SaleId, SeatSold, ShowId } from "../domain/sale.entity";
+import type { BuyerAtShow, BuyerId, ChargeRejection, PayingSale, ReceiptNumber, Sale, SaleChange, SaleId, ShowId, TicketsEvent } from "../domain/sale.entity";
+
+export type StoredEvent = { readonly position: number; readonly event: TicketsEvent };
 
 export type Sales = {
   /**
@@ -145,8 +150,8 @@ export type Sales = {
   change<Decision extends Result<SaleChange, string>>(about: { readonly showId: ShowId; readonly buyerId: BuyerId }, decide: (found: BuyerAtShow) => Decision): Promise<Decision>;
   saleOf(saleId: SaleId): Promise<Sale | null>;
   unfinishedSales(): Promise<readonly PayingSale[]>;
-  unpublishedEvents(): Promise<readonly SeatSold[]>;
-  markPublished(event: SeatSold): Promise<void>;
+  unpublishedEvents(): Promise<readonly StoredEvent[]>;
+  markPublished(stored: StoredEvent): Promise<void>;
 };
 
 export type Payments = {
@@ -154,11 +159,9 @@ export type Payments = {
   charge(payment: { readonly reference: SaleId; readonly priceSatang: number }): Promise<Result<ReceiptNumber, ChargeRejection>>;
 };
 
-export type Announcements = { publish(event: SeatSold): Promise<void> };
-
 export type SaleIds = { nextSaleId(): SaleId };
 
-export type TicketsNeeds = { readonly sales: Sales; readonly payments: Payments; readonly announcements: Announcements; readonly ids: SaleIds };
+export type TicketsNeeds = { readonly sales: Sales; readonly payments: Payments; readonly listeners: ListenersOf<TicketsEvent>; readonly ids: SaleIds };
 ```
 
 ```typescript
@@ -245,19 +248,22 @@ A sale without an answer holds its seat until someone asks again, and the buyer 
 
 ## 5. An event is part of the change
 
-An event that is published after the change is lost when publishing breaks, and the next try finds the work done. So the store keeps the events of a change together with it, and one use case sends them:
+An event that is published after the change is lost when publishing breaks, and the next try finds the work done. So the store keeps the events of a change together with it, and one use case sends all of them, whatever their kind:
 
 ```typescript
 // application/publish-events.use-case.ts
+import { tell } from "#shared/events";
 import type { TicketsNeeds } from "./tickets.ports";
 
-export async function publishEvents({ sales, announcements }: TicketsNeeds): Promise<void> {
-  for (const event of await sales.unpublishedEvents()) {
-    await announcements.publish(event);
-    await sales.markPublished(event);
+export async function publishEvents({ sales, listeners }: TicketsNeeds): Promise<void> {
+  for (const stored of await sales.unpublishedEvents()) {
+    await tell(listeners, stored.event);
+    await sales.markPublished(stored);
   }
 }
 ```
+
+A new kind of event is one more type in `TicketsEvent` and one more line among the listeners of the host, without which it does not compile. The table, the job and this use case stay as they are. An event leaves the module, so it is plain data: an id is a `string`, and a moment is ISO text.
 
 An event can go out twice, when marking it breaks. The receiver knows it by its name and `saleId`, so the same name must not come twice for one sale; otherwise give each event an id of its own. A job of the host calls `publishEvents`; no other use case publishes. One event that always fails holds up all later ones: when that can happen, the adapter puts it aside for a person.
 
@@ -268,32 +274,30 @@ An event can go out twice, when marking it breaks. The receiver knows it by its 
 | gives something that this use case needs for its answer or its decision, such as a price | a call through a port (step 3 when it changes something) |
 | does something that follows from what happened, and may do it a moment later, such as points for a sale | an event |
 
-By event, neither module knows the other. The file in `src/hosts/` that builds the modules connects them, so the whole path of an event is read in one place:
+By event, neither module knows the other. The file in `src/hosts/` that builds the modules has one line for each kind of event, so what follows from what is read in one place:
 
 ```typescript
 // src/hosts/box-office.modules.ts
 import { createRewards } from "#modules/rewards/rewards.public-api";
 import { createTickets } from "#modules/tickets/tickets.public-api";
-import { isRejected } from "#shared/result";
 
-type Stores = Omit<Parameters<typeof createTickets>[0], "announcements"> & Parameters<typeof createRewards>[0];
-type SeatSold = { readonly saleId: string; readonly buyerId: string };
+type Stores = Omit<Parameters<typeof createTickets>[0], "listeners"> & Parameters<typeof createRewards>[0];
 
 export function createBoxOffice({ points, ...stores }: Stores) {
   const rewards = createRewards({ points });
-
-  async function publish({ saleId, buyerId }: SeatSold): Promise<void> {
-    const added = await rewards.addPoints({ reference: saleId, customerId: buyerId });
-    if (isRejected(added) && added.reason !== "points-were-added-before") throw new Error(`Sale ${saleId} brought no points: ${added.reason}`);
-  }
-
-  return { rewards, tickets: createTickets({ ...stores, announcements: { publish } }) };
+  const tickets = createTickets({
+    ...stores,
+    listeners: {
+      "seat-sold": ({ saleId, buyerId }) => rewards.addPoints({ reference: saleId, customerId: buyerId }),
+    },
+  });
+  return { rewards, tickets };
 }
 ```
 
-- The receiver gets a reference and remembers it together with its change, so an event that comes twice changes nothing.
-- A refusal means "done before", or it throws. When `publish` only returns, the event counts as sent, and nobody hears that the points are missing.
-- With more than one receiver, one that is broken holds up the others, and they get the event again.
+- The receiver remembers the reference together with its change. The same reference again is accepted and changes nothing, because an event can come twice.
+- The line hands the event on and returns the answer; what to do with it is for the receiver. `tell` throws when the answer is a refusal, so the event stays and goes out again.
+- Two receivers of one event stand in one line, with `Promise.all([…, …])`. When one of them fails, both get the event again.
 
 ### An event that may be lost
 

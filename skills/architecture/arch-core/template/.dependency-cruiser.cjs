@@ -5,6 +5,7 @@ const OWN = "^src/modules/$1";
 const FROM = "^src/modules/([^/]+)";
 const TESTS = "\\.spec\\.tsx?$";
 const PLAIN_SHARED = "^src/shared/(words|result|identifier|[^/]+\\.value)\\.ts$";
+const EVENTS = "^src/shared/events\\.ts$";
 const SHARED_PORTS = "^src/shared/[^/]+\\.ports\\.ts$";
 
 const forbid = (name, comment, from, to) => ({ name, comment, severity: "error", from, to });
@@ -16,7 +17,7 @@ const coreRules = [
   forbid("values-know-no-entity", "Give the value only what it needs, or move this to a rule.",
     { path: "\\.value\\.ts$" }, { path: "\\.entity\\.ts$" }),
   forbid("application-knows-only-domain-and-ports", "Describe what the use case needs in <module>.ports.ts. An adapter in infrastructure/ provides it.",
-    outsideTests(`${FROM}/application/`), { pathNot: [`${OWN}/(application|domain)/`, PLAIN_SHARED, SHARED_PORTS] }),
+    outsideTests(`${FROM}/application/`), { pathNot: [`${OWN}/(application|domain)/`, PLAIN_SHARED, SHARED_PORTS, EVENTS] }),
   forbid("use-cases-do-not-call-each-other", "Move the decision that both need to a rule in domain/. Each use case loads its own data through the ports.",
     { path: "\\.use-case\\.ts$" }, { path: "\\.use-case\\.ts$", dependencyTypesNot: ["type-only"] }),
   forbid("public-api-shows-only-the-application", "Show a view from application/ instead of a domain type.",

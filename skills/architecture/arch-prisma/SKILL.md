@@ -57,11 +57,9 @@ namespace tickets {
     @@index([showId, buyerId])
   }
 
-  model SeatSoldEvent {
+  model Event {
     position BigInt(as: number) @id @default(autoincrement())
-    saleId   String             @unique
-    showId   String
-    buyerId  String
+    content  Json
   }
 }
 ```
@@ -69,7 +67,7 @@ namespace tickets {
 - What belongs to another module is a plain id without a relation, such as `buyerId`. No query touches the tables of another module: ask its public API, once for the whole list and not once for each row. `src/prisma/module-tables.spec.ts` reports what crosses.
 - Money and other large numbers are `BigInt(as: number)`. An `Int` ends at 2,147,483,647, which is about 21 million baht in satang.
 - A text that is one of a few, such as a status, is an `enum`: the database refuses any other, and the row has the type that the domain expects. Prisma 8.0 wants it above the namespace, so its name must be free in the whole program: `SaleStatus`, not `Status`.
-- The unpublished events are a table of the module, because they are saved with the change. `position` keeps their order, which a table alone does not. When one sale can have events of several kinds, the unique key is the name of the event and `saleId` together; otherwise the second event breaks the change.
+- The unpublished events are a table of the module, because they are saved with the change. `position` keeps their order, and `content` is the event as the domain made it, so a new kind needs no new table.
 
 ## 3. The store
 
@@ -77,65 +75,57 @@ namespace tickets {
 
 ```typescript
 // src/modules/tickets/infrastructure/prisma/sales.adapter.ts
-import type { Scalars } from "@prisma/orm-postgres/components/runtime";
 import { isAccepted } from "#shared/result";
-import type { Models } from "../../../../prisma/contract.d";
 import { aloneWith, type Database, type Transaction } from "../../../../prisma/database";
 import type { Sales } from "../../application/tickets.ports";
-import { isPaid, type BuyerAtShow, type BuyerId, type Sale, type SaleChange, type ShowId } from "../../domain/sale.entity";
+import type { BuyerAtShow, BuyerId, PayingSale, Sale, SaleChange, ShowId, TicketsEvent } from "../../domain/sale.entity";
 
 export function prismaSales(database: Database): Sales {
-  const { Sale, SeatSoldEvent } = database.orm.tickets;
+  const { Sale, Event } = database.orm.tickets;
 
   return {
     change: ({ showId, buyerId }, decide) =>
       aloneWith(database, [showId, buyerId], async (transaction) => {
-        const decision = decide(await buyerAtShow(transaction, showId, buyerId));
-        if (isAccepted(decision)) await saveChange(transaction, decision.value);
+        const decision = decide(await find(transaction, showId, buyerId));
+        if (isAccepted(decision)) await save(transaction, decision.value);
         return decision;
       }),
     async saleOf(saleId) {
-      const row = await Sale.where({ id: saleId }).first();
-      return row === null ? null : saleFrom(row);
+      return (await Sale.where({ id: saleId }).first()) as Sale | null;
     },
     async unfinishedSales() {
-      const rows = await Sale.where({ status: "paying" }).all();
-      return rows.map((row) => ({ ...row, status: "paying" }));
+      return (await Sale.where({ status: "paying" }).all()) as readonly PayingSale[];
     },
     async unpublishedEvents() {
-      const rows = await SeatSoldEvent.orderBy((event) => event.position.asc()).all();
-      return rows.map(({ saleId, showId, buyerId }) => ({ name: "seat-sold", saleId, showId, buyerId }));
+      const rows = await Event.orderBy((event) => event.position.asc()).all();
+      return rows.map(({ position, content }) => ({ position, event: content as TicketsEvent }));
     },
-    async markPublished({ saleId }) {
-      await SeatSoldEvent.where({ saleId }).deleteAll();
+    async markPublished({ position }) {
+      await Event.where({ position }).deleteAll();
     },
   };
 }
 
-async function buyerAtShow(transaction: Transaction, showId: ShowId, buyerId: BuyerId): Promise<BuyerAtShow> {
+async function find(transaction: Transaction, showId: ShowId, buyerId: BuyerId): Promise<BuyerAtShow> {
   const { Show, Sale } = transaction.orm.tickets;
+  const show = await Show.where({ id: showId }).first();
   const { seatsTaken } = await Sale.where({ showId }).where((sale) => sale.status.neq("declined")).aggregate((sales) => ({ seatsTaken: sales.count() }));
-  const rows = await Sale.where({ showId, buyerId }).all();
-  return { show: await Show.where({ id: showId }).first(), seatsTaken, salesOfBuyer: rows.map(saleFrom) };
+  const salesOfBuyer = (await Sale.where({ showId, buyerId }).all()) as readonly Sale[];
+  return { show, seatsTaken, salesOfBuyer };
 }
 
-async function saveChange(transaction: Transaction, { sale, events }: SaleChange): Promise<void> {
-  const { Sale, SeatSoldEvent } = transaction.orm.tickets;
-  const row = { ...sale, receipt: isPaid(sale) ? sale.receipt : null };
+async function save(transaction: Transaction, { sale, events }: SaleChange): Promise<void> {
+  const { Sale, Event } = transaction.orm.tickets;
+  const row = { receipt: null, ...sale };
   await Sale.upsert({ create: row, update: row });
-  for (const { saleId, showId, buyerId } of events) await SeatSoldEvent.create({ saleId, showId, buyerId });
-}
-
-function saleFrom({ status, receipt, ...sale }: Scalars<Models.tickets_Sale>): Sale {
-  if (status !== "paid") return { ...sale, status };
-  if (receipt === null) throw new Error(`The sale ${sale.id} is paid and has no receipt`);
-  return { ...sale, status, receipt };
+  for (const event of events) await Event.create({ content: event });
 }
 ```
 
 - **Every name in `about` goes to `aloneWith`,** and everything that is read there hangs on one of these names. A request that changes the same rows under other names does not wait.
 - Inside `aloneWith` use only `transaction`, never `database`: each one that waits keeps a connection, and when all are taken, a query outside the transaction waits for ever. Never catch an error there: after the first one PostgreSQL stores nothing, so `aloneWith` throws.
-- A row whose columns are the fields of the domain type needs no function: `show` above is a `Show`. Write one when the types differ, as for a sale, whose receipt belongs to one status. Then a value that the domain does not know is an error, not a cast. When the domain has a function that makes the value, such as `feeFrom`, use it.
+- **A thing is saved whole and read whole.** Its columns have the names of its fields. What only some kinds of it have stands in front with `null`, `{ receipt: null, ...sale }`, so that a thing which loses it also loses it in the table. Reading is a cast, `as Sale`: only `save` writes these rows, and what it writes is a `Sale`. Do not copy field by field, and do not send a row through the `…From` functions again: a rule that becomes stricter would make old rows unreadable.
+- A field without a column compiles, and Prisma refuses it at the first save. So a test has to save each kind of a thing once.
 
 ## 4. Which way to read
 
@@ -232,7 +222,7 @@ async function boxOfficeFor(showId: string, seats: number) {
   const tickets = createTickets({
     sales: prismaSales(fresh.database),
     payments: { charge: async ({ reference }) => (charged.add(reference), accept(`receipt-${reference}`)) },
-    announcements: { publish: async (event) => void published.push(event.showId) },
+    listeners: { "seat-sold": async ({ showId }) => void published.push(showId) },
     ids: { nextSaleId: randomUUID },
   });
   return { tickets, charged, published };

@@ -5,11 +5,9 @@ import type { PointsView } from "./points.view";
 import type { CustomerId, Reference, RewardsNeeds } from "./rewards.ports";
 
 export type AddPointsRequest = { readonly reference: Reference; readonly customerId: CustomerId };
-export type AddPointsRejection = "customer-is-unknown" | "points-were-added-before";
 
-export async function addPoints({ reference, customerId }: AddPointsRequest, { points }: RewardsNeeds): Promise<Result<PointsView, AddPointsRejection>> {
+export async function addPoints({ reference, customerId }: AddPointsRequest, { points }: RewardsNeeds): Promise<Result<PointsView, "customer-is-unknown">> {
   if (isBlank(customerId)) return reject("customer-is-unknown");
-  const isAdded = await points.addOnce(reference, customerId, POINTS_FOR_A_PURCHASE);
-  if (isAdded) return accept({ points: await points.pointsOf(customerId) });
-  return reject("points-were-added-before");
+  await points.addOnce(reference, customerId, POINTS_FOR_A_PURCHASE);
+  return accept({ points: await points.pointsOf(customerId) });
 }

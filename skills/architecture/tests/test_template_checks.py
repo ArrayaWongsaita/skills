@@ -169,6 +169,8 @@ IMPORTS = {
         f"{ORDERING}/domain/d.rule.ts", USES.format("randomIds", "#shared/system.adapters"), "domain-knows-only-domain"),
     "domain uses the HTTP helpers": (
         f"{ORDERING}/domain/i.rule.ts", USES.format("textFrom", "#shared/http"), "domain-knows-only-domain"),
+    "domain tells an event": (
+        f"{ORDERING}/domain/j.rule.ts", USES.format("tell", "#shared/events"), "domain-knows-only-domain"),
     "value uses an entity": (
         f"{ORDERING}/domain/h.value.ts", USES_TYPE.format("Order", "./order.entity"), "values-know-no-entity"),
     "domain uses a port": (
@@ -782,6 +784,26 @@ def test_an_identifier_takes_any_text_but_not_the_identifier_of_another_kind(tmp
     ]
     _, out, err = run(make_project(tmp_path / "project", {ids: "\n".join(lines) + "\n"}), "node_modules/.bin/tsc", "--noEmit", "--pretty", "false")
     assert re.findall(r"^(\S+?)\((\d+),", out, re.MULTILINE) == [(ids, "8"), (ids, "9"), (ids, "10")], out + err
+
+
+def test_a_kind_of_event_without_a_line_among_the_listeners_does_not_compile(tmp_path):
+    events = "src/hosts/events.modules.ts"
+    lines = [
+        'import type { ListenersOf } from "#shared/events";',
+        'type Placed = { readonly name: "order-placed"; readonly orderId: string };',
+        'type Cancelled = { readonly name: "order-cancelled"; readonly reason: string };',
+        "const placed = async ({ orderId }: Placed) => orderId;",
+        "const cancelled = async ({ reason }: Cancelled) => reason;",
+        "export const complete: ListenersOf<Placed | Cancelled> = {",
+        '  "order-placed": placed, "order-cancelled": cancelled };',
+        "export const forgotten: ListenersOf<Placed | Cancelled> = {",
+        '  "order-placed": placed };',
+        "export const mixedUp: ListenersOf<Placed | Cancelled> = {",
+        '  "order-placed": cancelled, "order-cancelled": cancelled };',
+    ]
+    root = make_project(tmp_path / "project", {events: "\n".join(lines) + "\n"})
+    _, out, err = run(root, "node_modules/.bin/tsc", "--noEmit", "--pretty", "false")
+    assert re.findall(r"^(\S+?)\((\d+),", out, re.MULTILINE) == [(events, "8"), (events, "11")], out + err
 
 
 def test_the_domain_example_compiles_and_the_mistakes_it_prevents_do_not(tmp_path):

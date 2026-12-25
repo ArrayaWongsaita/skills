@@ -21,7 +21,7 @@ function boxOffice({ seats = 5, answers = [] as string[] } = {}) {
   let lastNumber = 0;
   const ids = { nextSaleId: () => `sale-${(lastNumber += 1)}` };
   const door = (changed: Partial<Sales> = {}, publish = async (event: SeatSold) => void published.push(event)) =>
-    createTickets({ sales: { ...sales, ...changed }, payments, announcements: { publish }, ids });
+    createTickets({ sales: { ...sales, ...changed }, payments, listeners: { "seat-sold": publish }, ids });
   const seatsTaken = async (showId = "opera") => {
     let taken = 0;
     await sales.change({ showId, buyerId: "nobody" }, (found) => ((taken = found.seatsTaken), reject("only-looking")));

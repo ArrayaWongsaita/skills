@@ -42,7 +42,7 @@ it.each([[1, false], [3, false], [3, true]])("%i copies, one at a time: %s, brin
   const buyers = Array.from({ length: 20 }, (_, index) => `buyer-${show}-${index}`);
   const bought = await Promise.all(buyers.map((buyerId, index) => opened[index % copies]!.boxOffice.tickets.buySeat({ buyerId, showId: show })));
   expect(bought.filter(isAccepted)).toHaveLength(buyers.length);
-  await until(async () => (await fresh.database.orm.tickets.SeatSoldEvent.all()).length === 0);
+  await until(async () => (await fresh.database.orm.tickets.Event.all()).length === 0);
   await Promise.all(opened.map(async ({ jobs, database }) => (await jobs.stop(), database.close())));
 
   const credits = await fresh.database.orm.rewards.Credit.where((credit) => credit.customerId.like(`buyer-${show}-%`)).all();

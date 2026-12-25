@@ -55,10 +55,10 @@ function isSellable(count: number): boolean {
 
 - Every number has a most, also when the task names none. Above 9,007,199,254,740,991 whole numbers are no longer exact, so choose a most that keeps every sum and product far below it.
 - Rules and entities use `SeatCount`, never `number`, for what came from outside. A plain number then does not compile.
-- Arithmetic gives a plain number again, and 5 + 5 seats is above the most. Put the function that calculates in the file that owns the type, and send its result through `…From` again, as `seatsTogether` does. A result with other limits, such as a total, gets a type and a `…From` of its own. Never cast it only because its parts were checked.
+- Arithmetic gives a plain number again. The function that calculates stands in the file that owns the type of the result. When the result has a limit, as 5 + 5 seats has, it goes through `…From` again, as in `seatsTogether`. When it has none, such as a total or a fee, the function casts it: the mosts of its parts keep it exact, and a refusal that can never come is one more line to think about.
 - A text that a person writes, such as a name or a reason, is checked the same way: not blank, and not longer than a most. An `Identifier` needs no check: one that does not exist is not found.
 - One function in the domain turns the whole request into values or refuses, as `holdSeats` does below.
-- A store builds its values with the same `…From` functions and throws when one gives `null` or a refusal. Stored data that breaks a rule is broken, not refused: do not cut it to fit.
+- A limit judges once, on the way in. What the module's own store has saved is only cast when it comes back, so it stays readable when the limit becomes stricter. What others write, such as a file or a table that is filled by hand, comes in like a request: the adapter sends it through `…From` and throws when it does not fit. Never cut it to fit.
 
 A list is checked in a loop, and the refusal says which line it was. The array that the function makes for itself may grow. A function that calls itself for each line crashes on a long list:
 

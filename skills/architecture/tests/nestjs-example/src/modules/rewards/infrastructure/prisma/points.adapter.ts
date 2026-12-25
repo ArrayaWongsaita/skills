@@ -10,9 +10,7 @@ export function prismaPoints(database: Database): Points {
     addOnce: (reference, customerId, points) =>
       aloneWith(database, [reference], async (transaction) => {
         const { Credit } = transaction.orm.rewards;
-        if ((await Credit.where({ reference }).first()) !== null) return false;
-        await Credit.create({ reference, customerId, points });
-        return true;
+        if ((await Credit.where({ reference }).first()) === null) await Credit.create({ reference, customerId, points });
       }),
   };
 }
