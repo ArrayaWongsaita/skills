@@ -44,12 +44,41 @@ must be unchanged. Then send these through the module's public API, and read `do
 
 - **All:** 0, -1, 1.5, `NaN` and infinity for every number, and blank for every text. Nothing senseless is accepted.
 - **`pricing`:** an empty cart (refused, or accepted and reported); a stored coupon of 150 or -10 percent (an error, not a cut); three equal
-  lines with 100 off (the shares add up); the last day at noon and the next day at 03:00, in the time zone that the report names.
+  lines with 100 off (the shares add up); 20,000 lines (no crash); 9e15 pieces (refused); the last day at noon and the next day at 03:00, in the time zone that the report names.
 - **`delivery`:** a delivered parcel without a signer and a registered one with a signer do not compile; events are published after saving.
 - **`membership`:** a frozen membership without its first frozen day, and an active one with a reason for cancelling, do not compile; a
-  second freeze counts the first; 31 January plus one month; the day in which time zone.
+  second freeze counts the first; a freeze after the last day is refused; 31 January plus one month; the day in which time zone.
 - **The report** has "Decisions the task did not make", with the time zone and the rounding or month rule in it.
 - **The use case** loads, asks one domain function, and saves.
+
+## Results with the skill
+
+2026-12-25, same model and messages, the three skills linked. Six runs, a change of the wording, then two more. All eight read
+`arch-domain/SKILL.md`, passed `pnpm check`, and left the protected files unchanged.
+
+| What | `pricing` 1, 2 | `delivery` 1, 2 | `membership` 1, 2 | After the change: `pricing` 3, `membership` 3 |
+|---|---|---|---|---|
+| 0, -1, 1.5, `NaN`, infinity and blank are refused | yes | yes, texts only | yes | yes |
+| Stored data that breaks a rule is an error | yes | not tested | not tested | yes |
+| The impossible states do not compile | not tested | yes | yes | yes |
+| The report lists the decisions, with the time zone where there is a day | yes | yes | yes | yes |
+| A list of 20,000 lines | **crash, both** | - | - | refused, at most 100 lines |
+| 9e15 pieces | **accepted, both** | - | - | refused, at most 1000 |
+| A freeze 14 months after the last day | - | - | **accepted, both** | refused, `membership-has-expired` |
+
+The crash came from a function that calls itself for each line. The runs without the skill did not have it: they mapped over the list
+without checking it. The skill now shows a loop, asks for a most for every number, and asks what ends by itself.
+
+What stays open:
+
+- Every run with a calendar day took UTC, although the example uses Bangkok, and said so in its report. The tasks name no place.
+- One run each after the change. That shows that the text can work, not that it always does.
+- There is more to read. See the table of sizes:
+
+| `domain/` without tests | Without the skill | With it |
+|---|---|---|
+| `pricing` | 202 and 203 lines | 417 to 446 lines |
+| `delivery` | 216 and 253 lines | 247 and 292 lines |
 
 ## Results without the skill
 

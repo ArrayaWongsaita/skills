@@ -1,7 +1,7 @@
 # `arch-domain`: design
 
 - Date: 2026-12-25
-- Status: Approved by the owner on 2026-12-25, with approach A. Not built yet.
+- Status: Approved by the owner on 2026-12-25, with approach A. Built on the same day; see Changes made while building.
 - Size: one skill, item 2 of the build order in `2026-12-25-architecture-contract-1-design.md`.
 
 ## Intent
@@ -94,3 +94,13 @@ The whole example passed all five checks in a project made from the template, an
 - A value type costs a small file and a cast. For a number that nobody compares or adds up, it is not worth it; the skill says so.
 - More type names mean more to read. If the owner finds the result harder to follow, that outweighs the checks.
 - `any` still gets around a value type; the contract already lists this.
+
+## Changes made while building
+
+The first six runs with the skill met the criteria for numbers, states and the report, and showed three new faults. The wording was changed once, and the last two runs had none of them:
+
+- Both `pricing` runs checked the lines with a function that calls itself, and crashed at 20,000 lines. The skill now has a tested loop, `guest-list.value.ts`.
+- Both accepted 9e15 pieces. Every number now needs a most.
+- Both `membership` runs froze a membership that had ended 14 months earlier. The table asks what ends by itself, and a function that changes a thing refuses first what has ended.
+
+The cost is size: `domain/` of `pricing` went from about 200 lines to about 430, that of `delivery` from about 235 to about 270. The results are in `skills/architecture/arch-domain/evals/acceptance.md`.
