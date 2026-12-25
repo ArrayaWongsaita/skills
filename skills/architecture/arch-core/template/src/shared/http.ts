@@ -14,8 +14,9 @@ export function fieldsOf(body: unknown): Readonly<Record<string, unknown>> {
   return (body ?? {}) as Record<string, unknown>;
 }
 
+/** A text with a NUL has no meaning, and PostgreSQL fails on it instead of refusing it. */
 export function textFrom(field: unknown): string {
-  return typeof field === "string" ? field : "";
+  return typeof field === "string" && !field.includes("\0") ? field : "";
 }
 
 export function numberFrom(field: unknown): number {

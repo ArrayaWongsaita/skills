@@ -34,6 +34,10 @@ describe("reading a request body", () => {
   });
 });
 
+it("takes no text with a character that a database cannot store", () => {
+  expect([textFrom("a\0b"), text.inBody("\0"), text.inAddress("a\0"), textFrom("a\nb ก 🎾")]).toEqual(["", "", "", "a\nb ก 🎾"]);
+});
+
 describe("reading one field", () => {
   it("gives a value that the domain refuses when a field of a body does not fit", () => {
     expect(["a", undefined, null, 5].map(text.inBody)).toEqual(["a", "", "", ""]);
