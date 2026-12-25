@@ -104,7 +104,7 @@ Each thing is tested once, in the lowest place where it can go wrong:
 | a query: a join, an order, nothing found | the `.spec` of its adapter |
 | a route: one accepted request, and who may not ask | a whole host, in `test/` |
 
-Every change brings its tests, and they stay. What a lower place shows is not asked again in a higher one. The status of a refusal stands in the route table.
+Every change brings its tests, and they stay; `pnpm check` reports a `.rule` without a `.spec`. What a lower place shows is not asked again in a higher one. The status of a refusal stands in the route table.
 
 ## Stacks
 

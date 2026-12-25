@@ -56,6 +56,7 @@ NAMES = {
     f"{ORDERING}/domain/refund.ts": "end the name with .entity.ts or .value.ts or .rule.ts or .events.ts",
     f"{ORDERING}/domain/price.adapter.ts": "end the name with .entity.ts",
     f"{ORDERING}/domain/order.entity.tsx": "end the name with .entity.ts",
+    f"{ORDERING}/domain/discount.rule.ts": "write its tests beside it, in discount.rule.spec.ts",
     f"{ORDERING}/application/notes.md": "end the name with .use-case.ts",
     f"{ORDERING}/domain/rules/refund.rule.ts": "no file belongs in this folder",
     f"{ORDERING}/composition/ordering.composition.ts": "no file belongs in this folder",
@@ -568,8 +569,10 @@ CONNECTED_MODULES = {path: code for path, code in examples_in("arch-application"
     f"src/modules/rewards/{file.relative_to(REWARDS)}": file.read_text(encoding="utf-8") for file in REWARDS.rglob("*.ts")
 }
 IN_MEMORY = "infrastructure/in-memory/sales.adapter.ts"
+TICKETS_MODULE = Path(__file__).parent / "tickets-module"
 REST_OF_THE_APPLICATION_EXAMPLE = {
-    f"{TICKETS}/{IN_MEMORY}": (Path(__file__).parent / "tickets-module" / IN_MEMORY).read_text(encoding="utf-8"),
+    f"{TICKETS}/{file.relative_to(TICKETS_MODULE)}": file.read_text(encoding="utf-8") for file in TICKETS_MODULE.rglob("*.ts")
+} | {
     f"{TICKETS}/application/sale.view.ts": """export type SaleView = { readonly saleId: string; readonly showId: string; readonly priceSatang: number; readonly receipt: string };
 export type StartedSaleView = { readonly saleId: string };
 """,

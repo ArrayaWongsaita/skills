@@ -1,5 +1,5 @@
 // Every file in src/ ends with what it is and sits in a folder that accepts it. A connected stack adds its own folders.
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
 import architecture from "./architecture.cjs";
 
@@ -28,6 +28,11 @@ function filesIn(folder) {
     .flatMap((entry) => (entry.isDirectory() ? filesIn(join(folder, entry.name)) : [join(folder, entry.name)]));
 }
 
+function problemWithTestsOf(rule) {
+  const spec = rule.replace(/\.ts$/, ".spec.ts");
+  return existsSync(spec) ? null : `write its tests beside it, in ${basename(spec)}`;
+}
+
 function problemWith(file, places, ownFolders) {
   if (file === "src/modules/module-map.json") return null;
   const isAsset = !CODE.includes(extname(file));
@@ -48,7 +53,8 @@ function problemWith(file, places, ownFolders) {
   const { kinds, names = [], ofStack } = place;
   const extension = ofStack ? "tsx?" : "ts";
   const isExpected = new RegExp(`(\\.(${kinds.join("|")})|/(${["-", ...names].join("|")}))(\\.spec)?\\.${extension}$`).test(file);
-  return isExpected ? null : `end the name with ${kinds.map((kind) => `.${kind}.ts`).join(" or ")}`;
+  if (!isExpected) return `end the name with ${kinds.map((kind) => `.${kind}.ts`).join(" or ")}`;
+  return file.endsWith(".rule.ts") ? problemWithTestsOf(file) : null;
 }
 
 try {

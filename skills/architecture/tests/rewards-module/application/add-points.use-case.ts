@@ -1,6 +1,6 @@
 import { accept, reject, type Result } from "#shared/result";
 import { isBlank } from "#shared/words";
-import { POINTS_FOR_A_PURCHASE } from "../domain/points.rule";
+import { POINTS_FOR_A_PURCHASE } from "../domain/points.value";
 import type { PointsView } from "./points.view";
 import type { CustomerId, Reference, RewardsNeeds } from "./rewards.ports";
 
