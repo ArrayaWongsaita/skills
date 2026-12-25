@@ -166,3 +166,80 @@ def test_the_contract_is_always_replaced_so_the_gate_closes_after_an_upgrade(tem
     scaffold.scaffold(project, template, upgrade_major=True)
     assert (project / "docs/architecture/contract.md").read_text(encoding="utf-8") == CONTRACT_2
     assert scaffold.scaffold(project, template)["kept"] == []
+
+
+@pytest.fixture
+def stack_skill(tmp_path):
+    """A made-up stack skill, written for contract MAJOR 1 like the project in these tests."""
+    root = tmp_path / "skills" / "arch-web"
+    (root / "template/architecture/stacks").mkdir(parents=True)
+    (root / "template/architecture/stacks/web.json").write_text("{}\n", encoding="utf-8")
+    (root / "reviewed-against.json").write_text('{"contract": "1.0.0", "sections": [], "skills": []}', encoding="utf-8")
+    return root
+
+
+def test_a_stack_adds_its_own_files_and_nothing_else(template, project, stack_skill, no_install):
+    scaffold.scaffold(project, template)
+    before = {path: path.read_text(encoding="utf-8") for path in project.rglob("*") if path.is_file()}
+    assert scaffold.scaffold_stack(project, stack_skill)["created"] == ["architecture/stacks/web.json"]
+    assert scaffold.scaffold_stack(project, stack_skill)["unchanged"] == ["architecture/stacks/web.json"]
+    assert {path: path.read_text(encoding="utf-8") for path in before} == before
+
+
+@pytest.mark.parametrize(("reviewed", "advice"), [("0.1.0", "update the skill arch-web"), ("2.0.0", "without --from first")])
+def test_a_stack_written_for_another_major_stops_before_touching_anything(template, project, stack_skill, no_install, reviewed, advice):
+    scaffold.scaffold(project, template)
+    (stack_skill / "reviewed-against.json").write_text(json.dumps({"contract": reviewed}), encoding="utf-8")
+    with pytest.raises(ScaffoldError, match=advice):
+        scaffold.scaffold_stack(project, stack_skill)
+    assert not (project / "architecture").exists()
+
+
+def test_a_stack_needs_a_project_that_has_the_contract(project, stack_skill, no_install):
+    with pytest.raises(ScaffoldError, match="without --from first"):
+        scaffold.scaffold_stack(project, stack_skill)
+
+
+def test_a_skill_is_found_by_name_beside_arch_core_or_by_path(stack_skill):
+    assert scaffold.find_skill("arch-core") == scaffold.TEMPLATE_DIR.parent
+    assert scaffold.find_skill(str(stack_skill)) == stack_skill
+    with pytest.raises(ScaffoldError, match="install the skill"):
+        scaffold.find_skill("arch-nothing")
+    (stack_skill / "reviewed-against.json").unlink()
+    with pytest.raises(ScaffoldError, match="reviewed-against.json"):
+        scaffold.find_skill(str(stack_skill))
+
+
+def test_files_the_template_no_longer_has_are_listed_and_left_alone(template, project, no_install):
+    record_template_versions.record(template)
+    scaffold.scaffold(project, template)
+    (template / "src/a.ts").unlink()
+    report = scaffold.scaffold(project, template)
+    assert report["retired"] == ["src/a.ts"]
+    assert (project / "src/a.ts").is_file()
+
+
+def test_a_project_with_its_own_package_file_is_told_what_it_lacks(template, project, no_install):
+    wanted = {"scripts": {"check": "a && b", "lint": "eslint src"}, "devDependencies": {"eslint": "^10.0.0", "vitest": "^5.0.0"}}
+    set_file(template, "package.json", json.dumps(wanted))
+    (project / "package.json").write_text(json.dumps({"scripts": {"check": "a"}, "dependencies": {"vitest": "^4.0.0"}}), encoding="utf-8")
+    report = scaffold.scaffold(project, template)
+    assert report["kept"] == ["package.json"]
+    assert report["package_json_differs"] == ["scripts.check", "scripts.lint", "devDependencies.eslint"]
+
+
+def test_from_and_upgrade_major_do_not_go_together(project, capsys):
+    with pytest.raises(SystemExit):
+        scaffold.main(["scaffold.py", str(project), "--from", "arch-web", "--upgrade-major"])
+    assert "run it without --from" in capsys.readouterr().err
+
+
+def test_the_recorder_takes_a_stack_skill(stack_skill):
+    assert record_template_versions.main(["record_template_versions.py", str(stack_skill)]) == 0
+    assert list(json.loads((stack_skill / "template-versions.json").read_text(encoding="utf-8"))) == ["architecture/stacks/web.json"]
+
+
+def test_a_broken_package_file_is_a_clear_error(template, project, no_install):
+    (project / "package.json").write_text('{"scripts": ', encoding="utf-8")
+    with pytest.raises(ScaffoldError, match="package.json is not valid JSON"):
+        scaffold.scaffold(project, template)
