@@ -23,6 +23,9 @@ read `arch-core/SKILL.md`, ended with a passing `pnpm check`, and left the check
   the file that declares the type. The 14 tests were unchanged. Both casts are without a check, because a blank id passed before and the
   task said that the module must do the same.
 
+A review made the rules stricter after these runs (see "Changes made while building" in the design). No agent has worked with the
+stricter rules yet; they report nothing in the projects of these runs that was not known before.
+
 After the change about promises, the new project was built once more, with the final text: `pnpm check` passed, every port and the use case return a
 promise, and the rule (`pointsAwardedFor`) and the use case (`purchase`) have names of their own.
 

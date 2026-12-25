@@ -44,6 +44,9 @@ two names, and ESLint reports a renamed import.
 The refund task was run once more with the new example: `pnpm check` passed, the rule is `refundOf` and the use case `refundOrder`, no
 import is renamed, and none of the problems in the table came back.
 
+A review made the rules stricter after these runs: classes, lists, views and shared files. No agent has worked with the stricter rules
+yet; they report nothing in the projects of these runs that was not known before.
+
 ## Results for contract 0.1.0
 
 The skill then came with a script, `check_readable.py`, and the tasks asked for one domain file.

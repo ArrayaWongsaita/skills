@@ -315,6 +315,17 @@ None reverses a decision above either.
 | `vitest` leaves hidden folders out | a skill installed in the project's `.claude/skills/` brought its own tests, and `pnpm check` ran them |
 | A type alias in the use case's file can still hide a domain type from the check of the return type | following aliases would also report a rejection that a rule in `domain/` owns; the skill lists it as a limit |
 
+A review of the finished branch led to these:
+
+| Change | Why |
+|---|---|
+| A class, and a value kept between two calls, are reported in the whole core; a use-case file exports one function and its types | code in the shape of contract 0.1.0 passed the checks once its files were moved |
+| The `.value` and `.ports` files in `src/shared/` follow the rules of the core, and the core may import every `.ports` file there | a shared value could throw, read a file or be a class, and nothing said so; `names` accepted a second ports file that `arch` refused |
+| A view holds no domain type and no `Date`, and a list in the domain is `readonly` | the contract said so, and no checker looked |
+| A `.value` file imports no entity | contract 0.1.0 has this rule, and the table of changes above left it out by mistake |
+| Another document at `docs/architecture/contract.md` stops `scaffold.py` | it was overwritten |
+| The report says what a kept `package.json` lacks and which scripts it wrote differently, as two lists; the upgrade steps start with the checkers the project had changed | one list told the reader to copy over scripts that the project had extended; an old copy of the import rules let forbidden imports pass |
+
 ## Left to the builder
 
 - The wording of the skills, descriptions and checker messages.
