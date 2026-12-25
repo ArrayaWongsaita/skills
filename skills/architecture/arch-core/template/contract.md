@@ -88,7 +88,7 @@ The core is `domain/` and `application/`, with two kinds of file from `src/share
 ## Results and words
 
 - An expected refusal is data: `accept(value)` or `reject("reason", details)`, checked with `isAccepted` and `isRejected`. Something broken is thrown, and only outside the core.
-- Conditions are words: `isMissing`, `isPresent`, `isBlank`, `isEmpty`, `not`.
+- Conditions are words: `isMissing`, `isPresent`, `isBlank`, `isEmpty`, `not`. Moments are compared as they are, `now >= sale.endsAt`, and moved with `timeAfter` and `timeBefore`.
 - `Identifier<"Customer">` is the type of an identifier. Any text fits without a cast or a check, but not the identifier of another kind.
 - An event says what happened, under a name of its own, and the module that hears it decides what follows. When something else happens that has the same effect there, it is a new kind of event, and never the old one with other values.
 - A module gives out plain data from `.view.ts` files, never a domain type. Plain data is what JSON can carry, so that the same door works over HTTP: a moment leaves as ISO text.

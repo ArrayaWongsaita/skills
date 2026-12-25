@@ -1,6 +1,7 @@
 // The examples of arch-domain/SKILL.md, run in the sample project by test_template_checks.py.
 import { describe, expect, it } from "vitest";
 import { isRejected, type Result } from "#shared/result";
+import { timeAfter } from "#shared/words";
 import { calendarDayFrom, dayOf } from "./calendar-day.value";
 import { guestListFrom } from "./guest-list.value";
 import type { HeldReservation } from "./reservation.entity";
@@ -9,7 +10,6 @@ import { seatCountFrom, seatsTogether, type SeatCount } from "./seat-count.value
 import { seatsHeld } from "./seats-held.rule";
 
 const heldAt = new Date("2026-05-01T10:00:00Z");
-const minutesLater = (minutes: number) => new Date(heldAt.getTime() + minutes * 60_000);
 const payment = "payment-1";
 
 function valueOf<Value>(result: Result<Value, string>): Value {
@@ -49,10 +49,10 @@ describe("a guest list", () => {
 describe("a reservation", () => {
   it("is paid until the hold runs out, and once", () => {
     const held = valueOf(hold(2));
-    const paid = valueOf(reservationPaid(held, { paidAt: minutesLater(15), payment }));
+    const paid = valueOf(reservationPaid(held, { paidAt: timeAfter(heldAt, { minutes: 15 }), payment }));
     expect(paid).toMatchObject({ status: "paid", seats: 2, payment });
-    expect(reservationPaid(held, { paidAt: new Date(minutesLater(15).getTime() + 1), payment })).toMatchObject({ reason: "hold-has-run-out", details: { holdMinutes: 15 } });
-    expect(reservationPaid(paid, { paidAt: minutesLater(5), payment })).toMatchObject({ reason: "reservation-is-already-paid" });
+    expect(reservationPaid(held, { paidAt: timeAfter(heldAt, { minutes: 15, milliseconds: 1 }), payment })).toMatchObject({ reason: "hold-has-run-out", details: { holdMinutes: 15 } });
+    expect(reservationPaid(paid, { paidAt: timeAfter(heldAt, { minutes: 5 }), payment })).toMatchObject({ reason: "reservation-is-already-paid" });
     expect(reservationPaid({ ...held, status: "released", releasedAt: heldAt }, { paidAt: heldAt, payment })).toMatchObject({ reason: "reservation-is-released" });
   });
 });

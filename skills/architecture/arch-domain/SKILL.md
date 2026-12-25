@@ -130,12 +130,12 @@ export function seatsHeld(id: ReservationId, request: SeatRequest, heldAt: Date)
 ```typescript
 // reservation-paid.rule.ts
 import { accept, reject, type Result } from "#shared/result";
+import { timeAfter } from "#shared/words";
 import { isPaid, isReleased, type HeldReservation, type PaidReservation, type Payment, type Reservation } from "./reservation.entity";
 
 export type PaymentRejection = "reservation-is-already-paid" | "reservation-is-released" | "hold-has-run-out";
 
 const HOLD_MINUTES = 15;
-const MILLISECONDS_PER_MINUTE = 60_000;
 
 export function reservationPaid(reservation: Reservation, payment: Payment): Result<PaidReservation, PaymentRejection> {
   if (isPaid(reservation)) return reject("reservation-is-already-paid");
@@ -145,7 +145,7 @@ export function reservationPaid(reservation: Reservation, payment: Payment): Res
 }
 
 function hasRunOut(held: HeldReservation, moment: Date): boolean {
-  return moment.getTime() > held.heldAt.getTime() + HOLD_MINUTES * MILLISECONDS_PER_MINUTE;
+  return moment > timeAfter(held.heldAt, { minutes: HOLD_MINUTES });
 }
 ```
 
