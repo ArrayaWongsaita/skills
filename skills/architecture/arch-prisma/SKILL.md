@@ -261,23 +261,13 @@ it("sells one seat to a buyer who asks twenty times at once, and tells it once",
 1. Change `src/prisma/<module>.prisma`, then `pnpm exec prisma contract emit`.
 2. The first migration: `pnpm exec prisma migration plan --name <what-changes>`. Every later one also says where it starts: `--from <the newest folder in migrations/app>`. When Prisma offers `--from @empty`, do not take it: that plans all tables again. The tests still pass with it, because their databases are new, and the real one refuses it.
 3. Say what happens to the rows that exist. The tests do not show a mistake here, because their tables are empty.
-   - A new column that must have a value: add `--backfill <Table>.<column>`, and write the value as below. Without it, the migration fails on a table with rows.
+   - A new column that must have a value: with a default in the schema, such as `hall String @default("main")`, the rows that exist get it too, and a copy of the old version can still insert. When the value depends on the row, plan with `--backfill <Table>.<column>`, and fill the two gaps in `migration.ts` as Prisma's `references/migrations.md` shows under *Fill a placeholder*. With neither, the migration fails on a table with rows.
    - A new name: add `--rename <Table>.<old>:<Table>.<new>`. Otherwise the old column is dropped with its data.
-   - Copies of the old version that still run: they go on when a column is added that may be empty, with the warning `CONTRACT.SIGNATURE_MISMATCH`. They break when a column is renamed or dropped, and their inserts break when a new column must have a value. Then either all copies stop before the migration, or it takes two releases: add first, remove later. Say in the report which one you chose, and the order of the steps.
-4. Read the SQL in the new folder, and test it on rows as they are now, as below.
+   - Copies of the old version that still run: they go on when a column is added that may be empty or has a default, with the warning `CONTRACT.SIGNATURE_MISMATCH`. They break when a column is renamed or dropped, and their inserts break when a new column must have a value and has no default. Then either all copies stop before the migration, or it takes two releases: add first, remove later. Say in the report which one you chose, and the order of the steps.
+4. Read the SQL in the new folder. When the migration works out values for the rows that exist, test it on such rows, as below.
 5. `pnpm check`, then commit the `.prisma` file, `contract.json`, `contract.d.ts` and `migrations/` together.
 
-`--backfill` leaves two gaps in `migration.ts` of the new folder. Add the first line above the class, with the imports `postgres` from `@prisma/orm-postgres/runtime` and `contractFromJson` from `@prisma/orm-postgres/static`. `check` finds a row that still needs a value and `run` fills them all. Then `node migrations/app/<folder>/migration.ts` writes the SQL.
-
-```typescript
-const { sql } = postgres({ contract: contractFromJson<End>(endContract) });
-// …
-check: () => sql.tickets.Show.select("id").where((show, is) => is.eq(show.hall, null)).limit(1),
-// …
-run: () => sql.tickets.Show.update({ hall: "main" }).where((show, is) => is.eq(show.hall, null)),
-```
-
-The test stays right when more migrations follow, because it names its two folders. It writes the old rows with SQL, because the types know only the new tables:
+The test of such a migration stays right when more of them follow, because it names its two folders. It writes the old rows with SQL, because the types know only the new tables:
 
 ```typescript
 // src/prisma/migrations.spec.ts

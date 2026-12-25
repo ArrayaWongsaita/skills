@@ -286,29 +286,35 @@ def migrate(root, server, database):
     return run(root, "node_modules/.bin/prisma", "db", "migrate", "--no-advance-ref", DATABASE_URL=f"{server[1].rpartition('/')[0]}/{database}")
 
 
-def test_a_second_migration_fills_a_required_column_for_the_rows_that_exist(project, server):
+def test_a_second_migration_fills_required_columns_for_the_rows_that_exist(project, server):
     database = "with_rows"
     psql(server, "postgres", f"create database {database}")
     code, out = migrate(project, server, database)
     assert code == 0, out
     psql(server, database, """insert into tickets."Show" (id, title, seats, "priceSatang") values ('old', 'Old', 5, 100)""")
     first, = (project / "migrations/app").glob("*_first")
-    replace(project, TABLES, "title ", "hall String\n    title ")
-    emit(project)
     text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
-    assert "--from <the newest folder in migrations/app>" in text and "--backfill" in text
-    second = plan(project, "hall", "--from", first.name, "--backfill", "Show.hall")
+    with_default, = re.findall(r"`(hall String @default\(\"main\"\))`", text)
+    replace(project, TABLES, "title ", f"{with_default}\n    stage String\n    title ")
+    emit(project)
+    assert "--from <the newest folder in migrations/app>" in text and "--backfill <Table>.<column>" in text
+    second = plan(project, "hall", "--from", first.name, "--backfill", "Show.stage")
     migration = f"migrations/app/{second.name}/migration.ts"
-    filled, = re.findall(r"```typescript\n(const { sql } = .*?)```", text, re.DOTALL)
-    head, check, fill = filled.strip().split("\n// …\n")
-    replace(project, migration, "export default class", 'import postgres from "@prisma/orm-postgres/runtime";\nimport { contractFromJson } from "@prisma/orm-postgres/static";\n' + head + "\nexport default class")
-    replace(project, migration, "check: () => placeholder('tickets.Show.hall:check'),", check)
-    replace(project, migration, "run: () => placeholder('tickets.Show.hall:run'),", fill)
+    # Where the skill sends the reader for the two gaps.
+    guide = (PACKAGES / "node_modules/@prisma/orm-postgres/skills/prisma-8/references/migrations.md").read_text(encoding="utf-8")
+    assert "Fill a placeholder" in guide and "`references/migrations.md` shows under *Fill a placeholder*" in text
+    head = """import postgres from "@prisma/orm-postgres/runtime";
+import { contractFromJson } from "@prisma/orm-postgres/static";
+const { sql } = postgres({ contract: contractFromJson<End>(endContract) });
+"""
+    replace(project, migration, "export default class", head + "export default class")
+    replace(project, migration, "placeholder('tickets.Show.stage:check')", 'sql.tickets.Show.select("id").where((show, is) => is.eq(show.stage, null)).limit(1)')
+    replace(project, migration, "placeholder('tickets.Show.stage:run')", 'sql.tickets.Show.update({ stage: "big" }).where((show, is) => is.eq(show.stage, null))')
     code, out = run(project, "node", migration)
     assert code == 0, out
     code, out = migrate(project, server, database)
     assert code == 0, out
-    assert psql(server, database, """select hall from tickets."Show" where id = 'old'""") == "main"
+    assert psql(server, database, """select hall || ' ' || stage from tickets."Show" where id = 'old'""") == "main big"
 
     # The test of the skill for this migration, which has to notice a wrong value and must not need the newest tables.
     block, = re.findall(r"```typescript\n// src/prisma/migrations.spec.ts\n(.*?)```", text, re.DOTALL)
