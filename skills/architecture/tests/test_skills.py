@@ -49,8 +49,3 @@ def test_the_skill_explains_every_key_of_the_report(tmp_path):
     report = scaffold.scaffold(tmp_path, skip_install=True)
     first_cells = re.findall(r"^\| (`.+?) \|", section("arch-core", "Start or update a project"), re.MULTILINE)
     assert set(re.findall(r"`(\w+)`", " ".join(first_cells))) == set(report)
-
-
-def test_the_upgrade_steps_deal_with_the_checkers_that_the_project_changed():
-    steps = section("arch-core", "Move a project from contract 0.1.0")
-    assert "`kept`" in steps and "`.dependency-cruiser.cjs`" in steps

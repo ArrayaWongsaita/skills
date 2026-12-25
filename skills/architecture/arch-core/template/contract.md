@@ -1,6 +1,6 @@
 # Architecture contract
 
-Contract version: 1.1.0
+Contract version: 1.2.0
 
 The rules that every architecture skill relies on. `pnpm check` tests them as far as a tool can; Limits says what it does not see.
 
@@ -9,7 +9,6 @@ The rules that every architecture skill relies on. `pnpm check` tests them as fa
 ```
 architecture/
   stacks/<stack>.json               one registration file per connected stack
-  words.txt                         business words that the spell checker does not know
 src/
   hosts/
     <system>.modules.ts             opens the stores and builds the modules
@@ -58,7 +57,7 @@ The core is `domain/` and `application/`, with two kinds of file from `src/share
 |---|---|
 | `domain/` | Imports only itself and, from `src/shared/`, `words`, `result`, `identifier`, `.value` and `.ports` files. A `.value` file imports no entity. Decides and never waits: no `async`, no changed value, every field and list `readonly` |
 | `application/` | Imports what the domain may import, the domain and its own files. No use case calls another use case |
-| A use case | One exported function `(request, needs)`, with its request type and its rejections in the same file. No operator and no number: they belong in the domain. Its return type is written out, is a promise, and holds no domain type |
+| A use case | One exported function `(request, needs)`, or `(needs)` when nothing is asked, with its request type and its rejections in the same file. No operator and no number: they belong in the domain. Its return type is written out, is a promise, and holds no domain type |
 | A view | Plain data: no domain type and no `Date` |
 | A port | What loads, saves or calls something returns a promise, so that a database or another server fits behind it. A clock and an id source answer at once |
 | The core | No class, and no value that is kept between two calls |
@@ -156,6 +155,6 @@ The code of a stack makes routes with `requestFrom` and `answerTo`, and does not
 
 ## Limits
 
-`pnpm check` reads names, imports and syntax, not meaning. It does not see a use case in the wrong module, a local list or a constant that is changed (`push`, `sort`, `set`), a type alias or `any` that hides a domain type, an entity returned where its view is expected (it leaves with all its fields), or a type guard that takes the place of a cast.
+`pnpm check` reads names, imports and syntax, not meaning. It does not see a shortened word in a name, a use case in the wrong module, a local list or a constant that is changed (`push`, `sort`, `set`), a type alias or `any` that hides a domain type, an entity returned where its view is expected (it leaves with all its fields), or a type guard that takes the place of a cast.
 
 Not solved by this contract: a crash between charging and saving, concurrent stock reservation, and a unit of work across aggregates. Say so when a design meets one, and choose a handling. The rules are the owner's house style; no experiment shows that this architecture is better than another.

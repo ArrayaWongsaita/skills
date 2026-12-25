@@ -1,4 +1,3 @@
-import cspell from "@cspell/eslint-plugin/configs";
 import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
 import house from "./scripts/house-rules.mjs";
@@ -81,15 +80,4 @@ export default defineConfig(
   { files: [DOMAIN], ignores: TESTS, rules: { "no-restricted-syntax": ["error", ...wordsOverSymbols, ...coreStaysPure, ...domainOnlyDecides] } },
   { files: [USE_CASES, VIEWS], ignores: TESTS, rules: { "house/only-plain-data-leaves": "error" } },
   { files: [USE_CASES], ignores: TESTS, rules: { "house/use-cases-export-one-function": "error", "@typescript-eslint/explicit-module-boundary-types": "error", "no-restricted-syntax": ["error", ...wordsOverSymbols, ...coreStaysPure, ...useCaseOnlyCoordinates] } },
-  {
-    ...cspell.recommended,
-    files: [DOMAIN, APPLICATION],
-    ignores: TESTS,
-    rules: {
-      "@cspell/spellchecker": ["error", {
-        autoFix: false, checkComments: false, checkStrings: false, checkStringTemplates: false, ignoreImports: true, ignoreImportProperties: true,
-        configFile: "./cspell.json",
-      }],
-    },
-  },
 );

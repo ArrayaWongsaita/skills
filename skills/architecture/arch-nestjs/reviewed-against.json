@@ -1,5 +1,5 @@
 {
-  "contract": "1.1.0",
+  "contract": "1.2.0",
   "sections": ["File kinds", "Rules", "Stacks", "HTTP"],
   "skills": [{ "skill": "arch-application", "heading": "5. An event is part of the change" }]
 }

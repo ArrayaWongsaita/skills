@@ -378,10 +378,6 @@ IN_A_RULE = {
     "instead of renaming it here": [
         'import { isBlank as hasNoText } from "#shared/words";\n\nexport const isNameless = (name: string): boolean => hasNoText(name);',
     ],
-    "@cspell/spellchecker": [
-        "export const totalOf = (qty: number, price: number): number => qty * price;",
-        "export const custName = (name: string): string => name.trim();",
-    ],
     "start it with 'Why:'": [
         "// The window is 7 days.\nexport const COOLING_OFF_DAYS = 7;",
         "export const COOLING_OFF_DAYS = 7; // days",
@@ -530,7 +526,7 @@ export const isOpen = ({ paid }: { readonly paid: boolean }): boolean => !paid;"
 FAULTY = faulty_files() | {
     f"{file.removeprefix('src/')}, {expected}": (file, IN_EVERY_KIND, expected)
     for files, messages in [
-        (DOMAIN_FILES + APPLICATION_FILES, ["start it with 'Why:'", "readonly type", "Write not(...)", "@cspell/spellchecker"]),
+        (DOMAIN_FILES + APPLICATION_FILES, ["start it with 'Why:'", "readonly type", "Write not(...)"]),
         (DOMAIN_FILES, ["Mark the field readonly"]),
     ]
     for file in files
@@ -559,9 +555,7 @@ export type UnfinishedSaleView = { readonly saleId: string; readonly showId: str
     f"{TICKETS}/application/list-unfinished-sales.use-case.ts": """import type { UnfinishedSaleView } from "./sale.view";
 import type { TicketsNeeds } from "./tickets.ports";
 
-export type ListUnfinishedSalesRequest = Readonly<Record<string, never>>;
-
-export async function listUnfinishedSales(_request: ListUnfinishedSalesRequest, { sales }: TicketsNeeds): Promise<readonly UnfinishedSaleView[]> {
+export async function listUnfinishedSales({ sales }: TicketsNeeds): Promise<readonly UnfinishedSaleView[]> {
   const unfinished = await sales.unfinishedSales();
   return unfinished.map(({ id, showId }) => ({ saleId: id, showId }));
 }

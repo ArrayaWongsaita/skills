@@ -243,8 +243,8 @@ export function createTickets(needs: TicketsNeeds): Tickets {
       return finishSale(started.value, needs);
     },
     finishSale: (request) => finishSale(request, needs),
-    listUnfinishedSales: () => listUnfinishedSales({}, needs),
-    publishEvents: () => publishEvents({}, needs),
+    listUnfinishedSales: () => listUnfinishedSales(needs),
+    publishEvents: () => publishEvents(needs),
   };
 }
 ```
@@ -311,9 +311,7 @@ An event that is published after the save is lost when publishing breaks, and th
 // application/publish-events.use-case.ts
 import type { TicketsNeeds } from "./tickets.ports";
 
-export type PublishEventsRequest = Readonly<Record<string, never>>;
-
-export async function publishEvents(_request: PublishEventsRequest, { sales, announcements }: TicketsNeeds): Promise<void> {
+export async function publishEvents({ sales, announcements }: TicketsNeeds): Promise<void> {
   for (const event of await sales.unpublishedEvents()) {
     await announcements.publish(event);
     await sales.markPublished(event);
@@ -387,8 +385,4 @@ Jobs that the host has to run
 
 ## Reporting problems with this skill
 
-When something in this skill goes wrong or does not fit (a message from the check that was wrong, a rule that did not fit real code), add one line to a list you keep in the conversation as soon as you see it:
-
-`- <bug|improvement|docs> · <what happened> · <where: the message or rule> · <stage>`
-
-On resume, read the list first. At the end of the run, if any line has no ` → ` mark yet, offer once to report them with the `report-skill-issue` skill, or at once if a problem stops the run. Then mark each line the offer covered: ` → <issue URL>` once reported, or ` → not reported (<date>)` if the user declined or dropped it. A marked line is never offered again. If `report-skill-issue` is not installed, list the unmarked lines in your final report instead.
+When a script, a check or a rule here is wrong or does not fit, note at once what happened and where. At the end, offer once to report the notes with the `report-skill-issue` skill, or list them in your report when it is not installed.

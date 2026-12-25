@@ -56,21 +56,10 @@ The function that decides holds no comparison: each refusal is one line, and the
 
 ## When a message is in the way
 
-- `Unknown word` for a real word of the business: add it to `architecture/words.txt`, one per line. A short form is never a word of the business: write the whole word.
-- A rule that makes the code worse: write the clearest code that passes, leave the configuration alone, and report the rule (see below).
+When a rule makes the code worse, write the clearest code that passes, leave the configuration alone, and report the rule (see below).
 
 In the other folders a framework may decide how the code looks. Use the same names there.
 
-## Evidence
-
-- Experimental support: full-word names, explaining variables, names that match behaviour.
-- Mixed results: comments (studies range from fewer to more defects), small-function extraction.
-- No experiment: that `isMissing(x)` or `not(x)` reads easier than `!x`. It is a convention the owner chose.
-
 ## Reporting problems with this skill
 
-When something in this skill goes wrong or does not fit (a message from the check that was wrong, a rule that did not fit real code), add one line to a list you keep in the conversation as soon as you see it:
-
-`- <bug|improvement|docs> · <what happened> · <where: the message or rule> · <stage>`
-
-On resume, read the list first. At the end of the run, if any line has no ` → ` mark yet, offer once to report them with the `report-skill-issue` skill, or at once if a problem stops the run. Then mark each line the offer covered: ` → <issue URL>` once reported, or ` → not reported (<date>)` if the user declined or dropped it. A marked line is never offered again. If `report-skill-issue` is not installed, list the unmarked lines in your final report instead.
+When a script, a check or a rule here is wrong or does not fit, note at once what happened and where. At the end, offer once to report the notes with the `report-skill-issue` skill, or list them in your report when it is not installed.

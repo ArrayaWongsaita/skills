@@ -60,7 +60,7 @@ const useCasesExportOneFunction = {
       const [first, second] = exported;
       const useCase = first?.type === "ExportNamedDeclaration" ? functionIn(first.declaration) : undefined;
       if (useCase && !second && useCase.params.length <= 2) return;
-      context.report({ node: second ?? first ?? program, message: "A use case file exports one function (request, needs), written as `export async function`, and its types." });
+      context.report({ node: second ?? first ?? program, message: "A use case file exports one function (request, needs), or (needs) when nothing is asked, written as `export async function`, and its types." });
     },
   }),
 };
