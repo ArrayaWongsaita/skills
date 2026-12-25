@@ -325,6 +325,9 @@ IN_A_RULE = {
         "  return null;\n}",
     ],
     "id-length": ["export const double = (n: number): number => n * 2;"],
+    "instead of renaming it here": [
+        'import { isBlank as hasNoText } from "#shared/words";\n\nexport const isNameless = (name: string): boolean => hasNoText(name);',
+    ],
     "@cspell/spellchecker": [
         "export const totalOf = (qty: number, price: number): number => qty * price;",
         "export const custName = (name: string): string => name.trim();",
@@ -368,7 +371,14 @@ IN_A_USE_CASE = {
         "export function totalOf({ price, count }: { readonly price: number; readonly count: number }): number {\n  return price * count;\n}",
     ],
     "name it in domain/": ["export function pageSize(): number {\n  return 20;\n}"],
+    "Return a promise": [
+        'export function greeting(): string {\n  return "hello";\n}',
+        'export const greeting = (): string => "hello";',
+    ],
     "explicit-module-boundary-types": ['export function greeting() {\n  return "hello";\n}'],
+    "instead of renaming it here": [
+        'import type { Order as Basket } from "../domain/order.entity";\n\nexport const nameOf = (basket: Basket): string => basket.id;',
+    ],
     "Return plain data": [
         ORDER_TYPE + "export function same(order: Order): Order {\n  return order;\n}",
         ORDER_TYPE + "export const same = async (order: Order): Promise<Order> => order;",
@@ -391,7 +401,13 @@ def faulty_files():
 
 
 FAULTY = faulty_files()
+EXAMPLE_IN_THE_SKILL = (ARCH_DIR / "readable-code" / "SKILL.md").read_text(encoding="utf-8").partition("```typescript\n")[2].partition("```")[0]
 ALLOWED_CODE = {
+    f"{ORDERING}/domain/renewal.rule.ts": EXAMPLE_IN_THE_SKILL,
+    f"{ORDERING}/domain/loan.entity.ts": """export type Loan = { readonly dueAt: Date; readonly renewals: number };
+
+export const daysAfter = (moment: Date, days: number): Date => new Date(moment.getTime() + days);
+""",
     f"{ORDERING}/domain/allowed.rule.ts": """// Why: consumer law sets this limit; do not shorten it.
 export const COOLING_OFF_DAYS = 7;
 
@@ -407,6 +423,7 @@ export interface Receipt {
 export const receiptFrom = (text: string): Receipt => ({ number: text }) as Receipt;
 """,
     f"{ORDERING}/domain/allowed.rule.spec.ts": "export const anything = (n?: number) => (n ? !n : new Date());\n",
+    f"{ORDERING}/application/allowed.use-case.ts": 'export const greet = (): Promise<string> => Promise.resolve("hello");\n',
     f"{ORDERING}/infrastructure/in-memory/allowed.adapter.ts": "export const name = (text?: string) => text?.trim() ?? process.env.NAME;\n",
 }
 

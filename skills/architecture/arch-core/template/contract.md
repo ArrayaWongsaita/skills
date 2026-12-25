@@ -58,11 +58,12 @@ The core is `domain/` and `application/`. The other layers follow the rules abou
 |---|---|
 | `domain/` | Imports only itself, `words`, `result`, `identifier`, `.value` files and `shared.ports`. Decides and never waits: no `async`, no class, no changed value, every field `readonly` |
 | `application/` | Imports what the domain may import, the domain and its own files. No use case calls another use case |
-| A use case | One exported function `(request, needs)`, with its request type and its rejections in the same file. No operator and no number: they belong in the domain. Its return type is written out and holds no domain type |
+| A use case | One exported function `(request, needs)`, with its request type and its rejections in the same file. No operator and no number: they belong in the domain. Its return type is written out, is a promise, and holds no domain type |
+| A port | What loads, saves or calls something returns a promise, so that a database or another server fits behind it. A clock and an id source answer at once |
 | The core | No `throw`, clock, randomness, network, `process`, console or timer: ask for it through a port |
 | The core | No `!`, `!==`, comparison with `null`, `undefined`, `true` or `false`, comparison inside `not(...)`, `? :`, `??`, `?.`, mixed `&&` and `\|\|`, unnamed compound `if`, counting loop, or true/false parameter |
-| The core | Whole words in names. At most 3 parameters and 2 levels of nesting |
-| The core | A comment gives a reason and starts with `Why:`. A port may carry a `/** … */` promise. No comment switches a rule off |
+| The core | Whole words in names, and no import renamed with `as`. At most 3 parameters and 2 levels of nesting |
+| The core | A comment gives a reason and starts with `Why:`. A port may say in a `/** … */` comment what it guarantees. No comment switches a rule off |
 | The core | Only the file that declares a type casts to it |
 | Other modules | Only `infrastructure/` calls another module: by type, through its door, and only when `module-map.json` allows it |
 | `presentation/` | Enters by the door of its own module |

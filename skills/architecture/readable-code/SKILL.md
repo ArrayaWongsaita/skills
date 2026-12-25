@@ -17,9 +17,9 @@ import { daysAfter, type Loan } from "./loan.entity";
 export const RENEWAL_DAYS = 14;
 export const MOST_RENEWALS = 2;
 
-export type RenewLoanRejection = "loan-is-overdue" | "no-renewals-left";
+export type RenewalRejection = "loan-is-overdue" | "no-renewals-left";
 
-export function renewLoan(loan: Loan, today: Date): Result<Loan, RenewLoanRejection> {
+export function renewalOf(loan: Loan, today: Date): Result<Loan, RenewalRejection> {
   if (isOverdue(loan, today)) return reject("loan-is-overdue");
   if (hasNoRenewalsLeft(loan)) return reject("no-renewals-left", { mostRenewals: MOST_RENEWALS });
   return accept({ ...loan, dueAt: daysAfter(loan.dueAt, RENEWAL_DAYS), renewals: loan.renewals + 1 });
@@ -38,7 +38,7 @@ function hasNoRenewalsLeft(loan: Loan): boolean {
 }
 ```
 
-The function that decides holds no comparison: each refusal is one line, and the last line is the result.
+The function that decides holds no comparison: each refusal is one line, and the last line is the result. The use case that calls it is `renewLoan(request, needs)`.
 
 ## The names
 
@@ -49,7 +49,8 @@ The function that decides holds no comparison: each refusal is one line, and the
 | The name says what is true when the condition holds. Read the line aloud to check | `isNoticeTooShort` | `isWithinNoticeLimit` for a notice that is too short |
 | A number has its unit in the name | `priceCents`, `windowDays` | `amount`, `window` |
 | A moment is a `Date`, not a number | `paidAt: Date`, `today: Date` | `paidAt: number`, `now: number` |
-| One word for one thing in the whole module. A reason to refuse is a `Rejection`, as in `#shared/result` | `RenewLoanRejection` | `RefusalReason` in one file and `Rejection` in another |
+| One word for one thing in the whole module. A reason to refuse is a `Rejection`, as in `#shared/result` | `RenewalRejection` | `RefusalReason` in one file and `Rejection` in another |
+| Two things never share a name. A use case is named after the request, a rule after what it decides | `renewLoan` in `application/`, `renewalOf` in `domain/` | `renewLoan` in both, and an import with `as` |
 
 `isMissing`, `isPresent`, `isBlank`, `isEmpty` and `not` come from `src/shared/words.ts`. Import them; do not define them again.
 

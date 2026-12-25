@@ -41,7 +41,9 @@ const domainOnlyDecides = [
   avoid("TSPropertySignature:not([readonly=true])", "Mark the field readonly."),
 ];
 
+const NO_PROMISE = "[returnType.typeAnnotation.typeName.name!='Promise']";
 const useCaseOnlyCoordinates = [
+  avoid(`ExportNamedDeclaration > FunctionDeclaration${NO_PROMISE}, ExportNamedDeclaration > VariableDeclaration > VariableDeclarator > :function.init${NO_PROMISE}`, "Return a promise, so that a database or another server fits behind the ports."),
   avoid("BinaryExpression, LogicalExpression", "A use case does not calculate or compare: move this to a named function in domain/."),
   avoid("Literal[raw=/^[0-9]/]", "A number here is a business rule: name it in domain/."),
 ];
@@ -62,6 +64,7 @@ export default defineConfig(
     rules: {
       "house/comments-say-why": "error",
       "house/only-the-owner-casts": "error",
+      "house/imports-keep-their-name": "error",
       "@typescript-eslint/strict-boolean-expressions": ["error", { allowString: false, allowNumber: false, allowNullableObject: false }],
       "@typescript-eslint/no-non-null-assertion": "error",
       "max-params": ["error", { max: 3 }],

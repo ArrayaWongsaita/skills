@@ -1,4 +1,4 @@
-// The three rules that no plugin has. eslint.config.mjs turns them on.
+// The four rules that no plugin has. eslint.config.mjs turns them on.
 
 const commentsSayWhy = {
   meta: { type: "suggestion", schema: [] },
@@ -6,8 +6,8 @@ const commentsSayWhy = {
     Program() {
       for (const comment of context.sourceCode.getAllComments()) {
         if (/^\s*Why:/.test(comment.value)) continue;
-        const isPortPromise = comment.type === "Block" && comment.value.startsWith("*") && context.filename.endsWith(".ports.ts");
-        if (isPortPromise) continue;
+        const isPortGuarantee = comment.type === "Block" && comment.value.startsWith("*") && context.filename.endsWith(".ports.ts");
+        if (isPortGuarantee) continue;
         context.report({ loc: comment.loc, message: "Rename or extract until the code says it. Keep a comment only for a reason, and start it with 'Why:'." });
       }
     },
@@ -55,4 +55,21 @@ const onlyTheOwnerCasts = {
   },
 };
 
-export default { rules: { "comments-say-why": commentsSayWhy, "use-cases-return-plain-data": useCasesReturnPlainData, "only-the-owner-casts": onlyTheOwnerCasts } };
+const importsKeepTheirName = {
+  meta: { type: "suggestion", schema: [] },
+  create: (context) => ({
+    ImportSpecifier(node) {
+      if (node.imported.name === node.local.name) return;
+      context.report({ node, message: "Give it a name of its own where it is declared, instead of renaming it here. A rule is named after what it decides, a use case after the request." });
+    },
+  }),
+};
+
+export default {
+  rules: {
+    "comments-say-why": commentsSayWhy,
+    "use-cases-return-plain-data": useCasesReturnPlainData,
+    "only-the-owner-casts": onlyTheOwnerCasts,
+    "imports-keep-their-name": importsKeepTheirName,
+  },
+};
