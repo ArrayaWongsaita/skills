@@ -63,10 +63,12 @@ It has none of your context. State the goal, the files and folders it may touch,
 | The turn sits waiting for approval | `--auto` was left out | `opencode_turn.py` always adds it |
 | A page or a check shows another project's content | An earlier run's server still holds the port | `lsof -ti tcp:<port> -sTCP:LISTEN` before you start; stop what you find |
 | Files appear in the folder you ran from, not the project | `$PWD` still pointed at your folder | Use `opencode_turn.py --dir`, or `cd` first |
+| `next dev` in a scratch copy: `Could not find the Next.js package` | `node_modules` is a symlink to a folder outside the copy, which Turbopack does not follow | Say in the message to start it with `next dev --webpack`, or copy `node_modules` instead of linking it |
 | Files changed outside the task's folder | It ran in the user's only copy | Run in a scratch copy or a worktree |
 | It says "done" and the result is wrong | Nobody ran the check | Check it yourself, then send the failure back in the same session |
 | `status=failed … cause=input-cancelled` | The worker asked for something `--auto` cannot answer (such as a web search), often after the work was done | The work may be finished: read the files before you send the task again |
-| `status=failed … cause=connection-reset` | The connection dropped at the end of the turn | The work may be finished: read the files before you send the task again |
+| `status=failed … cause=connection-reset` | The connection dropped, which can happen at any point of the turn | Read the files: the work may be finished or half done. When it is not finished, send a short follow-up in the same `--session` |
+| `Error: Session interrupted: user` right after a turn you cancelled | The session still reports the cancel, and nothing was done | `opencode_turn.py` sends the message once more by itself. If that fails too, send the turn again |
 | `status=failed … cause=usage-limit` | The model's usage limit is reached (often a free model) | Nothing was done: send the turn again with another `--model` |
 | `status=failed … cause=model-access` | The account has no access to that model | Nothing was done: choose a model the account can use, or ask the user to turn its access on |
 | `status=stopped`, and the worker started a background job | It was waiting on its own job when it was stopped | The work may be finished: read the files, and run the job yourself if its result is missing |
