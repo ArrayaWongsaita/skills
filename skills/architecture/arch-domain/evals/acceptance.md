@@ -59,18 +59,21 @@ must be unchanged. Then send these through the module's public API, and read `do
 | What | `pricing` 1, 2 | `delivery` 1, 2 | `membership` 1, 2 | After the change: `pricing` 3, `membership` 3 |
 |---|---|---|---|---|
 | 0, -1, 1.5, `NaN`, infinity and blank are refused | yes | yes, texts only | yes | yes |
-| Stored data that breaks a rule is an error | yes | not tested | not tested | yes |
-| The impossible states do not compile | not tested | yes | yes | yes |
+| Stored data that breaks a rule is an error | yes | not tested | not tested | yes, tested in `pricing` 3 |
+| The impossible states do not compile | not tested | yes | yes | yes, tested in `membership` 3 |
 | The report lists the decisions, with the time zone where there is a day | yes | yes | yes | yes |
 | A list of 20,000 lines | **crash, both** | - | - | refused, at most 100 lines |
 | 9e15 pieces | **accepted, both** | - | - | refused, at most 1000 |
 | A freeze 14 months after the last day | - | - | **accepted, both** | refused, `membership-has-expired` |
+| A second freeze after the first one ran out | - | - | **refused as still frozen, both** | accepted |
 
 The crash came from a function that calls itself for each line. The runs without the skill did not have it: they mapped over the list
 without checking it. The skill now shows a loop, asks for a most for every number, and asks what ends by itself.
 
 What stays open:
 
+- `pricing` 2, `membership` 1 and `membership` 3 listed their decisions without saying what changes if the owner wants it otherwise.
+- No agent has worked with the final text. After the last run a review changed the example: a hold that runs out, a sum that is checked again, a day read from text, and a warning about spreading. `skills/architecture/tests/domain-example.spec.ts` runs that example.
 - Every run with a calendar day took UTC, although the example uses Bangkok, and said so in its report. The tasks name no place.
 - One run each after the change. That shows that the text can work, not that it always does.
 - There is more to read. See the table of sizes:

@@ -17,6 +17,7 @@ List every number, text, list and date that comes in with a request or out of a 
 |---|---|---|
 | `seats` | not a whole number, below 1, above 8 | the task: at most 8. Me: whole, at least 1 |
 | `showId` | blank, unknown | the task |
+| the moment of paying | more than 15 minutes after the hold | the task |
 | "the day of the show" | nothing | me: the day in Bangkok, where the hall is |
 
 Then ask of each request:
@@ -30,7 +31,7 @@ Every "me" goes into your final report (step 6).
 
 ## 2. A checked value has its own type
 
-`numberFrom` in `src/shared/http.ts` gives `NaN` for anything that is not a number, and every comparison with `NaN` is false, so `if (seats > MOST_SEATS)` lets it pass. Say what is allowed, in one `…From` function:
+`numberFrom` in `src/shared/http.ts` gives `NaN` for anything that is not a number, and `<`, `>` and `===` with `NaN` are always false, so `if (seats > MOST_SEATS)` lets it pass. Say what is allowed, in one `…From` function:
 
 ```typescript
 // seat-count.value.ts
@@ -43,6 +44,10 @@ export function seatCountFrom(count: number): SeatCount | null {
   return null;
 }
 
+export function seatsTogether(first: SeatCount, second: SeatCount): SeatCount | null {
+  return seatCountFrom(first + second);
+}
+
 function isSellable(count: number): boolean {
   return Number.isSafeInteger(count) && count >= 1 && count <= MOST_SEATS;
 }
@@ -50,10 +55,10 @@ function isSellable(count: number): boolean {
 
 - Every number has a most, also when the task names none. Above 9,007,199,254,740,991 whole numbers are no longer exact, so choose a most that keeps every sum and product far below it.
 - Rules and entities use `SeatCount`, never `number`, for what came from outside. A plain number then does not compile.
-- Arithmetic gives a plain number again. Put the function that adds or multiplies in the file that owns the type, so that its result has the type too.
+- Arithmetic gives a plain number again, and 5 + 5 seats is above the most. Put the function that calculates in the file that owns the type, and send its result through `…From` again, as `seatsTogether` does. A result with other limits, such as a total, gets a type and a `…From` of its own. Never cast it only because its parts were checked.
 - A text that must not be blank is an `Identifier` from `#shared/identifier`, also when it is a name or a reason.
 - One function in the domain turns the whole request into values or refuses, as `holdSeats` does below.
-- A store builds its values with the same `…From` functions and throws when one gives `null`. Stored data that breaks a rule is broken, not refused: do not cut it to fit.
+- A store builds its values with the same `…From` functions and throws when one gives `null` or a refusal. Stored data that breaks a rule is broken, not refused: do not cut it to fit.
 
 A list is checked in a loop, and the refusal says which line it was. The array that the function makes for itself may grow. A function that calls itself for each line crashes on a long list:
 
@@ -103,7 +108,10 @@ export type Reservation = HeldReservation | PaidReservation | ReleasedReservatio
 
 export type SeatRequest = { readonly showId: string; readonly seats: number };
 export type HoldRejection = "show-is-unknown" | "seat-count-is-invalid";
-export type PaymentRejection = "reservation-is-already-paid" | "reservation-is-released";
+export type PaymentRejection = "reservation-is-already-paid" | "reservation-is-released" | "hold-has-run-out";
+
+const HOLD_MINUTES = 15;
+const MILLISECONDS_PER_MINUTE = 60_000;
 
 export function holdSeats(id: ReservationId, request: SeatRequest, heldAt: Date): Result<HeldReservation, HoldRejection> {
   const showId = identifierFrom<"Show">(request.showId);
@@ -118,6 +126,7 @@ export function holdSeats(id: ReservationId, request: SeatRequest, heldAt: Date)
 export function paymentOf(reservation: Reservation, paid: Paid): Result<PaidReservation, PaymentRejection> {
   if (isPaid(reservation)) return reject("reservation-is-already-paid");
   if (isReleased(reservation)) return reject("reservation-is-released");
+  if (hasRunOut(reservation, paid.paidAt)) return reject("hold-has-run-out", { holdMinutes: HOLD_MINUTES });
   return accept({ ...reservation, ...paid, status: "paid" });
 }
 
@@ -128,11 +137,17 @@ function isPaid(reservation: Reservation): reservation is PaidReservation {
 function isReleased(reservation: Reservation): reservation is ReleasedReservation {
   return reservation.status === "released";
 }
+
+function hasRunOut(held: HeldReservation, moment: Date): boolean {
+  return moment.getTime() > held.heldAt.getTime() + HOLD_MINUTES * MILLISECONDS_PER_MINUTE;
+}
 ```
 
 Refuse the other statuses first, each with its own reason. After that the compiler knows which one is left, and `paid` cannot be forgotten. When all other statuses have the same reason, ask for the right one instead: `if (isHeld(reservation)) return accept(…)`, and refuse on the last line.
 
-Some things change without a step: a hold runs out, a contract ends. Nobody saves that, so the stored status still says `held`. Give every function that changes the thing the current moment or day, and refuse first what has ended.
+Spread the old thing only when the step adds fields. When a step takes fields away, write out the ones that stay: `{ ...released, status: "held" }` compiles, but the object still has its `releasedAt`, and a store would save it.
+
+Some things change without a step: a hold runs out, a contract ends. Nobody saves that, so the stored status still says `held`. Give every function that changes the thing the current moment or day, and refuse what has ended, as `hasRunOut` does above.
 
 Start from the shortest history: what is known when the thing is created, then what each step adds.
 
@@ -149,7 +164,19 @@ const DAY_IN_BANGKOK = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangko
 export function dayOf(moment: Date): CalendarDay {
   return DAY_IN_BANGKOK.format(moment) as CalendarDay;
 }
+
+export function calendarDayFrom(text: string): CalendarDay | null {
+  if (isRealDay(text)) return text as CalendarDay;
+  return null;
+}
+
+function isRealDay(text: string): boolean {
+  const midnight = new Date(`${text}T00:00:00Z`);
+  return Number.isFinite(midnight.getTime()) && midnight.toISOString().startsWith(`${text}T`);
+}
 ```
+
+`new Date("2026-02-30")` does not fail: it moves on to March. That is why `isRealDay` compares the day with the text it came from.
 
 ## 5. One decision, one function
 
@@ -157,7 +184,7 @@ The domain function gets everything the decision needs, and returns the new stat
 
 ## 6. Tests and the report
 
-- For every `…From` function, one table of what it refuses: `NaN`, `0`, `-1`, `1.5`, one above the most, and blank for a text.
+- For every `…From` function, one table of what it refuses: `NaN`, `Infinity`, `0`, `-1`, `1.5` and one above the most for a number, blank for a text, 30 February for a day.
 - For every status, each step that it does not allow, and each step after the thing has ended by itself.
 
 End your final report with this part. When there is nothing to list, write "none":

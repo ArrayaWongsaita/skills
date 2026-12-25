@@ -676,6 +676,13 @@ def test_the_domain_example_compiles_and_the_mistakes_it_prevents_do_not(tmp_pat
     assert re.findall(r"^(\S+?)\((\d+),", out, re.MULTILINE) == [(mistakes, "4"), (mistakes, "5")], out + err
 
 
+def test_the_domain_example_does_what_the_skill_says(tmp_path):
+    spec = f"{ORDERING}/domain/example.spec.ts"
+    text = (Path(__file__).parent / "domain-example.spec.ts").read_text(encoding="utf-8")
+    code, out, err = run(make_project(tmp_path / "project", DOMAIN_EXAMPLE | {spec: text}), "node_modules/.bin/vitest", "run", spec)
+    assert code == 0, out + err
+
+
 def test_the_tests_of_a_skill_installed_in_the_project_do_not_run(tmp_path):
     root = make_project(tmp_path / "project", {".claude/skills/other/broken.spec.ts": 'import "./nothing";\n'})
     code, out, err = run(root, "pnpm", "run", "--silent", "test")

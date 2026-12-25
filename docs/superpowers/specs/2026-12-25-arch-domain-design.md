@@ -104,3 +104,5 @@ The first six runs with the skill met the criteria for numbers, states and the r
 - Both `membership` runs froze a membership that had ended 14 months earlier. The table asks what ends by itself, and a function that changes a thing refuses first what has ended.
 
 The cost is size: `domain/` of `pricing` went from about 200 lines to about 430, that of `delivery` from about 235 to about 270. The results are in `skills/architecture/arch-domain/evals/acceptance.md`.
+
+The review of the branch then found that the example itself accepted a payment after the hold had run out, that a sum of two checked values was not checked again, that a spread keeps the fields of the old status, and that no test ran the example. All four were fixed after the last agent run, so no agent has worked with the final text.
