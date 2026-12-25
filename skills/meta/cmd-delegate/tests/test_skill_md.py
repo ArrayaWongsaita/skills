@@ -50,6 +50,11 @@ def test_the_skill_names_the_default_model_and_effort(skill_md):
     assert cmd_turn.DEFAULT_MODEL in skill_md and f"`{cmd_turn.DEFAULT_EFFORT}`" in skill_md
 
 
+def test_the_skill_says_the_default_id_follows_the_latest_release(skill_md):
+    line = next(line for line in skill_md.splitlines() if "The default model is" in line)
+    assert "DeepSeek-V4.1-Flash-1214" in line and "no date" in line
+
+
 @pytest.mark.parametrize("cause", CAUSES)
 def test_every_cause_has_a_row_that_says_what_to_do(cause, skill_md):
     rows = [line for line in section(skill_md, "When it goes wrong").splitlines() if line.startswith("|")]
