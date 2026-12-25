@@ -50,3 +50,20 @@ Two runs on 2026-12-26 with DeepSeek V4.1 Flash and OpenCode, with the four othe
 
 Both wrote the route tables from the contract alone, took who asks from the session, sent the events safely and built a program that stops on a
 signal. Their own tests passed, and one of them tested that the open CORS works.
+
+## Results with the skill
+
+Four runs on 2026-12-26 with the same model and message.
+
+| | Runs 1 to 4 |
+|---|---|
+| `pnpm check` and the build | 0 in all |
+| Probes that fail, of 23 | 0 in all |
+| Routes in a table | all, except sign-out, which is an ordinary controller in the host |
+| Controllers that only pass a request on | none |
+| `domain/`, `application/` and the two template files | unchanged in all |
+| CORS | off in all; the web app is in `trustedOrigins`, from `WEB_APP` |
+
+What the runs stumbled over, changed since then: `trustedOrigins` did not take a `readonly` list, so each run copied it, and pnpm left the
+line `esbuild: set this to true or false`, which one run did not clean up. Three runs tested the sale of someone else on the one route that has
+an id, and one walked over the table as the skill says.

@@ -17,6 +17,8 @@ pnpm add @nestjs/common@12.7.6 @nestjs/core@12.7.6 @nestjs/platform-node@12.7.6 
 pnpm add -D esbuild@0.28.2
 ```
 
+When pnpm writes a line about `esbuild` into `pnpm-workspace.yaml`, set it to `false`; nothing here needs that script.
+
 Two files come with it. Use them as they are; a change there changes every route:
 
 | File | Gives |
@@ -86,7 +88,7 @@ import { createServer, forEachInTurn, type Job } from "./nestjs-server.host";
 
 type BoxOffice = ReturnType<typeof createBoxOffice>;
 export type Sessions = { personOf(token: string): Promise<string | null>; end(token: string): Promise<void> };
-type Parts = { readonly boxOffice: BoxOffice; readonly sessions: Sessions; isHealthy(): Promise<void>; readonly trustedOrigins?: string[] };
+type Parts = { readonly boxOffice: BoxOffice; readonly sessions: Sessions; isHealthy(): Promise<void>; readonly trustedOrigins?: readonly string[] };
 
 export function createBoxOfficeServer({ boxOffice: { tickets, rewards }, sessions, ...settings }: Parts) {
   return createServer({

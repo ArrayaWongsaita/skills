@@ -1,4 +1,4 @@
 allowBuilds:
-  esbuild: set this to true or false
+  esbuild: false
 # The install scripts of packages do not run. pnpm warns about them instead of failing, so a stack can be added.
 strictDepBuilds: false

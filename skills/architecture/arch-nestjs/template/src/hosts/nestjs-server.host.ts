@@ -12,7 +12,7 @@ export type ServerParts = {
   /** Throws when the system cannot work, such as without its database. `GET /health` asks it. */
   isHealthy(): Promise<void>;
   /** Web apps of ours that pass requests on to this server, such as "https://shop.example". */
-  readonly trustedOrigins?: string[];
+  readonly trustedOrigins?: readonly string[];
   /** Only when this server ends TLS itself. Behind a proxy or a platform, that is their work. */
   readonly https?: { readonly key: Buffer; readonly cert: Buffer };
 };
@@ -27,7 +27,7 @@ export async function createServer({ controllers, providers = [], signIn, isHeal
     ...(https ? { httpsOptions: withLastingKeyExchange(https) } : {}),
   });
   app.useSecurityHeaders();
-  app.enableCsrfProtection({ trustedOrigins });
+  app.enableCsrfProtection({ trustedOrigins: [...trustedOrigins] });
   app.useBodyParser("json", { type: () => true });
   app.useGlobalFilters(new FailureAnswers(adapter));
   app.useGlobalGuards(onlySignedIn(signIn));

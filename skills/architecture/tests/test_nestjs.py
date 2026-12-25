@@ -128,7 +128,7 @@ SAFEGUARDS = {
     "the check of the table": (RESPONSES, "if (faults.length > 0)", "if (faults.length > 99)"),
     "the answers to failures": (SERVER, "  app.useGlobalFilters(new FailureAnswers(adapter));\n", ""),
     "the log of what broke": (RESPONSES, "    this.log.error(error);\n", ""),
-    "the protection against other sites": (SERVER, "  app.enableCsrfProtection({ trustedOrigins });\n", ""),
+    "the protection against other sites": (SERVER, "  app.enableCsrfProtection({ trustedOrigins: [...trustedOrigins] });\n", ""),
     "the security headers": (SERVER, "  app.useSecurityHeaders();\n", ""),
     "every body is JSON": (SERVER, 'app.useBodyParser("json", { type: () => true });', 'app.useBodyParser("json");'),
     "one route for each address": (SERVER, '    routeConflictPolicy: { duplicate: "error", shadow: "error" },\n', ""),
