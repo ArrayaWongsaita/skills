@@ -3,7 +3,7 @@ import { expect, test, vi } from 'vitest';
 import { MiniPart, miniMeta } from '../__fixtures__/MiniPart';
 import { TopicPart, topicMeta } from '../__fixtures__/TopicPart';
 import { Deck } from '../components/Deck';
-import { Anatomy, Code, Compare, Error as ErrorSlide, Example, Explain, Output, Sources, Topic } from '../components/layouts';
+import { Anatomy, Answer, Code, Compare, Error as ErrorSlide, Example, Explain, Output, Question, Sources, Topic } from '../components/layouts';
 import { A } from '../components/text';
 import type { PartMeta } from '../components/types';
 import { CheckPage } from './CheckPage';
@@ -371,4 +371,27 @@ test('the page reports a slide whose text names a slide id', async () => {
   const found = window.__reactSlidesCheck!.findings.filter((f) => f.kind === 'slide-id');
   expect(found).toHaveLength(1);
   expect(found[0]).toMatchObject({ slide: '1-002', level: 'problem' });
+});
+
+// Names that lead nowhere: a snippet with no output, lines past the end, a divider that is not in the topic list, an answer that revisits its question.
+const nameMeta: PartMeta = { course: 'c', part: 1, slug: 'names', title: 'Names', language: 'th', slideCount: 6 };
+const one = { lang: 'bash', status: 'verified' as const, reason: '', code: 'git status' };
+function LostNames() {
+  return (
+    <Deck meta={nameMeta} diagrams={{}} listings={{ one, two: one }} outputs={{ one: { lang: 'text', info: 'text', text: 'clean' } }} topics={{ topics: [{ id: 't', section: 'T', title: 'T', components: [] }] }}>
+      <Topic id="1-001" section="T" title={<>T</>} />
+      <Example id="1-002" section="T" title={<>a</>} body={<>b</>} snippet="two" />
+      <Code id="1-003" section="T" title={<>a</>} body={<>b</>} snippet="one" lines={[[1, 6]]} />
+      <Question id="1-004" section="T" question={<>q</>} body={<>b</>} items={[<>x</>, <>y</>]} />
+      <Answer id="1-005" section="T" answer={<>ข้อ 1</>} why={<>w</>} revisit="1-004" />
+      <Example id="1-006" section="T" title={<>a</>} body={<>b</>} snippet="one" />
+    </Deck>
+  );
+}
+
+test('the page reports each name on a slide that leads nowhere, and not a slide whose names are right', async () => {
+  render(<CheckPage entry={{ meta: nameMeta, load: () => Promise.resolve({ default: LostNames }) }} />);
+  await vi.waitFor(() => expect(window.__reactSlidesCheck?.done).toBe(true), { timeout: 6000 });
+  const found = window.__reactSlidesCheck!.findings.filter((f) => f.kind === 'broken-ref');
+  expect(found.map((f) => f.slide).sort()).toEqual(['1-001', '1-002', '1-003', '1-005', '1-005']);
 });

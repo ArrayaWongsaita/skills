@@ -468,3 +468,20 @@ test('a notice and the two panels of a Compare are framed by hand, and their tex
     height.mockRestore();
   }
 });
+
+test('an Output with a command shows the line that printed it, with a copy button; without one it shows the run alone', () => {
+  const { container } = render(<DeckFixture><Output {...base('1-001')} title={<>t</>} body={<>b</>} snippet="s-ok" command="git status" /></DeckFixture>);
+  expect(container.querySelector('.rs-output .rs-command code')).toHaveTextContent('git status');
+  expect(container.querySelectorAll('.rs-output .rs-command button')).toHaveLength(1);
+  const plain = render(<DeckFixture><Output {...base('1-001')} title={<>t</>} body={<>b</>} snippet="s-ok" /></DeckFixture>).container;
+  expect(plain.querySelector('.rs-command')).toBeNull();
+});
+
+test('a short inline command never breaks inside a flag; a long one may break between its words only', () => {
+  const short = render(<C>git --version</C>).container;
+  expect(short.querySelector('code > .rs-nobreak')).toHaveTextContent('git --version');
+  const text = 'git log --oneline --graph --all --decorate';
+  const long = render(<C>{text}</C>).container;
+  expect(long.textContent).toBe(text);
+  expect([...long.querySelectorAll('.rs-nobreak')].map((el) => el.textContent)).toEqual(text.split(' '));
+});

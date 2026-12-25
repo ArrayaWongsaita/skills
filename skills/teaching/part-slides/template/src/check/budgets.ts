@@ -25,6 +25,41 @@ function slideIds(slides: SlideInfo[]): Finding[] {
   });
 }
 
+const broken = (slide: string, detail: string): Finding => ({ slide, frame: '', kind: 'broken-ref', level: 'problem', detail });
+/** A choice named by a number, in Thai or English. */
+const NUMBERED_CHOICE = /(?:ข้อ|ตัวเลือก|\b(?:choice|option|item|answer))\s*[(#]?\s*(\d+)(?![\d.]*\d)/i;
+
+/** What a slide names and is not there: what its layout reported (`lint`), an Answer's `revisit`, and a choice named by number when choices are lettered. */
+function brokenRefs(slides: SlideInfo[]): Finding[] {
+  const found: Finding[] = [];
+  const byId = new Map(slides.map((slide) => [slide.id, slide]));
+  slides.forEach((slide, index) => {
+    for (const problem of slide.lint ?? []) found.push(broken(slide.id, problem));
+    if (slide.revisit !== undefined) {
+      const target = byId.get(slide.revisit);
+      if (!target) found.push(broken(slide.id, `\`revisit\` names ${slide.revisit}, which is not a slide of this Part`));
+      else if (target.question || target.id === slide.id) found.push(broken(slide.id, `\`revisit\` sends the learner back to ${target.id === slide.id ? 'this slide' : 'the question'}: name the slide that explains the answer`));
+    }
+    const choices = slides[index - 1]?.choices ?? 0;
+    const named = slide.answer !== undefined && choices > 0 ? NUMBERED_CHOICE.exec(slide.answer) : null;
+    if (named && Number(named[1]) >= 1 && Number(named[1]) <= choices) {
+      found.push(broken(slide.id, `the answer says "${named[0]}", but choices are lettered: write ${String.fromCharCode(96 + Number(named[1]))}`));
+    }
+  });
+  return found;
+}
+
+/** A commit hash in a drawing that no code or output of the Part shows, in a Part that shows some: most often left from an earlier run. */
+function unknownHashes(slides: SlideInfo[]): Finding[] {
+  const shown = slides.flatMap((slide) => slide.hashes ?? []);
+  if (shown.length === 0) return [];
+  const known = (hash: string) => shown.some((other) => other.startsWith(hash) || hash.startsWith(other));
+  return slides.flatMap((slide) => {
+    const lost = [...new Set((slide.drawnHashes ?? []).filter((hash) => !known(hash)))];
+    return lost.length === 0 ? [] : [{ slide: slide.id, frame: '', kind: 'unknown-hash' as const, level: 'problem' as const, detail: `a drawing shows ${lost.join(', ')}, which is in no code or output of this Part: use the hash of the run the slides show` }];
+  });
+}
+
 export function budgets(slides: SlideInfo[], language: string): Finding[] {
   const found: Finding[] = [];
   const proseMax = language === 'th' ? PROSE_MAX_THAI : PROSE_MAX_OTHER;
@@ -52,7 +87,7 @@ export function budgets(slides: SlideInfo[], language: string): Finding[] {
     }
   }
 
-  return [...found, ...slideIds(slides)];
+  return [...found, ...slideIds(slides), ...brokenRefs(slides), ...unknownHashes(slides)];
 }
 
 const idProblem = (slide: string, detail: string): Finding => ({ slide, frame: '', kind: 'id-order', level: 'problem', detail });

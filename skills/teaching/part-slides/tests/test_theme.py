@@ -20,6 +20,14 @@ def test_an_anatomy_piece_wider_than_the_strip_wraps_inside_its_own_box():
     assert "white-space: pre;" not in piece
 
 
+def test_a_drawing_keeps_the_spaces_of_its_labels():
+    assert "white-space: pre;" in rule(".rs-figure text")
+
+
+def test_a_short_inline_command_does_not_wrap():
+    assert "white-space: nowrap;" in rule(".rs-nobreak")
+
+
 def test_every_monospace_text_shows_what_a_learner_types_with_no_ligatures():
     """A ligature turns `=>` into one arrow glyph, a character the learner cannot type."""
     css = (TEMPLATE / "src" / "theme" / "base.css").read_text(encoding="utf-8")

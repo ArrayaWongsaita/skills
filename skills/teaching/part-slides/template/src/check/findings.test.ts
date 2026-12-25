@@ -119,3 +119,9 @@ test('output shown under an excerpt that leaves out every line that prints is on
   expect(found).toEqual([expect.objectContaining({ slide: '1-001', frame: 'both', kind: 'hidden-output', level: 'note' })]);
   expect(findings([m({ hiddenOutput: false })], fonts, [])).toEqual([]);
 });
+
+test('a label a line runs through is one problem per slide that names the label', () => {
+  const found = findings([m({ struckLabels: ['push'] }), m({ frame: 'phone', struckLabels: ['push'] })], fonts, []);
+  expect(found).toEqual([expect.objectContaining({ kind: 'struck-label', level: 'problem', frame: 'both' })]);
+  expect(found[0]!.detail).toContain('"push"');
+});

@@ -403,6 +403,28 @@ a {
   list-style: lower-alpha;
 }
 
+.rs-output .rs-command {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  margin: -0.35em 0 0.15em;
+}
+
+.rs-command code {
+  font-family: var(--rs-mono);
+  font-variant-ligatures: none;
+  font-size: 0.78em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A short command stays on one line: a browser may otherwise break it after the `--` of a flag. */
+.rs-nobreak {
+  white-space: nowrap;
+}
+
 .rs-code-inline {
   font-size: 0.88em;
   padding: 0.05em 0.35em;
@@ -605,6 +627,12 @@ a {
   background: var(--rs-paper);
   color: var(--rs-ink);
   cursor: pointer;
+}
+
+/* The row takes the room of one more line of the run, so its button is lower than the one on a code box. */
+.rs-desktop .rs-command .rs-copy {
+  min-height: 28px;
+  padding-block: 0;
 }
 
 .rs-copy:hover {
@@ -1061,6 +1089,11 @@ a {
 }
 
 /* Figures (components/figures.tsx): they fill the width of their space and keep their proportions. */
+/* Spaces in a label are drawn as written: an indent or a column of terminal output is part of what it shows. */
+.rs-figure text {
+  white-space: pre;
+}
+
 .rs-figure {
   display: block;
   width: 100%;
