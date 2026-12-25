@@ -32,6 +32,19 @@ A module without business rules has no `domain/`. `module-map.json` lists every 
 
 Inside a module, import with a relative path. Everywhere else use the short names from `tsconfig.json`: `#shared/…`, `#modules/…`, `#hosts/…`.
 
+## Where to look
+
+| To find out | Open |
+|---|---|
+| what a module can do, for people and for jobs | `<module>.public-api.ts` |
+| why something is refused, and every limit | the `.rule` that is named after the decision |
+| what happens first, and what after it | the `.use-case` |
+| who may ask, and the status of a refusal | `presentation/http/<module>.http.ts` |
+| what is found and saved together | the `.adapter` of the store |
+| what follows in another module, and what runs by itself | `src/hosts/` |
+
+A new request brings a rule, a use case, a line in the door and a row among the routes.
+
 ## File kinds
 
 Every file ends with its kind, and a folder accepts only the kinds in this table. There are no folders inside `domain/` and `application/`.
