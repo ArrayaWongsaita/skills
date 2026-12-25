@@ -23,3 +23,17 @@ uv run --no-project --python 3.12 --with pytest pytest skills/meta/cmd-delegate/
 | 13 | `SKILL.md` says where the worker may run, to check the work itself, how to split long work, and how to find a leftover server | `test_skill_md.py` |
 
 The tests were also run against a deliberate break: stopping only cmd and not its process tree fails check 9.
+
+## Runs against the real cmd (1.100.3, macOS, manual, 2026-12-26)
+
+All with the defaults, DeepSeek V4.1 Flash at `max`, in scratch folders.
+
+1. A new turn whose message starts with `-` created a file: `status=done exit=0 session=<uuid>`. `--resume <uuid>` from the same folder answered from the earlier context, with the same session id.
+2. `--resume` of a session from another folder: `status=failed exit=1 cause=session-unknown`.
+3. A detached turn was cancelled with `kill -TERM` while its `sleep 471` was seen running: `status=cancelled exit=4 session=<uuid>`, the `sleep` was gone, and the file it would have made did not exist. Before the script stopped the whole tree, a probe that signalled only cmd's process group left such a `sleep` running.
+4. `--timeout 25` on a `sleep 472`: `status=timeout exit=2 session=<uuid>`, and the `sleep` was gone.
+5. `--max-turns 2` on a longer task: `status=failed exit=1 cause=max-turns`, with the first file written.
+6. `foreman`'s `wait_status.py --stall 30` on the detached turn said `running log-age=0s`, then returned the status line once the turn was cancelled.
+7. A server started as a background task (run with `cmd -p` itself): cmd exited 0 after 27 seconds, and the server still held its port.
+8. `AGENTS.md` in a new folder was followed (run with `cmd -p` itself).
+9. Not tested: the causes for login, credits, rate limit, network, server and permission, which follow the exit codes in Command Code's documentation; other models, other cmd versions, Linux; an agent using the skill on its own.
