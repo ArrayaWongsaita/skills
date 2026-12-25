@@ -14,11 +14,15 @@ and the status line. Its time moves on whenever an event arrives, so its age tel
 
 It prints one line, `status=<done|failed|timeout|cancelled> exit=<code> [cause=<cause>] [session=<id>] log=<path>`, and
 exits 0 when cmd finished, 1 when it failed, 2 on a timeout, 3 when it could not start, 4 when the turn was cancelled
-with SIGTERM or SIGINT. The causes of a failure are in EXIT_CAUSES and MESSAGE_CAUSES, plus `no-result` when cmd exits 0
-without a result line.
+with SIGTERM, SIGINT or SIGHUP. The causes of a failure are in EXIT_CAUSES and MESSAGE_CAUSES, plus `no-result` when cmd
+exits 0 without a result line, `not-started` when the system cannot run cmd, and `script-error` when this script itself
+broke: cmd is stopped then too, and the traceback is on stderr.
 
 cmd runs shell commands in process groups of their own, so on a timeout or a cancel the script stops the whole process
-tree. A server that the worker left running does not hold up a turn that ends by itself, and is not stopped then.
+tree. A job that a shell started with "&" leaves the tree when that shell ends. It is found by CMD_TURN_ID, which cmd
+gets in its environment and passes on, and the rest of its process group with it. macOS hides the environment of its own
+programs, such as `sleep` and `sh`, so a job made only of those can go on. A server that the worker left running does
+not hold up a turn that ends by itself, and is not stopped then.
 
 With `--status-file` the same line is also written to FILE when the turn ends, in one atomic step, so a reader sees
 either no file or the whole line. A file left by an earlier turn is removed when the turn starts.
@@ -37,10 +41,13 @@ import signal
 import subprocess
 import sys
 import time
+import traceback
+import uuid
 from pathlib import Path
 
 DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 DEFAULT_EFFORT = "max"
+MARK = "CMD_TURN_ID"  # in the environment of cmd and of everything it starts
 POLL_SECONDS = 0.2
 TERM_SECONDS = 5
 TOOL_LINE_CHARS = 300
@@ -76,7 +83,7 @@ def command(args: argparse.Namespace) -> list[str]:
 
 
 def append(log: Path, text: str) -> None:
-    with log.open("a", encoding="utf-8") as sink:
+    with log.open("a", encoding="utf-8", errors="replace") as sink:  # JSON can hold half an emoji, which UTF-8 cannot
         sink.write(text + "\n")
 
 
@@ -94,7 +101,7 @@ class Events:
         """Take in what is new. A line without its end waits for the next call, unless this is the `last` one."""
         new = self.source.read()
         if new:
-            os.utime(self.log)  # the log's age says whether the worker is alive, also while the model only thinks
+            self.log.touch()  # the log's age says whether the worker is alive, also while the model only thinks
         *lines, self.rest = (self.rest + new).split(b"\n")
         if last:
             lines.append(self.rest)
@@ -133,23 +140,34 @@ def classify(code: int, result: dict, printed: str) -> tuple[str, int, str | Non
     return "failed", 1, EXIT_CAUSES.get(code) or named
 
 
-def descendants(roots: set[int]) -> set[int]:
-    """Every process started, directly or not, by one of `roots`; empty when `ps` cannot be run."""
+def marked(turn_id: str) -> set[int]:
+    """The processes that have this turn's mark in their environment, as far as the system shows it."""
+    needle = f"{MARK}={turn_id}"
+    if Path("/proc/self/environ").exists():
+        found = set()
+        for environ in Path("/proc").glob("[0-9]*/environ"):
+            with contextlib.suppress(OSError):
+                if needle.encode() in environ.read_bytes():
+                    found.add(int(environ.parent.name))
+        return found
+    listed = subprocess.run(["ps", "-axEww", "-o", "pid=,command="], capture_output=True, text=True, errors="replace").stdout
+    return {int(line.split(None, 1)[0]) for line in listed.splitlines() if needle in line}
+
+
+def family(roots: set[int], turn_id: str) -> set[int]:
+    """`roots`, everything they started, everything marked, and the rest of their process groups."""
     try:
-        listed = subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True).stdout
-    except OSError:
-        return set()
-    children: dict[int, list[int]] = {}
-    for line in listed.splitlines():
-        pid, parent = map(int, line.split())
-        children.setdefault(parent, []).append(pid)
-    found: set[int] = set()
-    waiting = list(roots)
-    while waiting:
-        new = set(children.get(waiting.pop(), [])) - found - roots
-        found |= new
-        waiting += new
-    return found
+        listed = subprocess.run(["ps", "-axo", "pid=,ppid=,pgid="], capture_output=True, text=True).stdout
+        found = roots | marked(turn_id)
+    except OSError:  # no `ps` on this system
+        return roots
+    table = [tuple(map(int, line.split())) for line in listed.splitlines()]
+    size = 0
+    while size != len(found):
+        size = len(found)
+        groups = {group for pid, _, group in table if pid in found} - {os.getpgrp()}
+        found |= {pid for pid, parent, group in table if parent in found or group in groups}
+    return found - {os.getpid()}
 
 
 def send(pids: set[int], sig: int) -> set[int]:
@@ -162,17 +180,15 @@ def send(pids: set[int], sig: int) -> set[int]:
     return there
 
 
-def stop(proc: subprocess.Popen) -> None:
-    """End cmd and everything it started. The tree is listed first: a process loses its parent when that one dies."""
-    tree = {proc.pid} | descendants({proc.pid})
-    left = send(tree, signal.SIGTERM)
+def stop(proc: subprocess.Popen, turn_id: str) -> None:
+    """End cmd and everything it started. They are listed first: a process loses its parent when that one dies."""
+    left = send(family({proc.pid}, turn_id), signal.SIGTERM)
     deadline = time.monotonic() + TERM_SECONDS
     while left and time.monotonic() < deadline:
         time.sleep(0.05)
         proc.poll()  # reap cmd, or it would count as still there
         left = send(left, 0)
-    if left:
-        send(left | descendants(left), signal.SIGKILL)
+    send(family(left, turn_id), signal.SIGKILL)  # look again: something may have started after the first look
     proc.wait()
 
 
@@ -186,9 +202,12 @@ def write_status(path: Path, line: str) -> None:
 
 @contextlib.contextmanager
 def cancel_flag():
-    """Collect SIGTERM and SIGINT in a list instead of dying, so the turn can stop cmd and write its status."""
+    """Collect the signals that end a program in a list instead of dying, so the turn can stop cmd and write its status."""
+    signals = [signal.SIGTERM, signal.SIGINT]
+    if signal.getsignal(signal.SIGHUP) != signal.SIG_IGN:  # under nohup a hangup must not end the turn
+        signals.append(signal.SIGHUP)
     received: list[int] = []
-    previous = {sig: signal.signal(sig, lambda signum, frame: received.append(signum)) for sig in (signal.SIGTERM, signal.SIGINT)}
+    previous = {sig: signal.signal(sig, lambda signum, frame: received.append(signum)) for sig in signals}
     try:
         yield received
     finally:
@@ -233,6 +252,44 @@ def detach(args: argparse.Namespace) -> int:
     return 0
 
 
+def run(args: argparse.Namespace, project: Path, events: Events, cancelled: list[int]) -> tuple[str, int, str | None]:
+    """Run cmd to its end, or stop it, and return (status, exit code, cause). cmd never outlives this call."""
+    log, turn_id = events.log, uuid.uuid4().hex
+    env = {**os.environ, "PWD": str(project), MARK: turn_id}
+    prompt_file(log).write_text(args.message, encoding="utf-8", errors="replace")
+    # Files, not pipes: a server the worker leaves behind would hold a pipe open and keep this script waiting.
+    with prompt_file(log).open("rb") as prompt, events_file(log).open("ab") as out, log.open("ab") as err:
+        try:
+            proc = subprocess.Popen(command(args), cwd=project, env=env, stdin=prompt, stdout=out, stderr=err, start_new_session=True)
+        except OSError as error:
+            print(f"error: cannot start {args.cmd}: {error}", file=sys.stderr)
+            return "failed", 3, "not-started"
+    started = time.monotonic()
+    ended: tuple[str, int, str | None] | None = None
+    try:
+        while (code := proc.poll()) is None and ended is None:
+            if cancelled:
+                ended = "cancelled", 4, None
+            elif time.monotonic() - started > args.timeout:
+                ended = "timeout", 2, None
+            else:
+                events.read()
+                time.sleep(POLL_SECONDS)
+    finally:
+        if proc.returncode is None:
+            stop(proc, turn_id)
+    events.read(last=True)
+
+    text = log.read_text(encoding="utf-8", errors="replace")
+    printed = "\n".join(line for line in text.splitlines() if not line.startswith("[tool] "))
+    answer, error = events.result.get("finalText"), events.result.get("error")
+    if answer:
+        append(log, f"\n{answer}")
+    if error and str(error) not in printed:  # cmd usually prints it on stderr too
+        append(log, f"\n{error}")
+    return ended or classify(code, events.result, printed)
+
+
 def parse(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run one headless cmd turn and report how it ended.")
     parser.add_argument("message", help="the message to send")
@@ -271,39 +328,19 @@ def main(argv: list[str] | None = None) -> int:
         status_file.unlink(missing_ok=True)
     log.parent.mkdir(parents=True, exist_ok=True)
     log.write_bytes(b"")
-    prompt_file(log).write_text(args.message, encoding="utf-8")
-
-    started = time.monotonic()
-    ended: tuple[str, int, str | None] | None = None
+    events_file(log).write_bytes(b"")  # events left by an earlier turn must not be read as this one's
+    events = Events(log)
     with cancel_flag() as cancelled:
-        # Files, not pipes: a server the worker leaves behind would hold a pipe open and keep this script waiting.
-        with prompt_file(log).open("rb") as prompt, events_file(log).open("wb") as out, log.open("ab") as err:
-            proc = subprocess.Popen(command(args), cwd=project, env={**os.environ, "PWD": str(project)}, stdin=prompt, stdout=out, stderr=err, start_new_session=True)
-        events = Events(log)
-        while (code := proc.poll()) is None and ended is None:
-            if cancelled:
-                ended = "cancelled", 4, None
-            elif time.monotonic() - started > args.timeout:
-                ended = "timeout", 2, None
-            else:
-                events.read()
-                time.sleep(POLL_SECONDS)
-        if ended:
-            stop(proc)
-        events.read(last=True)
-
-    text = log.read_text(encoding="utf-8", errors="replace")
-    printed = "\n".join(line for line in text.splitlines() if not line.startswith("[tool] "))
-    status, exit_code, cause = ended or classify(code, events.result, printed)
-    answer, error = events.result.get("finalText"), events.result.get("error")
-    if answer:
-        append(log, f"\n{answer}")
-    if error and str(error) not in printed:  # cmd usually prints it on stderr too
-        append(log, f"\n{error}")
-    summary = f"status={status} exit={exit_code}{f' cause={cause}' if cause else ''}{f' session={events.session}' if events.session else ''} log={log}"
-    append(log, f"[cmd_turn] {summary}")
-    if status_file:
-        write_status(status_file, summary)
+        try:
+            status, exit_code, cause = run(args, project, events, cancelled)
+        except Exception:  # whatever broke, the reader of the status file must get an answer
+            traceback.print_exc()
+            status, exit_code, cause = "failed", 1, "script-error"
+        summary = f"status={status} exit={exit_code}{f' cause={cause}' if cause else ''}{f' session={events.session}' if events.session else ''} log={log}"
+        with contextlib.suppress(OSError):
+            append(log, f"[cmd_turn] {summary}")
+        if status_file:
+            write_status(status_file, summary)
     print(summary)
     return exit_code
 

@@ -190,7 +190,7 @@ def detached(fake, project, tmp_path) -> tuple[int, Path]:
     return int(started.stdout.split("pid=")[1]), status
 
 
-@pytest.mark.parametrize("sent", [signal.SIGTERM, signal.SIGINT])
+@pytest.mark.parametrize("sent", [signal.SIGTERM, signal.SIGINT, signal.SIGHUP])
 def test_a_signal_cancels_the_turn_and_stops_what_it_was_running(sent, fake_cmd, project, tmp_path):
     pid, status = detached(fake_cmd(BUSY.format(child=SLEEPER)), project, tmp_path)
     wait_until((project / "pids").exists)
@@ -239,3 +239,80 @@ def test_the_detached_child_gets_every_parsed_argument_but_detach():
     assert "--detach" not in cmd and "--det" not in cmd
     again = cmd_turn.parse(cmd[2:])
     assert (again.model, again.effort, again.resume, again.max_turns, again.timeout, again.message) == ("m", "low", "r1", 9, 5.0, "-hello")
+
+
+# A worker whose shell starts two jobs with "&" and ends: the jobs lose their parent, so the process tree no longer shows them.
+ORPHANS = """
+start()
+job = sys.executable + " -c 'import time; time.sleep(60)'"
+subprocess.run(['sh', '-c', job + ' & echo $! >> jobs; sleep 60 & echo $! >> jobs'], start_new_session=True)
+open('pids.tmp', 'w').write(json.dumps([int(pid) for pid in open('jobs')])); os.rename('pids.tmp', 'pids')
+"""
+
+
+def test_a_timeout_stops_jobs_that_lost_their_parent(fake_cmd, project, tmp_path):
+    assert turn(fake_cmd(ORPHANS + "time.sleep(60)"), project, tmp_path, "--timeout", "1")[0] == 2
+    wait_until(lambda: gone(project), 3)
+
+
+def test_a_cancel_stops_jobs_that_lost_their_parent(fake_cmd, project, tmp_path):
+    pid, status = detached(fake_cmd(ORPHANS + "time.sleep(60)"), project, tmp_path)
+    wait_until((project / "pids").exists)
+    os.kill(pid, signal.SIGTERM)
+    wait_until(status.exists)
+    wait_until(lambda: gone(project), 3)
+
+
+def test_a_turn_that_ends_by_itself_leaves_its_jobs_running(fake_cmd, project, tmp_path):
+    assert turn(fake_cmd(ORPHANS + "result()"), project, tmp_path)[0] == 0
+    jobs = json.loads((project / "pids").read_text())
+    try:
+        assert all(alive(pid) for pid in jobs)
+    finally:
+        for pid in jobs:
+            os.kill(pid, signal.SIGKILL)
+
+
+def test_half_an_emoji_in_an_event_does_not_break_the_turn(fake_cmd, project, tmp_path):
+    fake = fake_cmd("start(); event('tool_queued', toolName='shell_command', input={'command': 'echo \\ud83d'}); result(finalText='cut \\ud83d')")
+    code, text, _ = turn(fake, project, tmp_path)
+    assert code == 0 and "echo ?" in text and "cut ?" in text
+
+
+def test_a_log_removed_during_the_turn_is_made_again(fake_cmd, project, tmp_path):
+    fake = fake_cmd(f"start(); os.remove({str(tmp_path / 'turn.log')!r}); event('x'); time.sleep(0.3); result(finalText='fine')")
+    code, text, _ = turn(fake, project, tmp_path)
+    assert code == 0 and "fine" in text
+
+
+def test_when_the_script_itself_fails_cmd_is_stopped_and_the_status_still_written(fake_cmd, project, tmp_path, capsys):
+    logs, status = tmp_path / "logs", tmp_path / "turn.status"
+    fake = fake_cmd(f"""
+        import shutil
+        open('pids', 'w').write(json.dumps([os.getpid()]))
+        start(); time.sleep(0.3)
+        shutil.rmtree({str(logs)!r}); event('x')
+        time.sleep(60)
+    """)
+    code = cmd_turn.main(["--cmd", str(fake), "--dir", str(project), "--out", str(logs / "turn.log"), "--status-file", str(status), "go"])
+    assert code == 1 and gone(project)
+    assert "status=failed exit=1 cause=script-error session=abc-123" in status.read_text()
+    assert "FileNotFoundError" in capsys.readouterr().err
+
+
+def test_a_cmd_that_cannot_start_exits_3_and_says_so_in_the_status_file(project, tmp_path, capsys):
+    broken, status = tmp_path / "broken", tmp_path / "turn.status"
+    broken.write_text("#!/no/such/interpreter\n")
+    broken.chmod(0o755)
+    code, _, log = turn(broken, project, tmp_path, "--status-file", str(status))
+    assert code == 3 and "cannot start" in capsys.readouterr().err
+    assert status.read_text() == f"status=failed exit=3 cause=not-started log={log}\n"
+
+
+def test_a_turn_under_nohup_ignores_a_hangup(fake_cmd, project, tmp_path):
+    fake = fake_cmd("start(); open('up', 'w').close(); time.sleep(0.5); result()")
+    proc = subprocess.Popen([sys.executable, cmd_turn.__file__, "--cmd", str(fake), "--dir", str(project), "--out", str(tmp_path / "turn.log"), "go"],
+                            stdout=subprocess.PIPE, text=True, preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_IGN))
+    wait_until((project / "up").exists)
+    proc.send_signal(signal.SIGHUP)
+    assert "status=done" in proc.communicate(timeout=10)[0]

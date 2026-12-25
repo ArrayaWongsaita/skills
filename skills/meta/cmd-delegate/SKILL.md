@@ -27,16 +27,16 @@ Keep a decision that belongs to the user, anything outside the project folder, a
 ```bash
 python3 <skill>/scripts/cmd_turn.py --dir <project> --out <log> \
   [--resume <session-id>] [--model <id>] [--effort <level>] [--max-turns <n>] \
-  [--timeout 3600] [--status-file <file>] [--detach] "<message>"
+  [--timeout 3600] [--status-file <file>] [--detach] -- "<message>"
 ```
 
 It prints one line: `status=<done|failed|timeout|cancelled> exit=<n> [cause=<cause>] [session=<id>] log=<path>`. Keep `<log>` outside the project, or the worker finds it there.
 
-- **Exit codes:** 0 finished, 1 cmd failed, 2 timed out, 3 could not start (no `cmd`, no such folder, an empty message), 4 cancelled. For `cause`, see "When it goes wrong".
+- **Exit codes:** 0 finished, 1 cmd failed, 2 timed out, 3 could not start (no `cmd`, one that does not run, no such folder, an empty message), 4 cancelled. For `cause`, see "When it goes wrong".
 - **Follow-up turns:** pass the printed id as `--resume <id>`, with the same `--dir`: a session is found only from the folder it began in. The script sends the model and the effort on every turn, so repeat `--model` and `--effort` if you changed them.
 - **`<log>`** has cmd's own messages, one `[tool]` line per tool call, the answer and the status line. Its age tells a slow worker from a stalled one: it moves on also while the model only thinks. `<log>.events.jsonl` has every event, and `<log>.prompt` the message.
 - **`--max-turns`:** cmd stops at 100 turns if you do not pass it. Pass 150 to 200 for a build. There is no price limit; this and `--timeout` are what stop a worker that loops.
-- **`--timeout`** is kept by the script, because cmd has no time limit. On a timeout or a cancel, cmd and the commands it was running are stopped.
+- **`--timeout`** is kept by the script, because cmd has no time limit. On a timeout or a cancel, cmd and the commands it was running are stopped, and so are jobs a shell started with `&`. One kind can go on, on macOS: such a job made only of system programs, for example a loop of `sleep` in `sh`. If the worker may have started one, look for it with `ps`.
 - **Servers:** a server the worker left running does not hold up the turn, and goes on after it. Check `lsof -ti tcp:<port> -sTCP:LISTEN` afterwards and stop what you find (without `-sTCP:LISTEN`, lsof also lists every process connected to that port, and a `kill` stops them too).
 - **Long turns:** start with `--detach --status-file <file>`. The call returns at once with `started status-file=… log=… pid=…`. The status file gets the `status=…` line when the turn ends, in one step, so it either does not exist or is whole. Nothing else tells you: read the status file yourself, or wait on it with the `foreman` skill's `wait_status.py` if that skill is installed. Use one log and one status file per turn. A child that crashes leaves its traceback in `<status-file>.err`. `kill -TERM <pid>` cancels the turn, and the file then says `status=cancelled exit=4`.
 
@@ -77,6 +77,8 @@ A failed, stopped or cancelled turn may have done part of the work: read the fil
 | `no-response`, `no-result` | The model gave no answer, or cmd ended without reporting one | Read the log and the files, then send the task once more |
 | `permission-denied` | cmd refused a tool in spite of `--yolo` | Read in the log which one, and change the task or ask the user |
 | `interrupted` | Something other than the script stopped cmd | Send it again with `--resume` |
+| `not-started` | The system could not run the `cmd` file, and nothing was done | Read the error on stderr (`<status-file>.err` when detached); `cmd --version` shows whether the install works |
+| `script-error` | `cmd_turn.py` itself broke, and it stopped cmd | Read the traceback on stderr (`<status-file>.err` when detached), then send the rest with `--resume`. Report it (last section) |
 | `status=failed` with no cause | Any other error | Read the end of the log |
 | `status=timeout` | The turn used its whole `--timeout` | `--resume` with a narrower task |
 | A page or a check shows another project's content | An earlier run's server still holds the port | `lsof -ti tcp:<port> -sTCP:LISTEN` before you start; stop what you find |

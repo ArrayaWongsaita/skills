@@ -28,7 +28,7 @@ An agent can hand a bounded task to the Command Code CLI (`cmd -p`) as a headles
 | `--output-format json` prints one event per line. The first, `run_start`, holds `sessionId`; the last is `type: result` with `subtype`, `usage`, `finalText` | The session id is known even for a cancelled turn, which prints no result |
 | A turn cap gives exit 8, `subtype: max_turns`; an unknown model, effort or session gives exit 1 and a message | Causes come from the exit code, then from the message |
 | There is no time limit flag | The script keeps the time |
-| A shell command runs in its own process group. After SIGTERM to cmd's group, `sleep 47` was still running | Stop the whole process tree, not the group |
+| A shell command runs in its own process group. After SIGTERM to cmd's group, `sleep 47` was still running | Stop the whole process tree, not the group, and find jobs that left the tree by a mark in their environment |
 | A background server does not hold cmd open, and outlives a turn that ends normally | `SKILL.md` says to look for it by its listening socket |
 | `AGENTS.md` is read in a folder cmd does not know | Nothing to pass |
 
@@ -49,7 +49,7 @@ The `cmd` CLI, and DeepSeek V4.1 Flash at `max`. The owner approved the name `cm
 `cmd_turn.py --out LOG [--dir PROJECT] [--resume ID] [--model ID] [--effort LEVEL] [--max-turns N] [--timeout 3600] [--status-file FILE] [--detach] [--cmd PATH] MESSAGE`
 
 - **Status line:** `status=<done|failed|timeout|cancelled> exit=<n> [cause=<cause>] [session=<id>] log=<path>`. Exit codes: 0 done, 1 failed, 2 timeout, 3 could not start, 4 cancelled.
-- **Causes:** `not-logged-in`, `permission-denied`, `rate-limit`, `network`, `server-error`, `max-turns`, `no-response`, `no-credits`, `interrupted`, `model-unknown`, `effort-unknown`, `session-unknown`, `no-result` (exit 0 without a result line).
+- **Causes:** `not-logged-in`, `permission-denied`, `rate-limit`, `network`, `server-error`, `max-turns`, `no-response`, `no-credits`, `interrupted`, `model-unknown`, `effort-unknown`, `session-unknown`, `no-result` (exit 0 without a result line), `not-started` (the system cannot run cmd, exit 3), `script-error` (the script itself broke, and stopped cmd).
 - **Files:** `<log>.prompt` is the message; `<log>.events.jsonl` is cmd's stdout; `<log>` has cmd's stderr, one line per tool call, the final answer, and the status line.
 - **A live log:** the log's age must show that the worker is alive, because `wait_status.py --stall` reads it. Whenever the events file grows, the log's time is updated, also while the model only thinks.
 

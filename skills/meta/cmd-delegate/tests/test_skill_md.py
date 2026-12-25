@@ -7,7 +7,7 @@ import cmd_turn
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
 SCRIPT = (SKILL_DIR / "scripts" / "cmd_turn.py").read_text(encoding="utf-8")
-CAUSES = [*cmd_turn.EXIT_CAUSES.values(), *(name for name, _ in cmd_turn.MESSAGE_CAUSES), "no-result"]
+CAUSES = [*cmd_turn.EXIT_CAUSES.values(), *(name for name, _ in cmd_turn.MESSAGE_CAUSES), "no-result", "not-started", "script-error"]
 
 
 @pytest.fixture
@@ -36,6 +36,14 @@ def test_the_usage_block_shows_the_flags_the_script_takes(skill_md):
     usage = section(skill_md, "One turn").split("```")[1]
     taken = set(re.findall(r'add_argument\("(--[\w-]+)"', SCRIPT)) - {"--cmd"}
     assert set(re.findall(r"--[\w-]+", usage)) == taken
+
+
+def test_the_usage_block_ends_the_flags_before_the_message(skill_md):
+    assert '-- "<message>"' in section(skill_md, "One turn").split("```")[1]  # or a message such as "-v" is taken for a flag
+
+
+def test_the_skill_says_which_job_can_outlive_a_cancel(skill_md):
+    assert "`&`" in section(skill_md, "One turn")
 
 
 def test_the_skill_names_the_default_model_and_effort(skill_md):
