@@ -1,0 +1,76 @@
+import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { parseEnv, promisify } from "node:util";
+import pg from "pg";
+import { afterAll, beforeAll } from "vitest";
+import { openDatabase, type Database } from "./database";
+
+// Why: only this one value. A test must never know the DATABASE_URL that may stand beside it.
+const fromFile = existsSync(".env") ? parseEnv(readFileSync(".env", "utf8"))["TEST_DATABASE_URL"] : undefined;
+const SERVER = process.env["TEST_DATABASE_URL"] ?? fromFile ?? "postgresql://postgres:test@127.0.0.1:55432/postgres";
+
+// Why: every test file has a pool of its own, and the server gives out a limited number of connections.
+const FEW_CONNECTIONS = 5;
+
+type FreshDatabase = {
+  /** Read it inside a test. */
+  readonly database: Database;
+  readonly url: string;
+  /** Runs the migrations up to and with this folder of migrations/app. */
+  migrateTo(folder: string): Promise<void>;
+};
+
+/** Gives the test file that calls it a new database and drops it afterwards. All migrations have run, or those up to and with `folder`. */
+export function freshDatabase(folder?: string): FreshDatabase {
+  const url = new URL(SERVER);
+  url.pathname = `test_${randomUUID().replaceAll("-", "")}`;
+  const name = url.pathname.slice(1);
+  const migrate = (options: readonly string[]) => runPrisma(["db", "migrate", "--no-advance-ref", ...options], url.href);
+  let database: Database | undefined;
+
+  beforeAll(async () => {
+    await onServer(`create database ${name}`);
+    await migrate(folder === undefined ? [] : ["--to", folder]);
+    database = openDatabase(url.href, FEW_CONNECTIONS);
+  }, 60_000);
+
+  afterAll(async () => {
+    await database?.close();
+    await onServer(`drop database if exists ${name} with (force)`);
+  });
+
+  return {
+    url: url.href,
+    migrateTo: (next) => migrate(["--to", next]),
+    get database() {
+      if (database === undefined) throw new Error("The database opens before the first test: read it inside a test");
+      return database;
+    },
+  };
+}
+
+/** Runs the command of Prisma that the project has installed. The address goes in as a variable, so no message shows its password. */
+export async function runPrisma(command: readonly string[], databaseUrl = ""): Promise<void> {
+  const packageFile = createRequire(import.meta.url).resolve("prisma/package.json");
+  const { bin } = JSON.parse(readFileSync(packageFile, "utf8")) as { readonly bin: { readonly prisma: string } };
+  await promisify(execFile)(process.execPath, [join(dirname(packageFile), bin.prisma), ...command], { env: { ...process.env, DATABASE_URL: databaseUrl } });
+}
+
+async function onServer(statement: string): Promise<void> {
+  const client = new pg.Client({ connectionString: SERVER });
+  try {
+    await client.connect();
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "ECONNREFUSED")) throw error;
+    const { host } = new URL(SERVER);
+    throw new Error(`No test server answers at ${host}. Start it with: docker compose -f compose.test-database.yaml up -d --wait\nOr set TEST_DATABASE_URL.`, { cause: error });
+  }
+  try {
+    await client.query(statement);
+  } finally {
+    await client.end();
+  }
+}
