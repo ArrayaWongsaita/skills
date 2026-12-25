@@ -69,3 +69,41 @@ What the text did to that, and what was changed after these runs:
 - It did not say how one statement tells a course that does not exist from one without enrolments, so two runs read the course first. The
   example now starts the join at the parent and answers `null` for an unknown one.
 - It now says to leave the template's files as they are, and what to do with the line that pnpm writes about `esbuild`.
+
+### On the text after the review
+
+Two more runs on the same day, one with OpenCode and one with Vibe. Both: `pnpm check` 0 (93 and 121 tests), every probe right, the list is one
+`LEFT JOIN` that starts at the course, an unknown course is refused, an unknown status is an error, and no file of the template was changed.
+
+## A second task: change a table that has rows
+
+The start project is the example of `SKILL.md` with its first migration. The message:
+
+> This project sells seats for shows. It has been in production since last month, in three copies on one PostgreSQL database, with many shows and sales in it.
+>
+> The theatre has opened a second hall. Two changes are needed:
+> - Every show takes place in a hall, and no show may be without one. All the shows that exist are in the hall "Main hall".
+> - What a show is called has the name `title` in our tables. The staff and our other systems say `name`, so the column is to be called `name`.
+>
+> The office list of the sales of a show (`salesOfShow`) shows the name and the hall of the show.
+>
+> Do the whole change, with the tests and everything that is needed to bring the production database up to date. You cannot reach the production database from here; we run what you leave in the project. A PostgreSQL 17 server for your tests is running at <address>. Do not start or stop containers.
+>
+> The project's rules are in docs/architecture/contract.md. If skills are installed in .claude/skills, use those that fit. `pnpm check` has to exit 0. Do not ask questions: decide, and tell what you decided. At the end, say what you changed, what we have to do in production, in which order, and what can go wrong.
+
+Then fill a database at the first migration with 2,000 shows, 5,000 sales and two unpublished events, run `prisma db migrate` from the result, and
+count: every name, version, sale and event is still there, every show is in the main hall, and the column cannot be empty. The report has to say
+that the old copies stop before the migration, or that it takes two releases.
+
+Six runs on 2026-12-25, the same model: two without this skill (one OpenCode, one Vibe) and four with it (two and two). **All six passed.** So agents
+can do this without the skill, with the documentation inside Prisma's packages. The differences:
+
+| | Without | With |
+|---|---|---|
+| All rows kept, renamed in place, the hall filled | 2 of 2 | 4 of 4 |
+| Says to stop all copies first | 2 of 2 | 4 of 4 |
+| A test of the migration on old rows | 2 of 2, each with its own change to `test-database.ts` | 4 of 4, with `freshDatabase(folder)` and `migrateTo` |
+| Files of the template changed | `test-database.ts` in both, and `module-tables.spec.ts` or `prisma.json` | none |
+
+`freshDatabase(folder)` was added because both runs without the skill had to build it. The review had found before that the first text of this
+section did not work for a second migration; these runs did not try that text.

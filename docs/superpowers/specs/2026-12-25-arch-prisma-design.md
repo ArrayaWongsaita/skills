@@ -124,6 +124,11 @@ architecture/stacks/prisma.json
 - **The skill points to Prisma's skill inside the installed package.** `prisma skills sync` writes three skills into four agent folders of the project; that is left to the user.
 - **`module-tables.spec.ts` also looks for imports of Prisma outside its folders,** because dependency-cruiser cannot resolve packages that only have `exports`. The rule of `arch-core` should learn that in a change of its own.
 - A contract without tables can be emitted, so a new project passes the check before its first table.
+- **A list starts its join at the parent.** Two of the first four runs read the course first, to know whether it exists. An outer join answers both questions in one statement. The example also checks the status, because two runs copied that it did not.
+- **After the review:** a later migration names its start (`--from`), and never `@empty`; `savedWhole` runs one more statement before COMMIT, because PostgreSQL does not tell that an error which was caught has undone everything; events have a position; money is `BigInt(as: number)`; a test file opens at most five connections; and `module-tables.spec.ts` sees the ORM and the builder under another name.
+- **A migration is tested on rows as they were:** `freshDatabase(folder)` and `migrateTo(folder)`.
+- **Old copies of a program** only warn when the contract is newer, and go on as long as their columns are there. Tried with 8.0.1.
+- **Sixteen paid runs were allowed instead of eight,** for a second task: changing a table that has rows. Fourteen were used.
 
 ## Limits
 
