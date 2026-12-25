@@ -30,29 +30,7 @@ NestJS 12 is newer than what you remember. Look in the `.d.ts` files of the inst
 
 ## 2. A route is a row in a table
 
-```typescript
-// src/modules/tickets/presentation/http/tickets.http.ts
-import { fromBody, fromSignIn, text, type RoutesOf } from "#shared/http";
-import type { Tickets } from "../../tickets.public-api";
-
-export const ticketsRoutes = {
-  buySeat: {
-    route: "POST /sales",
-    takes: { buyerId: fromSignIn, showId: fromBody(text) },
-    refuses: { "show-is-unknown": 404, "show-is-sold-out": 409, "no-answer": 409, "payment-declined": 402 },
-  },
-} satisfies RoutesOf<Tickets>;
-```
-
-```typescript
-// src/modules/rewards/presentation/http/rewards.http.ts
-import { fromSignIn, type RoutesOf } from "#shared/http";
-import type { Rewards } from "../../rewards.public-api";
-
-export const rewardsRoutes = {
-  showPoints: { route: "GET /points", takes: { customerId: fromSignIn }, refuses: "nothing" },
-} satisfies RoutesOf<Rewards>;
-```
+The contract shows such a table under HTTP. Every module has one, `presentation/http/<module>.http.ts`.
 
 - **Leave out what only the program itself may ask,** such as `finishOpenSales`, `publishEvents` and `addPoints`. Without a row nobody can reach it.
 - **Do not write a controller that passes a request on.** The table does that, with the sign-in, the reading and the statuses.

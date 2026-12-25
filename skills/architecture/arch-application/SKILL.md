@@ -43,7 +43,7 @@ const reserved = await sales.change({ showId, buyerId }, (found) => seatReserved
 
 What nobody competes for, such as a new show, needs no decision: the store has a plain `add` for it.
 
-A module with a database has this one store and no second one in memory: that one would repeat every query, and its tests pass where the database refuses. Only a module without a database keeps its data in memory. Its `change` finds, decides and saves without an `await` in between.
+A module with a database has no second store in memory: that one would repeat every query, and its tests pass where the database refuses. Only a module without a database keeps its data in memory, and its `change` finds, decides and saves without an `await` in between.
 
 ## 3. An outside step stands between two changes
 
@@ -342,10 +342,6 @@ export function createBoxOffice({ points, ...stores }: Stores) {
 - The receiver remembers the reference together with its change. The same reference again is accepted and changes nothing, because an event can come twice.
 - The line hands the event on and returns the answer; what to do with it is for the receiver. `tell` throws when the answer is a refusal, so the event stays and goes out again.
 - Two receivers of one event stand in one line, with `Promise.all([…, …])`. When one of them fails, both get the event again.
-
-### An event that may be lost
-
-The one exception: when nobody would miss a lost event, the use case publishes it after the save. Its adapter then catches a failure, so that finished work does not break, and the report says that the event can be lost.
 
 ## 6. Tests and the report
 
