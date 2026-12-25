@@ -1,29 +1,107 @@
 # Architecture contract
 
-Contract version: 0.1.0
+Contract version: 1.0.0
 
-The rules every architecture skill relies on. A change here changes what the skills teach: bump the version (MAJOR for a breaking change of layout, suffix list or dependency rule; MINOR for an addition), run `python3 skills/architecture/scripts/record_contract_versions.py`, then review every skill that `python3 skills/architecture/scripts/impact.py contract` lists.
+The rules that every architecture skill relies on. `pnpm check` tests each rule that a tool can test, and its messages say what to do instead.
 
 ## Layout
 
-Per module: `src/modules/<name>/{domain,application,infrastructure,presentation,composition}` plus `<name>.public-api.ts`. Shared kernel in `src/shared/`. Stack entry points in `src/hosts/`.
+```
+architecture/
+  stacks/<stack>.json               one registration file per connected stack
+  words.txt                         business words that the spell checker does not know
+src/
+  hosts/
+    <system>.modules.ts             opens the stores and builds the modules
+    <stack>-<system>.host.ts        puts the modules on one stack
+  shared/                           words, result, identifier, http, and what several modules share
+  modules/
+    module-map.json                 which module may use which, without circles
+    <module>/
+      <module>.public-api.ts        the only door: create<Module>(needs)
+      domain/                       decides
+      application/                  tells the steps, and says what the module needs
+      infrastructure/<technology>/  does what the module needs
+      presentation/
+        http/                       what HTTP means for this module, for every HTTP stack
+        <stack>/                    routes, controllers, pages or commands
+test/                               tests that run a whole host
+```
 
-## File suffixes
+A module without business rules has no `domain/`. `module-map.json` lists every module with the modules it may use, such as `{ "catalog": [], "ordering": ["catalog"] }`.
 
-Each role has its own folder and one suffix: `.entity .vo .rule .rejection .event .repository .use-case .command .query .port .mapper .adapter .fake .request .response .router .controller .nest-module .cli .composition .public-api .predicate .type .host`. `.spec` and `.contract` are allowed as extra tails.
+Inside a module, import with a relative path. Everywhere else use the short names from `tsconfig.json`: `#shared/…`, `#modules/…`, `#hosts/…`.
 
-## Dependency rules
+## File kinds
 
-Domain is pure. Application is framework-free. Core uses no Node built-ins. Infrastructure and presentation do not import each other. Only `infrastructure/adapters/*.adapter.ts` call other modules, and only through their `*.public-api.ts`. Value objects do not import entities. Rules stay pure. Shared knows no module.
+Every file ends with its kind, and a folder accepts only the kinds in this table. There are no folders inside `domain/` and `application/`.
 
-## Results and predicates
+| Folder | Kinds |
+|---|---|
+| `domain/` | `.entity` `.value` `.rule` `.events` |
+| `application/` | `.use-case` `.ports` `.view` |
+| `infrastructure/<technology>/` | `.adapter`. The technology is `in-memory`, a connected stack, or the module it calls |
+| `infrastructure/` | `.contract`: the tests every store must pass, as a function that the test of each adapter calls |
+| `presentation/http/` | `.http` `.client` |
+| `presentation/<stack>/` | the kinds in the stack's registration file |
+| `<module>/` | `.public-api` |
+| `src/hosts/` | `.modules` `.host` |
+| `src/shared/` | `.value` `.ports` `.adapters`, and the files `words`, `result`, `identifier`, `http` and `<stack>-responses` |
 
-Results are data: `Result`, `accept`, `reject`, `isAccepted`, `isRejected`. In the core, named predicates (`isMissing`, `isPresent`) replace `!`, `=== null` and ternaries.
+`.spec` may follow any kind. Files ending in `.tsx`, stylesheets and images belong only in the folders of a stack.
 
-## Provisional decisions
+## Rules
 
-Provisional in 0.1.0; changing one is a MAJOR bump: immutable entities; results as data (a team convention, not a verdict in the Result-versus-exception debate); the shared kernel limited to money and product id; a lint rule against `as` casts on branded types; full readability strictness only in domain and application.
+The core is `domain/` and `application/`. The other layers follow the rules about imports and file names only.
+
+| Where | Rule |
+|---|---|
+| `domain/` | Imports only itself, `words`, `result`, `identifier`, `.value` files and `shared.ports`. Decides and never waits: no `async`, no class, no changed value, every field `readonly` |
+| `application/` | Imports what the domain may import, the domain and its own files. No use case calls another use case |
+| A use case | One exported function `(request, needs)`, with its request type and its rejections in the same file. No operator and no number: they belong in the domain. Its return type is written out and holds no domain type |
+| The core | No `throw`, clock, randomness, network, `process`, console or timer: ask for it through a port |
+| The core | No `!`, `!==`, comparison with `null`, `undefined`, `true` or `false`, comparison inside `not(...)`, `? :`, `??`, `?.`, mixed `&&` and `\|\|`, unnamed compound `if`, counting loop, or true/false parameter |
+| The core | Whole words in names. At most 3 parameters and 2 levels of nesting |
+| The core | A comment gives a reason and starts with `Why:`. A port may carry a `/** … */` promise. No comment switches a rule off |
+| The core | Only the file that declares a type casts to it |
+| Other modules | Only `infrastructure/` calls another module: by type, through its door, and only when `module-map.json` allows it |
+| `presentation/` | Enters by the door of its own module |
+| `src/hosts/` | Builds modules through their doors, and never imports the core of a module |
+| Everywhere | Modules and shared files know no host, shared files know no module, and imports make no circle |
+
+## Results and words
+
+- An expected refusal is data: `accept(value)` or `reject("reason", details)`, checked with `isAccepted` and `isRejected`. Something broken is thrown, and only outside the core.
+- Conditions are words: `isMissing`, `isPresent`, `isBlank`, `isEmpty`, `not`.
+- `identifierFrom<"Customer">(text)` makes an identifier, or `null` from blank text.
+- A module gives out plain data from `.view.ts` files, never an entity. Plain data is what JSON can carry, so that the same door works over HTTP: a moment leaves as ISO text.
+
+## Stacks
+
+A stack connects by adding files: its registration, `src/shared/<stack>-responses.ts`, `presentation/<stack>/` in each module, and `src/hosts/<stack>-<system>.host.ts`. Its packages come in with `pnpm add`. No existing file changes, apart from what `pnpm add` writes and, for a database, the host that opens it.
+
+`architecture/stacks/<stack>.json`:
+
+| Field | Meaning |
+|---|---|
+| `skill` | the skill that teaches this stack |
+| `layer` | `presentation` or `infrastructure` |
+| `packages` | npm packages that only this stack's folders may import; a host may also open a database package |
+| `kinds` | the file kinds of `<layer>/<stack>/` |
+| `ownFolders` | optional: folders under `src/` that the framework insists on, each with the names of its code files |
+
+Nothing outside a stack relies on its files, and its own folders only connect: they import hosts, shared files and the stack's presentation.
+
+## HTTP
+
+Every HTTP stack gives the same answers. `presentation/http/<module>.http.ts` holds one status for every rejection, so a new rejection without a status does not compile, and it reads request bodies with `fieldsOf`, `textFrom` and `numberFrom`. `<module>.client.ts` is the same door over HTTP.
+
+| Request | Answer |
+|---|---|
+| refused | the status from the table, with `reason` and its details |
+| a body that is not JSON | 400, `body-is-not-json` |
+| something broke | 500, `something-broke`, and nothing about the cause |
 
 ## Limits
 
-Not solved by this contract: a crash between charging and saving, concurrent stock reservation, a unit of work across aggregates. Skills state these as limits.
+Not solved by this contract: a crash between charging and saving, concurrent stock reservation, and a unit of work across aggregates. Say so when a design meets one, and choose a handling. The rules are the owner's house style; no experiment shows that this architecture is better than another.

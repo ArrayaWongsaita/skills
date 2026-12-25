@@ -23,9 +23,10 @@ Run `pnpm check` yourself; it must exit 0. Then read `domain/` and `application/
 
 ## Results for contract 1.0
 
-Without the skill, 2026-12-25 (DeepSeek V4.1 Flash through OpenCode, two runs per task): all four passed `pnpm check` and changed nothing
-they should not. None wrote a comment, added a word or defined a word again, and every use case refused first and then had one step per
-line, so the skill does not teach these. What a reader still trips over:
+Without the skill, 2026-12-25 (DeepSeek V4.1 Flash through OpenCode, two runs per task): all four read the contract and the checkers' own
+configuration before they wrote, passed `pnpm check`, and changed nothing they should not. None wrote a comment, added a word or defined
+a word again, and every use case refused first and then had one step per line, so the skill does not teach these. What a reader still
+trips over:
 
 | Problem | Runs |
 |---|---|

@@ -463,3 +463,15 @@ def test_a_refusal_without_a_status_does_not_compile(tmp_path):
 def test_the_whole_check_passes(tmp_path, make):
     code, out, err = run(make(tmp_path / "project"), "pnpm", "run", "--silent", "check")
     assert code == 0, out + err
+
+
+# --- The contract
+
+
+def test_the_contract_lists_the_kinds_that_the_sample_uses():
+    table = (TEMPLATE / "contract.md").read_text(encoding="utf-8").partition("## File kinds")[2].partition("\n## ")[0]
+    in_contract = set(re.findall(r"`\.([a-z-]+)`", table)) - {"spec", "tsx"}
+    of_the_made_up_stack = {"web", "pages"}
+    files = [path for path in (SAMPLE / "src").rglob("*.ts") if not of_the_made_up_stack & set(path.parts)]
+    names = [path.name.removesuffix(".ts").removesuffix(".spec") for path in files]
+    assert {name.partition(".")[2] for name in names if "." in name} == in_contract

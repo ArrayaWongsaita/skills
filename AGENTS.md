@@ -68,8 +68,8 @@ Each subagent brief asks for a `Skill problem: <what got in the way, and where>`
 
 ## Changing the architecture contract or a skill others rely on
 
-1. Edit `skills/architecture/arch-core/template/contract.md` and bump its `Contract version:` line: MAJOR for a breaking change of layout, suffix list or dependency rule, MINOR for an addition.
-2. Run `python3 skills/architecture/scripts/record_contract_versions.py --note "<why>"` and `python3 skills/architecture/arch-core/scripts/record_template_versions.py`, and commit both JSON files (`contract-versions.json`, `arch-core/template-versions.json`) with the change. The same second command is needed after any change to a file in `arch-core/template/`.
+1. Edit `skills/architecture/arch-core/template/contract.md` and bump its `Contract version:` line: MAJOR for a breaking change of layout, file kinds or rules, MINOR for an addition.
+2. Run `python3 skills/architecture/scripts/record_contract_versions.py --note "<why>"` and `python3 skills/architecture/arch-core/scripts/record_template_versions.py`, and commit both JSON files (`contract-versions.json`, `arch-core/template-versions.json`) with the change. The same second command is needed after any change to a file in `arch-core/template/`. For the template of a stack skill, add the skill's name: `python3 skills/architecture/arch-core/scripts/record_template_versions.py arch-express`.
 3. Run `python3 skills/architecture/scripts/impact.py contract`, review every skill it lists, then set the `contract` value in that skill's `reviewed-against.json` to the new version.
 4. Before you rename or remove a heading or file that another skill links, run `python3 skills/architecture/scripts/impact.py <skill-name>`.
 
