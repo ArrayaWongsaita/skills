@@ -2,6 +2,7 @@ import re
 
 import pytest
 
+import scaffold
 from conftest import ARCH_DIR
 from contract_lib import CONTRACT_PATH, check_record
 
@@ -29,3 +30,11 @@ def test_each_skill_records_what_it_relies_on(skill_md):
     record = skill_md.parent / "reviewed-against.json"
     assert record.is_file()
     assert check_record(record, ARCH_DIR.parent, CONTRACT_PATH.read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize("skill", ["arch-core", "readable-code"])
+def test_every_template_file_a_skill_names_exists(skill):
+    text = (ARCH_DIR / skill / "SKILL.md").read_text(encoding="utf-8")
+    named = re.findall(r"`((?:src|scripts|architecture|docs)/[\w./-]+\.\w+)`", text)
+    written = {scaffold.DESTINATIONS.get(rel, rel) for rel in scaffold.template_files(scaffold.TEMPLATE_DIR)}
+    assert named and [path for path in named if path not in written] == []

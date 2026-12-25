@@ -20,7 +20,7 @@ Code that a reader can follow without knowing what `!` or `=== null` means. This
 
 ## The two words
 
-They live in `src/shared/predicates/is-missing.predicate.ts`. Import them; do not define them again.
+They live in `src/shared/words.ts`. Import them; do not define them again.
 
 ```typescript
 export const isMissing = <T>(value: T | null | undefined): value is null | undefined =>

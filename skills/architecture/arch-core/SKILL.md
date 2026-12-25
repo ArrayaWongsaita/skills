@@ -21,7 +21,7 @@ If it stops because the contract's MAJOR version differs, read the new `contract
 
 - `docs/architecture/contract.md`: the rules. Read it before you write or move a file.
 - `pnpm check` runs, in order: `typecheck`, `names` (each folder holds one kind of file, and every file name ends with that kind, such as `.entity.ts` or `.use-case.ts`), `casts` (no `value as Email` in `domain/` or `application/`; value object files may apply a brand), `arch` (dependency rules, no circular imports and no npm package in `domain/` or `application/`, by `dependency-cruiser`), `test`.
-- `src/shared/results/result.type.ts` (`Result`, `accept`, `reject`, `isAccepted`, `isRejected`) and `src/shared/predicates/is-missing.predicate.ts` (`isMissing`, `isPresent`), each with a test.
+- `src/shared/result.ts` (`Result`, `accept`, `reject`, `isAccepted`, `isRejected`) and `src/shared/words.ts` (`isMissing`, `isPresent`, `isBlank`, `isEmpty`, `not`), each with a test.
 
 Run `pnpm check` after every change that adds, moves or renames a file, and read each failure: the message names the rule and the file.
 

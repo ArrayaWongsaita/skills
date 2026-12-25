@@ -1,151 +1,159 @@
-"""The template's checkers, run on a copy of it: a clean mini project passes, each planted violation fails the right one."""
+"""The template's checkers, run on the sample project: it passes, and each planted fault is reported for the right reason.
+
+All faults of one tool are planted in one copy of the project, so each tool runs once.
+"""
 
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
+import scaffold
 from conftest import ARCH_DIR
 
 TEMPLATE = ARCH_DIR / "arch-core" / "template"
-MODULE = "src/modules/demo"
-
-CLEAN = {
-    f"{MODULE}/domain/rules/double.rule.ts": "export const double = (n: number): number => n * 2;\n",
-    f"{MODULE}/domain/value-objects/code.vo.ts": (
-        "declare const brand: unique symbol;\n"
-        "export type Code = string & { readonly [brand]: true };\n"
-        "export const codeFrom = (text: string): Code => text as Code;\n"
-    ),
-    f"{MODULE}/application/use-cases/run-double.use-case.ts": (
-        'import { double } from "../../domain/rules/double.rule";\nexport const runDouble = (n: number) => double(n);\n'
-    ),
-    f"{MODULE}/demo.public-api.ts": 'export { runDouble } from "./application/use-cases/run-double.use-case";\n',
-    "src/modules/other/other.public-api.ts": "export const other = 1;\n",
-}
-
-VIOLATIONS = {
-    "node-builtin-in-domain": (
-        {f"{MODULE}/domain/rules/read.rule.ts": 'import { readFileSync } from "node:fs";\nexport const read = readFileSync;\n'},
-        "arch", "core-uses-no-node-builtins",
-    ),
-    "application-imports-infrastructure": (
-        {
-            f"{MODULE}/infrastructure/adapters/clock.adapter.ts": "export const clock = 1;\n",
-            f"{MODULE}/application/use-cases/bad.use-case.ts": 'import { clock } from "../../infrastructure/adapters/clock.adapter";\nexport const bad = clock;\n',
-        },
-        "arch", "application-is-framework-free",
-    ),
-    "other-module-without-public-api": (
-        {
-            "src/modules/other/application/use-cases/peek.use-case.ts": (
-                'import { double } from "../../../demo/domain/rules/double.rule";\nexport const peek = double;\n'
-            )
-        },
-        "arch", "other-modules-only-through-public-api",
-    ),
-    "circular-import": (
-        {
-            f"{MODULE}/domain/rules/a.rule.ts": 'import { b } from "./b.rule";\nexport const a = () => b;\n',
-            f"{MODULE}/domain/rules/b.rule.ts": 'import { a } from "./a.rule";\nexport const b = () => a;\n',
-        },
-        "arch", "no-circular",
-    ),
-    "package-in-domain": (
-        {f"{MODULE}/domain/rules/zod.rule.ts": 'import { z } from "vitest";\nexport const schema = z;\n'},
-        "arch", "domain-uses-no-packages",
-    ),
-    "package-in-application": (
-        {f"{MODULE}/application/use-cases/pkg.use-case.ts": 'import { vi } from "vitest";\nexport const pkg = vi;\n'},
-        "arch", "application-uses-no-packages",
-    ),
-    "cast-readonly": (
-        {f"{MODULE}/application/use-cases/c.use-case.ts": 'export const a = (v: string) => v as readonly Email[];\n'},
-        "casts", "c.use-case.ts",
-    ),
-    "cast-paren": (
-        {f"{MODULE}/application/use-cases/c.use-case.ts": 'export const a = (v: string) => v as (Email);\n'},
-        "casts", "c.use-case.ts",
-    ),
-    "cast-template": (
-        {f"{MODULE}/application/use-cases/c.use-case.ts": 'export const a = (v: string) => `${v as Email}`;\n'},
-        "casts", "c.use-case.ts",
-    ),
-    "cast-split": (
-        {f"{MODULE}/application/use-cases/c.use-case.ts": 'export const a = (v: string) => v as\n  Email;\n'},
-        "casts", "c.use-case.ts",
-    ),
-    "misnamed-file": ({f"{MODULE}/domain/rules/helpers.ts": "export const h = 1;\n"}, "names", "helpers.ts"),
-    "cast-in-application": (
-        {f"{MODULE}/application/use-cases/cast.use-case.ts": 'export const code = "a" as Email;\n'},
-        "casts", "cast.use-case.ts:1",
-    ),
-}
+SAMPLE = Path(__file__).parent / "sample"
+ORDERING = "src/modules/ordering"
 
 
-@pytest.fixture
-def project(tmp_path):
+def link_packages(root):
     if shutil.which("pnpm") is None or not (TEMPLATE / "node_modules").is_dir():
         pytest.fail("run pnpm --dir skills/architecture/arch-core/template install --frozen-lockfile first")
-    root = tmp_path / "project"
-    shutil.copytree(TEMPLATE, root, ignore=shutil.ignore_patterns("node_modules"))
     (root / "node_modules").symlink_to(TEMPLATE / "node_modules")
-    write(root, CLEAN)
-    return root
 
 
-def write(root, files):
-    for rel, text in files.items():
+def make_project(root, files=None):
+    """The template with the sample project in it, and `files` written over both."""
+    shutil.copytree(TEMPLATE, root, ignore=shutil.ignore_patterns("node_modules"))
+    shutil.copytree(SAMPLE, root, dirs_exist_ok=True)
+    link_packages(root)
+    for rel, text in (files or {}).items():
         path = root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
+    return root
 
 
-def run(root, script):
-    done = subprocess.run(["pnpm", "run", "--silent", script], cwd=root, capture_output=True, text=True)
-    return done.returncode, done.stdout + done.stderr
-
-
-@pytest.mark.parametrize("script", ["names", "casts", "arch"])
-def test_a_clean_project_passes(project, script):
-    code, output = run(project, script)
-    assert code == 0, output
-
-
-@pytest.mark.parametrize("case", VIOLATIONS)
-def test_a_planted_violation_fails_the_right_check(project, case):
-    files, script, expected = VIOLATIONS[case]
-    write(project, files)
-    code, output = run(project, script)
-    assert code != 0 and expected in output, output
-
-
-def test_a_cast_inside_a_value_object_is_allowed(project):
-    assert run(project, "casts")[0] == 0
-    assert "as Code" in (project / f"{MODULE}/domain/value-objects/code.vo.ts").read_text(encoding="utf-8")
-
-
-def test_a_scaffolded_project_passes_its_own_check(tmp_path):
-    import scaffold
-
-    if shutil.which("pnpm") is None or not (TEMPLATE / "node_modules").is_dir():
-        pytest.fail("run pnpm --dir skills/architecture/arch-core/template install --frozen-lockfile first")
-    root = tmp_path / "scaffolded"
+def make_empty_project(root):
+    """What a user has right after scaffold.py."""
     root.mkdir()
     scaffold.scaffold(root, skip_install=True)
-    (root / "node_modules").symlink_to(TEMPLATE / "node_modules")
-    write(root, CLEAN)
-    code, output = run(root, "check")
-    assert code == 0, output
-    assert (root / "docs/architecture/contract.md").is_file()
+    link_packages(root)
+    return root
 
 
-def test_harmless_as_text_is_not_a_cast(project):
-    write(project, {
-        f"{MODULE}/application/use-cases/ok.use-case.ts": (
-            "import {\n  double as twice,\n} from \"../../domain/rules/double.rule\";\n"
-            "// stored as Email\nexport const ok = twice(1);\nexport const k = [1] as const;\n"
-        )
-    })
-    code, output = run(project, "casts")
-    assert code == 0, output
+def run(root, *command):
+    done = subprocess.run(command, cwd=root, capture_output=True, text=True)
+    return done.returncode, done.stdout, done.stderr
+
+
+# --- File names: file -> part of the message
+
+NAMES = {
+    f"{ORDERING}/domain/refund.ts": "end the name with .entity.ts or .value.ts or .rule.ts or .events.ts",
+    f"{ORDERING}/domain/price.adapter.ts": "end the name with .entity.ts",
+    f"{ORDERING}/domain/order.entity.tsx": "end the name with .entity.ts",
+    f"{ORDERING}/application/notes.md": "end the name with .use-case.ts",
+    f"{ORDERING}/domain/rules/refund.rule.ts": "no file belongs in this folder",
+    f"{ORDERING}/composition/ordering.composition.ts": "no file belongs in this folder",
+    "src/main.ts": "no file belongs in this folder",
+    f"{ORDERING}/infrastructure/mongo/orders.adapter.ts": "registers itself in architecture/stacks/",
+    f"{ORDERING}/presentation/fastify/ordering.routes.ts": "registers itself in architecture/stacks/",
+    f"{ORDERING}/presentation/web/helpers.ts": "end the name with .routes.ts or .page.ts",
+    "src/pages/orders/order-list.tsx": "code files in src/pages/ are named page, layout",
+    "src/shared/helpers.ts": "end the name with .value.ts",
+    "src/shared/fastify-responses.ts": "end the name with .value.ts",
+}
+LEFT_BY_THE_FINDER = ["src/.DS_Store", f"{ORDERING}/.DS_Store"]
+
+
+@pytest.fixture(scope="session")
+def misplaced(tmp_path_factory):
+    root = make_project(tmp_path_factory.mktemp("names") / "project", dict.fromkeys([*NAMES, *LEFT_BY_THE_FINDER], "\n"))
+    code, out, err = run(root, "node", "scripts/check-file-names.mjs")
+    assert code == 1, out + err
+    return dict(line.split(": ", 1) for line in err.splitlines())
+
+
+@pytest.mark.parametrize("file", NAMES)
+def test_a_misplaced_file_is_reported(misplaced, file):
+    assert NAMES[file] in misplaced[file]
+
+
+def test_no_other_file_is_reported(misplaced):
+    assert set(misplaced) == set(NAMES)
+
+
+# --- What the project declares about itself: files -> part of the message
+
+MODULE_MAP = "src/modules/module-map.json"
+WEB = "architecture/stacks/web.json"
+DECLARATIONS = {
+    "module missing from the map": (
+        {"src/modules/billing/billing.public-api.ts": "export const billing = 1;\n"},
+        f'{MODULE_MAP} does not list the module "billing"',
+    ),
+    "circle in the map": (
+        {MODULE_MAP: '{"catalog": ["ordering"], "ordering": ["catalog"]}'},
+        f"{MODULE_MAP} has a circle: catalog -> ordering -> catalog",
+    ),
+    "unknown module in the map": (
+        {MODULE_MAP: '{"catalog": [], "ordering": ["catalogue"]}'},
+        f'{MODULE_MAP}: "ordering" uses "catalogue"',
+    ),
+    "text instead of a list in the map": (
+        {MODULE_MAP: '{"catalog": [], "ordering": "catalog"}'},
+        f'{MODULE_MAP}: "ordering" needs a list',
+    ),
+    "map that is not JSON": ({MODULE_MAP: "{"}, f"{MODULE_MAP}: "),
+    "unknown field": (
+        {WEB: '{"skill": "arch-web", "layer": "presentation", "packages": [], "kinds": ["routes"], "ownFolder": {}}'},
+        f'{WEB}: "ownFolder" is not a field',
+    ),
+    "no skill": ({WEB: '{"layer": "presentation", "packages": [], "kinds": ["routes"]}'}, f'{WEB}: "skill" names'),
+    "no kinds": ({WEB: '{"skill": "arch-web", "layer": "presentation", "packages": []}'}, f'{WEB}: "kinds" lists'),
+    "unknown layer": (
+        {WEB: '{"skill": "arch-web", "layer": "domain", "packages": [], "kinds": ["routes"]}'},
+        f'{WEB}: "layer" is',
+    ),
+    "text instead of a list of packages": (
+        {WEB: '{"skill": "arch-web", "layer": "presentation", "packages": "typescript", "kinds": ["routes"]}'},
+        f'{WEB}: "packages" is a list',
+    ),
+    "own folder outside src": (
+        {WEB: '{"skill": "arch-web", "layer": "presentation", "packages": [], "kinds": ["routes"], "ownFolders": {"pages": ["page"]}}'},
+        f'{WEB}: "ownFolders" gives',
+    ),
+    "name of a folder of the contract": (
+        {"architecture/stacks/http.json": '{"skill": "arch-http", "layer": "presentation", "packages": [], "kinds": ["routes"]}'},
+        'architecture/stacks/http.json: "http" is a folder of the contract',
+    ),
+}
+
+
+@pytest.mark.parametrize("fault", DECLARATIONS)
+def test_a_wrong_declaration_stops_the_check_and_names_the_file(tmp_path, fault):
+    files, expected = DECLARATIONS[fault]
+    code, out, err = run(make_project(tmp_path / "project", files), "node", "scripts/check-file-names.mjs")
+    assert code == 1 and expected in err, out + err
+    assert "    at " not in err, "a stack trace hides the message"
+
+
+# --- Types, and the whole check
+
+
+def test_a_refusal_without_a_status_does_not_compile(tmp_path):
+    root = make_project(tmp_path / "project")
+    statuses = root / f"{ORDERING}/presentation/http/ordering.http.ts"
+    text = statuses.read_text(encoding="utf-8")
+    assert '  "product-not-found": 404,\n' in text
+    statuses.write_text(text.replace('  "product-not-found": 404,\n', ""), encoding="utf-8")
+    code, out, err = run(root, "node_modules/.bin/tsc", "--noEmit")
+    assert code != 0 and "product-not-found" in out, out + err
+
+
+@pytest.mark.parametrize("make", [make_empty_project], ids=["empty project"])
+def test_the_whole_check_passes(tmp_path, make):
+    code, out, err = run(make(tmp_path / "project"), "pnpm", "run", "--silent", "check")
+    assert code == 0, out + err

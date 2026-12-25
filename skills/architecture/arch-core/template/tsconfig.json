@@ -1,12 +1,32 @@
 {
   "compilerOptions": {
-    "target": "ES2022",
-    "module": "commonjs",
-    "moduleResolution": "node",
+    "target": "ES2023",
+    "lib": [
+      "ES2023"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": [
+      "node"
+    ],
     "strict": true,
-    "esModuleInterop": true,
+    "verbatimModuleSyntax": true,
+    "experimentalDecorators": true,
+    "jsx": "react-jsx",
+    "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "#shared/*": [
+        "./src/shared/*"
+      ],
+      "#modules/*": [
+        "./src/modules/*"
+      ],
+      "#hosts/*": [
+        "./src/hosts/*"
+      ]
+    }
   },
   "include": [
     "src",

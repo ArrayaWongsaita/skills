@@ -4,26 +4,48 @@
   "bd2c57b200b81bc9990fc62779ed3e6edba52e317e42ba68b7a083a665486a6a"
  ],
  ".gitignore": [
-  "c8015948b6eaefde5eaa3862f2fe5ce0245fcde4d6e66f7441dcdcbbed46e652"
+  "c8015948b6eaefde5eaa3862f2fe5ce0245fcde4d6e66f7441dcdcbbed46e652",
+  "e5e682e32c2956c8bc06315c51d500b039a3e26bdf1665aa4fdd3949a5f20fa1"
  ],
  "contract.md": [
   "b55572f027b0a5b5c6e17c969a1403c5ceeda1396f6cf1b15ed6aa7b9fbf7879"
  ],
  "package.json": [
-  "d62bbec85e0829be50ce5d7e490e6c466798db5e8c30c5e1e752c925c86c2b3c"
+  "d62bbec85e0829be50ce5d7e490e6c466798db5e8c30c5e1e752c925c86c2b3c",
+  "9e9122ed776ce694c577bd4c9ead674fb11288e9f25582d43289bd65703c3201"
  ],
  "pnpm-lock.yaml": [
   "918b2c5f0ee9de87f43b47a6cd2c4592ac833f41f064da58fdc40a3503eded82"
  ],
  "pnpm-workspace.yaml": [
-  "27b336209bd8b917cefb2a3f8c97fb893829ce96cd2ec58ddc952a26080b0672"
+  "27b336209bd8b917cefb2a3f8c97fb893829ce96cd2ec58ddc952a26080b0672",
+  "c263403a8951b4e00ccbc64cbb017d8da2ef508c7fd85b19c36109dff63fb309"
+ ],
+ "scripts/architecture.cjs": [
+  "f862d3759e5665e11d7ab3e2b3a24e070d3bada977d9c50a4b60da77096b3d82"
  ],
  "scripts/check-casts.mjs": [
   "09e1428b7e92d3283a0cf97aebaa940e06dc8d617329e27f394275722e0cbb3a",
   "90ee3ae7480b10c56a1364ba4fdccc2efe14bff9f906539b5265b6d439bfd911"
  ],
  "scripts/check-file-names.mjs": [
-  "b2ef9abb3719a7f985d7ae2dc018c7cef9ca7fbaf0d8e9e4fa52af8ffde4702f"
+  "b2ef9abb3719a7f985d7ae2dc018c7cef9ca7fbaf0d8e9e4fa52af8ffde4702f",
+  "23b6c050955f5bcbd0a2ae5d4deb2784acd118ed9f6619d123b82e12384147e1"
+ ],
+ "src/modules/module-map.json": [
+  "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+ ],
+ "src/shared/http.spec.ts": [
+  "11fec09bf64f1fdd8b56b963fd059938f3697681e5f18f6099de2a654c138b14"
+ ],
+ "src/shared/http.ts": [
+  "c076b7ec6558a1b46487a7b0c996953760acb4aaf01dd1161c354b91e421a939"
+ ],
+ "src/shared/identifier.spec.ts": [
+  "29e40f0fc2dadbde88deb0709ea2d0799b4f0ea4249cc358ef6d604be838faa4"
+ ],
+ "src/shared/identifier.ts": [
+  "cce7bd83ef56e1245088c9561e994194f8bd37f15c21df294a65de38e399cd29"
  ],
  "src/shared/predicates/is-missing.predicate.spec.ts": [
   "7d455ba83dcbd99e6a1f2d470844a54ecb056649437dde3481a45c06912a2ea9"
@@ -31,13 +53,29 @@
  "src/shared/predicates/is-missing.predicate.ts": [
   "719553d4bd89ec4889892df3bdf9698aa2c2f4406ae86e58977ce986318bf1e7"
  ],
+ "src/shared/result.spec.ts": [
+  "e8156eea774aa71998993d98e8392fa59e723b19d66b559bd2da296d0c145391"
+ ],
+ "src/shared/result.ts": [
+  "5d7cc4053c2f65b8d3e68303afaa1d2766c56aca768858400b37091d5a595ef1"
+ ],
  "src/shared/results/result.type.spec.ts": [
   "03a3b35c2289ca176e6277e6c12701611fbbd19c88c4f054adca67774992a9f0"
  ],
  "src/shared/results/result.type.ts": [
   "7023ce8d1fca6142bcf1d9438f8e06a238d06468f23e28d429ad749d59537f6d"
  ],
+ "src/shared/words.spec.ts": [
+  "eb8d01404af7b3404f90e70326fa852ebe11be4cb6f593b1bbee6b3228506f88"
+ ],
+ "src/shared/words.ts": [
+  "94a2ab156af664809afcce2892fc8de21928a775ecd27afe46cf5d01cd0e724e"
+ ],
  "tsconfig.json": [
-  "7c86aa4554e493a6b32a407340e365547e80d2d9e0075d5980175b9cdcb2ac18"
+  "7c86aa4554e493a6b32a407340e365547e80d2d9e0075d5980175b9cdcb2ac18",
+  "b0a224beeb8b64d67fe3a158d7518eeb84e77933a7048c421a622bd0db50f220"
+ ],
+ "vitest.config.ts": [
+  "e77a9348cecb98fb11597c28a00f4470a50a01b1e042215b0dda6624da948a03"
  ]
 }
