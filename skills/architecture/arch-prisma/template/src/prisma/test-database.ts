@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { parseEnv, promisify } from "node:util";
 import pg from "pg";
-import { afterAll, beforeAll } from "vitest";
+import { afterAll, beforeAll, beforeEach } from "vitest";
 import { databaseThrough, type Database } from "./database";
 
 // Why: only this one value. A test must never know the DATABASE_URL that may stand beside it.
@@ -23,7 +23,7 @@ type FreshDatabase = {
   migrateTo(folder: string): Promise<void>;
 };
 
-/** Gives the test file that calls it a new database and drops it afterwards. All migrations have run, or those up to and with `folder`. */
+/** Gives the test file that calls it a new database, whose tables are empty at the start of every test, and drops it afterwards. All migrations have run, or those up to and with `folder`. */
 export function freshDatabase(folder?: string): FreshDatabase {
   const url = new URL(SERVER);
   url.pathname = `test_${randomUUID().replaceAll("-", "")}`;
@@ -32,6 +32,12 @@ export function freshDatabase(folder?: string): FreshDatabase {
   let database: Database | undefined;
   let pool: pg.Pool | undefined;
 
+  // Why: a test that needs what an earlier one has stored fails as soon as it runs alone.
+  const emptyTables = async () => {
+    const tables = await pool?.query("select string_agg(format('%I.%I', schemaname, tablename), ', ') as names from pg_tables where schemaname not in ('pg_catalog', 'information_schema', 'prisma')");
+    if (tables?.rows[0].names) await pool?.query(`truncate ${tables.rows[0].names} restart identity cascade`);
+  };
+
   beforeAll(async () => {
     await onServer(`create database ${name}`);
     await migrate(folder === undefined ? [] : ["--to", folder]);
@@ -39,6 +45,8 @@ export function freshDatabase(folder?: string): FreshDatabase {
     pool.on("connect", turnRowsRound);
     database = databaseThrough({ pg: pool });
   }, 60_000);
+
+  beforeEach(emptyTables);
 
   afterAll(async () => {
     await database?.close();

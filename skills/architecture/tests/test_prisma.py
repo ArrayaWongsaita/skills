@@ -187,6 +187,37 @@ def test_prisma_outside_its_folders_is_reported(project, line):
     assert code != 0 and "letters.adapter.ts" in out, out
 
 
+# type -> the column or field that the message has to name, or None when it compiles
+STORED = {
+    "a thing of several kinds with checked values": ("Sale", 'Common & ({ readonly status: "paid"; readonly receipt: string } | { readonly status: "paying" })', None),
+    "a thing with its children": ("Show", "{ readonly id: string; readonly priceSatang: Satang; readonly sales: readonly Common[] }", None),
+    "a field that has no column": ("Sale", "Common & { readonly gift: boolean }", "gift"),
+    "a column of another type": ("Sale", "Common & { readonly receipt: number | null }", "receipt"),
+    "a column that may be empty although every kind has the field": ("Sale", "Common & { readonly receipt: string }", "receipt"),
+}
+
+
+def test_a_row_is_given_back_only_as_a_thing_that_fits_its_columns(project):
+    folder = project / TICKETS / "infrastructure/prisma"
+    for number, (table, thing, _) in enumerate(STORED.values()):
+        rows = f"database.orm.tickets.{table}" + ('.include("sales")' if table == "Show" else "")
+        (folder / f"stored-{number}.adapter.ts").write_text(f"""import {{ allStoredAs, storedAs, type Database }} from "../../../../prisma/database";
+
+type Satang = number & {{ readonly measures: "satang" }};
+type Common = {{ readonly id: string; readonly buyerId: string; readonly priceSatang: Satang }};
+type Thing = {thing};
+
+export const one = async (database: Database): Promise<Thing | null> => storedAs<Thing>(await {rows}.first());
+export const all = async (database: Database): Promise<readonly Thing[]> => allStoredAs<Thing>(await {rows}.all());
+export const common = (thing: Common) => thing;
+""", encoding="utf-8")
+    _, out = run(project, "node_modules/.bin/tsc", "--noEmit", "--pretty", "false")
+    for number, (name, (_, _, missing)) in enumerate(STORED.items()):
+        errors = re.findall(rf"stored-{number}\.adapter\.ts\((\d+),.*?(?=\nsrc|\Z)", out, re.DOTALL)
+        assert errors == ([] if missing is None else ["7", "8"]), f"{name}: {out}"
+        assert missing is None or f"'{missing}'" in out, f"{name}: {out}"
+
+
 def test_types_that_were_not_emitted_are_reported(project):
     replace(project, "src/prisma/contract.d.ts", "seats", "seatsGone")
     code, out = run(project, "node_modules/.bin/vitest", "run", TABLE_CHECKS)
@@ -353,6 +384,7 @@ SAFEGUARDS = {
     "the end of a dead program": (DATABASE, "'10s'", "'0'", "whose program is gone"),
     "the order of the events": (STORE, ".orderBy((event) => event.position.asc())", "", "in the order in which they happened"),
     "the receipt that a sale has lost": (STORE, "{ receipt: null, ...sale }", "sale", "takes the receipt away"),
+    "tables that are emptied": ("src/prisma/test-database.ts", "beforeEach(emptyTables);", "", "begins with empty tables"),
     "rows that are turned round": ("src/prisma/test-database.ts", 'pool.on("connect", turnRowsRound);', "", "turns rows round"),
 }
 

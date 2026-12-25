@@ -34,6 +34,21 @@ export async function aloneWith<Answer>(database: Database, names: readonly stri
   });
 }
 
+/** Gives back what `save` has written. A field of the thing without a column that fits it does not compile. */
+export function storedAs<Thing>(row: RowOf<Thing> | null): Thing | null {
+  return row as Thing | null;
+}
+
+export function allStoredAs<Thing>(rows: readonly RowOf<Thing>[]): readonly Thing[] {
+  return rows as readonly Thing[];
+}
+
+/** A row has the fields of every kind of the thing: plain, and `null` where one kind has no such field. */
+type RowOf<Thing> = { readonly [Name in FieldNames<Thing>]: ColumnOf<Thing, Name> };
+type FieldNames<Thing> = Thing extends unknown ? keyof Thing : never;
+type ColumnOf<Thing, Name> = Thing extends unknown ? (Name extends keyof Thing ? Plain<Thing[Name]> : null) : never;
+type Plain<Value> = Value extends string ? string : Value extends number ? number : Value extends bigint | boolean | Date | null ? Value : Value extends readonly (infer Item)[] ? readonly Plain<Item>[] : RowOf<Value>;
+
 async function run(transaction: Transaction, statement: ReturnType<Transaction["raw"]["sql"]>): Promise<void> {
   await transaction.execute(statement.affectedCount().build());
 }

@@ -100,6 +100,13 @@ it("saves a sale whole, and takes the receipt away from one that has none any mo
   await expect(save(withoutColumn)).rejects.toThrow("isGift");
 });
 
+it("begins with empty tables, whatever the tests before have stored", async () => {
+  const { Show, Sale, Event } = fresh.database.orm.tickets;
+  expect([await Show.all(), await Sale.all(), await Event.all()]).toEqual([[], [], []]);
+  await Event.create({ content: { kind: "first" } });
+  expect(await Event.all()).toMatchObject([{ position: 1 }]);
+});
+
 it("turns rows round that no query has put in an order, so that a test notices a forgotten one", async () => {
   await addShow("rows");
   for (const number of [1, 2, 3]) await fresh.database.orm.tickets.Sale.create(saleRow(`row-${number}`, "rows"));

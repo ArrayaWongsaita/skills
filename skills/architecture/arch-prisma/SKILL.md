@@ -76,7 +76,7 @@ namespace tickets {
 ```typescript
 // src/modules/tickets/infrastructure/prisma/sales.adapter.ts
 import { isAccepted } from "#shared/result";
-import { aloneWith, type Database, type Transaction } from "../../../../prisma/database";
+import { allStoredAs, aloneWith, storedAs, type Database, type Transaction } from "../../../../prisma/database";
 import type { Sales } from "../../application/tickets.ports";
 import type { BuyerAtShow, BuyerId, PayingSale, Sale, SaleChange, ShowId, TicketsEvent } from "../../domain/sale.entity";
 
@@ -91,10 +91,10 @@ export function prismaSales(database: Database): Sales {
         return decision;
       }),
     async saleOf(saleId) {
-      return (await Sale.where({ id: saleId }).first()) as Sale | null;
+      return storedAs<Sale>(await Sale.where({ id: saleId }).first());
     },
     async unfinishedSales() {
-      return (await Sale.where({ status: "paying" }).all()) as readonly PayingSale[];
+      return allStoredAs<PayingSale>(await Sale.where({ status: "paying" }).all());
     },
     async unpublishedEvents() {
       const rows = await Event.orderBy((event) => event.position.asc()).all();
@@ -110,7 +110,7 @@ async function find(transaction: Transaction, showId: ShowId, buyerId: BuyerId):
   const { Show, Sale } = transaction.orm.tickets;
   const show = await Show.where({ id: showId }).first();
   const { seatsTaken } = await Sale.where({ showId }).where((sale) => sale.status.neq("declined")).aggregate((sales) => ({ seatsTaken: sales.count() }));
-  const salesOfBuyer = (await Sale.where({ showId, buyerId }).all()) as readonly Sale[];
+  const salesOfBuyer = allStoredAs<Sale>(await Sale.where({ showId, buyerId }).all());
   return { show, seatsTaken, salesOfBuyer };
 }
 
@@ -122,10 +122,10 @@ async function save(transaction: Transaction, { sale, events }: SaleChange): Pro
 }
 ```
 
-- **Every name in `about` goes to `aloneWith`,** and everything that is read there hangs on one of these names. A request that changes the same rows under other names does not wait.
+- **Every thing that `about` names goes to `aloneWith`,** and everything that is read there hangs on one of them. A request that changes the same rows under other names does not wait. What only narrows the search, such as a day, is no name.
+- **`find` reads what can still change the answer,** such as the sales that hold a seat, and not all that the buyer has ever bought: the others wait for it, and the rows grow for years.
 - Inside `aloneWith` use only `transaction`, never `database`: each one that waits keeps a connection, and when all are taken, a query outside the transaction waits for ever. Never catch an error there: after the first one PostgreSQL stores nothing, so `aloneWith` throws.
-- **A thing is saved whole and read whole.** Its columns have the names of its fields. What only some kinds of it have stands in front with `null`, `{ receipt: null, ...sale }`, so that a thing which loses it also loses it in the table. Reading is a cast, `as Sale`: only `save` writes these rows, and what it writes is a `Sale`. Do not copy field by field, and do not send a row through the `…From` functions again: a rule that becomes stricter would make old rows unreadable.
-- A field without a column compiles, and Prisma refuses it at the first save. So a test has to save each kind of a thing once.
+- **A thing is saved whole and read whole.** Its columns have the names of its fields. What only some kinds of it have stands in front with `null`, `{ receipt: null, ...sale }`, so that a thing which loses it also loses it in the table. `storedAs<Sale>(row)` gives it back, because only `save` writes these rows, and a field without a column that fits it does not compile. Do not copy field by field, and do not send a row through the `…From` functions again: a rule that becomes stricter would make old rows unreadable.
 
 ## 4. Which way to read
 
@@ -219,36 +219,36 @@ import { createTickets } from "./tickets.public-api";
 
 const fresh = freshDatabase();
 
-async function boxOfficeFor(showId: string, seats: number) {
-  await fresh.database.orm.tickets.Show.create({ id: showId, title: showId, seats, priceSatang: 10_000 });
+async function boxOfficeWith(seats: number) {
+  await fresh.database.orm.tickets.Show.create({ id: "opera", title: "Opera", seats, priceSatang: 10_000 });
   const charged = new Set<string>();
   const published: string[] = [];
   const tickets = createTickets({
     sales: prismaSales(fresh.database),
     payments: { charge: async ({ reference }) => (charged.add(reference), accept(`receipt-${reference}`)) },
-    listeners: { "seat-sold": async ({ showId }) => void published.push(showId) },
+    listeners: { "seat-sold": async ({ buyerId }) => void published.push(buyerId) },
     ids: { nextSaleId: randomUUID },
   });
   return { tickets, charged, published };
 }
 
 it("sells the last seat to one of twenty who ask at once, and charges nobody else", async () => {
-  const { tickets, charged } = await boxOfficeFor("opera", 1);
+  const { tickets, charged } = await boxOfficeWith(1);
   const answers = await Promise.all(Array.from({ length: 20 }, (_, number) => tickets.buySeat({ showId: "opera", buyerId: `buyer-${number}` })));
   expect([answers.filter(isAccepted).length, charged.size]).toEqual([1, 1]);
 });
 
 it("sells one seat to a buyer who asks twenty times at once, and tells it once", async () => {
-  const { tickets, charged, published } = await boxOfficeFor("circus", 5);
-  const answers = await Promise.all(Array.from({ length: 20 }, () => tickets.buySeat({ showId: "circus", buyerId: "ann" })));
+  const { tickets, charged, published } = await boxOfficeWith(5);
+  const answers = await Promise.all(Array.from({ length: 20 }, () => tickets.buySeat({ showId: "opera", buyerId: "ann" })));
   await tickets.publishEvents();
-  expect([answers.filter(isAccepted).length, charged.size, published.filter((id) => id === "circus").length]).toEqual([20, 1, 1]);
+  expect([answers.filter(isAccepted).length, charged.size, published]).toEqual([20, 1, ["ann"]]);
 });
 ```
 
-- `freshDatabase()` builds a database for this test file with the migrations, and drops it at the end. A run that is stopped halfway leaves one named `test_…` behind, which nothing reads. A test of the host gives it `fresh.url`.
+- `freshDatabase()` builds a database for this test file with the migrations, and drops it at the end. Every test begins with empty tables, so it stores what it needs, also what a migration has put in. A run that is stopped halfway leaves a database named `test_…` behind, which nothing reads. A test of the host gives it `fresh.url`.
 - On a real database nobody knows which of two requests wins. Count: one accepted, one charge. Do not expect the first one to win, or an id that the winner has made.
-- PostgreSQL promises no order without `orderBy`, but mostly gives the rows as they came in, so a forgotten one is found late. `fresh.database` turns such rows round. A list that comes back the wrong way in a test needs an `orderBy`.
+- PostgreSQL promises no order without `orderBy`, but mostly gives the rows as they came in, so a forgotten one is found late. `fresh.database` turns such rows round. A list that comes back the wrong way in a test needs an `orderBy`. Two rows can have the same moment, so "who came first" is a number that only goes up, like the `position` of an event.
 - An adapter has a `.spec` of its own only for its queries. Test a list with rows, one without rows, and one of something that does not exist.
 
 ## 7. Change a table
