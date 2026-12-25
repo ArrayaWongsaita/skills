@@ -6,7 +6,7 @@ export const bodyIsNotJson = { reason: "body-is-not-json" };
 export const somethingBroke = { reason: "something-broke" };
 
 export function refusalBody({ reason, details }: Rejected<string>) {
-  return { reason, ...details };
+  return { ...details, reason };
 }
 
 export function fieldsOf(body: unknown): Readonly<Record<string, unknown>> {

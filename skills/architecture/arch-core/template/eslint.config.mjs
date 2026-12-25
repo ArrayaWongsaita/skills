@@ -3,9 +3,10 @@ import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
 import house from "./scripts/house-rules.mjs";
 
-const DOMAIN = "src/modules/*/domain/**/*.ts";
-const APPLICATION = "src/modules/*/application/**/*.ts";
+const DOMAIN = "src/{modules/*/domain/**/*,shared/*.value}.ts";
+const APPLICATION = "src/{modules/*/application/**/*,shared/*.ports}.ts";
 const USE_CASES = "src/modules/*/application/**/*.use-case.ts";
+const VIEWS = "src/modules/*/application/**/*.view.ts";
 const TESTS = ["**/*.spec.ts", "test/**/*.ts"];
 
 const avoid = (selector, message) => ({ selector, message });
@@ -19,32 +20,35 @@ const wordsOverSymbols = [
   avoid("BinaryExpression > Literal[value='undefined']", "Write isMissing(...) or isPresent(...)."),
   avoid("BinaryExpression > Literal[raw=/^(true|false)$/]", "Write the condition itself, or not(...)."),
   avoid("ConditionalExpression", "Write one if per branch instead of '? :'."),
-  avoid("LogicalExpression[operator='??']", "Ask isMissing(...) and name the default."),
+  avoid("LogicalExpression[operator='??'], AssignmentExpression[operator='??=']", "Ask isMissing(...) and name the default."),
   avoid("ChainExpression", "Ask isMissing(...) first instead of '?.'."),
   avoid("LogicalExpression[operator='||'] > LogicalExpression[operator='&&'], LogicalExpression[operator='&&'] > LogicalExpression[operator='||']", "Give each group of conditions its own name."),
   avoid("IfStatement > LogicalExpression.test", "Give the condition a name."),
   avoid("ForStatement, ForInStatement, WhileStatement, DoWhileStatement", "Write for...of, or a named list function."),
-  avoid(":function > Identifier > TSTypeAnnotation > TSBooleanKeyword", "A true/false argument says nothing where it is called: name it in an object, or write two functions."),
+  avoid(":not(VariableDeclarator) > Identifier > TSTypeAnnotation > TSBooleanKeyword, :function > AssignmentPattern > Literal.right[raw=/^(true|false)$/]", "A true/false argument says nothing where it is called: name it in an object, or write two functions."),
 ];
 
 const coreStaysPure = [
+  avoid("ClassDeclaration, ClassExpression", "Write a readonly type and functions that return a new value."),
+  avoid(":matches(Program, ExportNamedDeclaration) > VariableDeclaration[kind!='const']", "Keep nothing between two calls: take the value as an argument and return the new one."),
   avoid("ThrowStatement", "Return reject(...). Only the outer layers throw, when something is broken."),
-  avoid("NewExpression[callee.name='Date'][arguments.length=0]", "Take the time from the clock port and pass it in."),
+  avoid("NewExpression[callee.name='Date'][arguments.length=0], CallExpression[callee.name='Date']", "Take the time from the clock port and pass it in."),
   avoid("MemberExpression[object.name='Date'][property.name='now']", "Take the time from the clock port and pass it in."),
   avoid("MemberExpression[object.name='Math'][property.name='random']", "Take it from a port and pass it in."),
 ];
 
 const domainOnlyDecides = [
   avoid("AwaitExpression, :function[async=true], TSTypeReference > Identifier[name='Promise']", "The domain decides, it never waits: load the data in the use case."),
-  avoid("ClassDeclaration", "Write a readonly type and functions that return a new value."),
-  avoid("AssignmentExpression > MemberExpression.left, UpdateExpression > MemberExpression", "Return a new value instead of changing this one."),
+  avoid("AssignmentExpression > MemberExpression.left, UpdateExpression > MemberExpression, UnaryExpression[operator='delete'], CallExpression[callee.object.name='Object'][callee.property.name='assign']", "Return a new value instead of changing this one."),
+  avoid("CallExpression[callee.property.name=/^set(UTC)?(Date|FullYear|Month|Hours|Minutes|Seconds|Milliseconds|Time)$/]", "Make a new Date instead of changing this one."),
   avoid("TSPropertySignature:not([readonly=true])", "Mark the field readonly."),
+  avoid(":matches(TSArrayType, TSTupleType, TSTypeReference[typeName.name=/^(Array|Map|Set)$/]):not(TSTypeOperator[operator='readonly'] > *):not(VariableDeclarator > Identifier > TSTypeAnnotation *)", "Write readonly before the list, or use ReadonlyMap or ReadonlySet."),
 ];
 
 const NO_PROMISE = "[returnType.typeAnnotation.typeName.name!='Promise']";
 const useCaseOnlyCoordinates = [
   avoid(`ExportNamedDeclaration > FunctionDeclaration${NO_PROMISE}, ExportNamedDeclaration > VariableDeclaration > VariableDeclarator > :function.init${NO_PROMISE}`, "Return a promise, so that a database or another server fits behind the ports."),
-  avoid("BinaryExpression, LogicalExpression", "A use case does not calculate or compare: move this to a named function in domain/."),
+  avoid("BinaryExpression, LogicalExpression, AssignmentExpression[operator!='='], UpdateExpression, UnaryExpression[operator=/^[-+~]$/]", "A use case does not calculate or compare: move this to a named function in domain/."),
   avoid("Literal[raw=/^[0-9]/]", "A number here is a business rule: name it in domain/."),
 ];
 
@@ -70,12 +74,13 @@ export default defineConfig(
       "max-params": ["error", { max: 3 }],
       "max-depth": ["error", { max: 2 }],
       "id-length": ["error", { min: 2 }],
-      "no-restricted-globals": ["error", ...globalsTheCoreCannotTouch],
+      "no-restricted-globals": ["error", { globals: globalsTheCoreCannotTouch, checkGlobalObject: true }],
       "no-restricted-syntax": ["error", ...wordsOverSymbols, ...coreStaysPure],
     },
   },
   { files: [DOMAIN], ignores: TESTS, rules: { "no-restricted-syntax": ["error", ...wordsOverSymbols, ...coreStaysPure, ...domainOnlyDecides] } },
-  { files: [USE_CASES], ignores: TESTS, rules: { "house/use-cases-return-plain-data": "error", "@typescript-eslint/explicit-module-boundary-types": "error", "no-restricted-syntax": ["error", ...wordsOverSymbols, ...coreStaysPure, ...useCaseOnlyCoordinates] } },
+  { files: [USE_CASES, VIEWS], ignores: TESTS, rules: { "house/only-plain-data-leaves": "error" } },
+  { files: [USE_CASES], ignores: TESTS, rules: { "house/use-cases-export-one-function": "error", "@typescript-eslint/explicit-module-boundary-types": "error", "no-restricted-syntax": ["error", ...wordsOverSymbols, ...coreStaysPure, ...useCaseOnlyCoordinates] } },
   {
     ...cspell.recommended,
     files: [DOMAIN, APPLICATION],

@@ -5,6 +5,7 @@ import architecture from "./architecture.cjs";
 
 const MODULE = "src/modules/<module>";
 const PLAIN_SHARED = ["words", "result", "identifier", "http"];
+const NO_FOLDER = "no file belongs in this folder";
 const CODE = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"];
 
 function placesOf(modules, stacks) {
@@ -24,7 +25,7 @@ function placesOf(modules, stacks) {
 
 function filesIn(folder) {
   return readdirSync(folder, { withFileTypes: true })
-    .filter((entry) => !entry.name.startsWith("."))
+    .filter(({ name }) => !name.startsWith(".") && name !== "__snapshots__")
     .flatMap((entry) => (entry.isDirectory() ? filesIn(join(folder, entry.name)) : [join(folder, entry.name)]));
 }
 
@@ -39,7 +40,11 @@ function problemWith(file, places, ownFolders) {
   }
   const folder = dirname(file).replace(/^src\/modules\/[^/]+/, MODULE);
   const place = places.find((one) => one.folder === folder);
-  if (!place) return `no file belongs in this folder. A new stack registers itself in architecture/stacks/. The folders are ${[...places.map((one) => one.folder), ...ownFolders.map(([own]) => own)].join(", ")}`;
+  if (!place) return NO_FOLDER;
+  if (folder === MODULE) {
+    const door = `${file.split("/")[2]}.public-api`;
+    return [`${door}.ts`, `${door}.spec.ts`].includes(basename(file)) ? null : `only ${door}.ts belongs in this folder`;
+  }
   if (place.ofStack && isAsset) return null;
   const { kinds, names = [], ofStack } = place;
   const extension = ofStack ? "tsx?" : "ts";
@@ -55,6 +60,10 @@ try {
     const problem = problemWith(file, places, ownFolders);
     return problem ? [`${file}: ${problem}`] : [];
   });
+  if (problems.some((problem) => problem.endsWith(NO_FOLDER))) {
+    const folders = [...places.map(({ folder }) => folder), ...ownFolders.map(([folder]) => folder)];
+    problems.push(`Files belong in ${folders.join(", ")}. A new stack registers itself in architecture/stacks/.`);
+  }
   if (problems.length > 0) throw new Error(problems.join("\n"));
   console.log("file names ok");
 } catch (error) {

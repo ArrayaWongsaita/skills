@@ -5,7 +5,7 @@ const OWN = "^src/modules/$1";
 const FROM = "^src/modules/([^/]+)";
 const TESTS = "\\.spec\\.tsx?$";
 const PLAIN_SHARED = "^src/shared/(words|result|identifier|[^/]+\\.value)\\.ts$";
-const SHARED_PORTS = "^src/shared/shared\\.ports\\.ts$";
+const SHARED_PORTS = "^src/shared/[^/]+\\.ports\\.ts$";
 
 const forbid = (name, comment, from, to) => ({ name, comment, severity: "error", from, to });
 const outsideTests = (path) => ({ path, pathNot: TESTS });
@@ -13,10 +13,12 @@ const outsideTests = (path) => ({ path, pathNot: TESTS });
 const coreRules = [
   forbid("domain-knows-only-domain", "Pass what the rule needs as an argument. The use case gets it from a port.",
     outsideTests(`${FROM}/domain/`), { pathNot: [`${OWN}/domain/`, PLAIN_SHARED, SHARED_PORTS] }),
+  forbid("values-know-no-entity", "Give the value only what it needs, or move this to a rule.",
+    { path: "\\.value\\.ts$" }, { path: "\\.entity\\.ts$" }),
   forbid("application-knows-only-domain-and-ports", "Describe what the use case needs in <module>.ports.ts. An adapter in infrastructure/ provides it.",
     outsideTests(`${FROM}/application/`), { pathNot: [`${OWN}/(application|domain)/`, PLAIN_SHARED, SHARED_PORTS] }),
-  forbid("use-cases-do-not-call-each-other", "Move the step that both need to a rule in domain/.",
-    { path: "\\.use-case\\.ts$" }, { path: "\\.use-case\\.ts$" }),
+  forbid("use-cases-do-not-call-each-other", "Move the decision that both need to a rule in domain/. Each use case loads its own data through the ports.",
+    { path: "\\.use-case\\.ts$" }, { path: "\\.use-case\\.ts$", dependencyTypesNot: ["type-only"] }),
   forbid("public-api-shows-only-the-application", "Show a view from application/ instead of a domain type.",
     outsideTests(`${FROM}/[^/]+\\.public-api\\.ts$`), { pathNot: [`${OWN}/application/`, PLAIN_SHARED] }),
 ];
@@ -56,10 +58,10 @@ function rulesOf({ name, skill, layer, packages, ownFolders }) {
   const home = [`^src/modules/[^/]+/${layer}/${name}/`, `^src/hosts/${name}-`, `^src/shared/${name}-responses\\.ts$`, ...folders];
   const outside = { path: "^src/", pathNot: [...home, ...(layer === "infrastructure" ? ["^src/hosts/"] : []), TESTS] };
   const packagePaths = packages.map((one) => (one.startsWith("node:") ? `^(${one}|${one.slice(5)})$` : `node_modules/(@types/)?${one}/`));
-  const advice = `The skill ${skill} says how to do this.`;
-  const rules = [forbid(`nothing-else-relies-on-${name}`, advice, outside, { path: home })];
-  if (packages.length > 0) rules.push(forbid(`${name}-packages-stay-in-its-folders`, advice, outside, { path: packagePaths }));
-  if (folders.length > 0) rules.push(forbid(`${name}-folders-only-connect`, advice, { path: folders }, { path: "^src/", pathNot: [...home, "^src/shared/"] }));
+  const advise = (advice) => `${advice} The skill ${skill} says more.`;
+  const rules = [forbid(`nothing-else-relies-on-${name}`, advise("Move what others need to application/ or src/shared/."), outside, { path: home })];
+  if (packages.length > 0) rules.push(forbid(`${name}-packages-stay-in-its-folders`, advise(`Use the package in ${layer}/${name}/, and pass on plain data.`), outside, { path: packagePaths }));
+  if (folders.length > 0) rules.push(forbid(`${name}-folders-only-connect`, advise(`Import src/hosts/${name}-<system>.host.ts, ${layer}/${name}/ or src/shared/.`), { path: folders }, { path: "^src/", pathNot: [...home, "^src/shared/"] }));
   return rules;
 }
 

@@ -32,7 +32,8 @@ function moduleMap() {
     if (unknown) throw new Error(`${MODULE_MAP}: "${name}" uses "${unknown}", which the map does not list`);
   }
   for (const entry of readdirSync(MODULES, { withFileTypes: true })) {
-    if (entry.isDirectory() && !names.includes(entry.name)) throw new Error(`${MODULE_MAP} does not list the module "${entry.name}"`);
+    const isModule = entry.isDirectory() && !entry.name.startsWith(".");
+    if (isModule && !names.includes(entry.name)) throw new Error(`${MODULE_MAP} does not list the module "${entry.name}"`);
   }
   names.forEach((name) => assertNoCircle(map, name));
   return map;

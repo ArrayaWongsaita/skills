@@ -36,6 +36,10 @@ describe("asking a module over HTTP", () => {
     expect(await askApi("POST", await apiThatAnswers(409, JSON.stringify(refusalBody(refusal))))).toEqual(refusal);
   });
 
+  it("keeps the reason of a refusal that also has a detail named reason", () => {
+    expect(refusalBody(reject("order-is-locked", { reason: "audit" }))).toEqual({ reason: "order-is-locked" });
+  });
+
   it("throws, naming the address and the status, when the other side is broken or does not answer in JSON", async () => {
     await expect(askApi("GET", await apiThatAnswers(500, '{"reason":"something-broke"}'))).rejects.toThrow(/GET http.* answered 500/);
     await expect(askApi("GET", await apiThatAnswers(502, "<html>Bad gateway</html>"))).rejects.toThrow(/answered 502/);

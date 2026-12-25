@@ -2,7 +2,7 @@
 
 Contract version: 1.0.0
 
-The rules that every architecture skill relies on. `pnpm check` tests each rule that a tool can test, and its messages say what to do instead.
+The rules that every architecture skill relies on. `pnpm check` tests them as far as a tool can; Limits says what it does not see.
 
 ## Layout
 
@@ -44,22 +44,24 @@ Every file ends with its kind, and a folder accepts only the kinds in this table
 | `infrastructure/` | `.contract`: the tests every store must pass, as a function that the test of each adapter calls |
 | `presentation/http/` | `.http` `.client` |
 | `presentation/<stack>/` | the kinds in the stack's registration file |
-| `<module>/` | `.public-api` |
+| `<module>/` | `.public-api`, named after the module and the only file there |
 | `src/hosts/` | `.modules` `.host` |
 | `src/shared/` | `.value` `.ports` `.adapters`, and the files `words`, `result`, `identifier`, `http` and `<stack>-responses` |
 
-`.spec` may follow any kind. Files ending in `.tsx`, stylesheets and images belong only in the folders of a stack.
+`.spec` may follow any kind, and vitest may keep its `__snapshots__/` beside a test. Files ending in `.tsx`, stylesheets and images belong only in the folders of a stack.
 
 ## Rules
 
-The core is `domain/` and `application/`. The other layers follow the rules about imports and file names only.
+The core is `domain/` and `application/`, with two kinds of file from `src/shared/`: `.value`, which follows the rules of `domain/`, and `.ports`. Everything else follows the rules about imports and file names only.
 
 | Where | Rule |
 |---|---|
-| `domain/` | Imports only itself, `words`, `result`, `identifier`, `.value` files and `shared.ports`. Decides and never waits: no `async`, no class, no changed value, every field `readonly` |
+| `domain/` | Imports only itself and, from `src/shared/`, `words`, `result`, `identifier`, `.value` and `.ports` files. A `.value` file imports no entity. Decides and never waits: no `async`, no changed value, every field and list `readonly` |
 | `application/` | Imports what the domain may import, the domain and its own files. No use case calls another use case |
 | A use case | One exported function `(request, needs)`, with its request type and its rejections in the same file. No operator and no number: they belong in the domain. Its return type is written out, is a promise, and holds no domain type |
+| A view | Plain data: no domain type and no `Date` |
 | A port | What loads, saves or calls something returns a promise, so that a database or another server fits behind it. A clock and an id source answer at once |
+| The core | No class, and no value that is kept between two calls |
 | The core | No `throw`, clock, randomness, network, `process`, console or timer: ask for it through a port |
 | The core | No `!`, `!==`, comparison with `null`, `undefined`, `true` or `false`, comparison inside `not(...)`, `? :`, `??`, `?.`, mixed `&&` and `\|\|`, unnamed compound `if`, counting loop, or true/false parameter |
 | The core | Whole words in names, and no import renamed with `as`. At most 3 parameters and 2 levels of nesting |
@@ -75,7 +77,7 @@ The core is `domain/` and `application/`. The other layers follow the rules abou
 - An expected refusal is data: `accept(value)` or `reject("reason", details)`, checked with `isAccepted` and `isRejected`. Something broken is thrown, and only outside the core.
 - Conditions are words: `isMissing`, `isPresent`, `isBlank`, `isEmpty`, `not`.
 - `identifierFrom<"Customer">(text)` makes an identifier, or `null` from blank text.
-- A module gives out plain data from `.view.ts` files, never an entity. Plain data is what JSON can carry, so that the same door works over HTTP: a moment leaves as ISO text.
+- A module gives out plain data from `.view.ts` files, never a domain type. Plain data is what JSON can carry, so that the same door works over HTTP: a moment leaves as ISO text.
 
 ## Stacks
 
@@ -85,13 +87,13 @@ A stack connects by adding files: its registration, `src/shared/<stack>-response
 
 | Field | Meaning |
 |---|---|
-| `skill` | the skill that teaches this stack |
+| `skill` | the skill that teaches this stack, or the project's own document about it |
 | `layer` | `presentation` or `infrastructure` |
 | `packages` | npm packages that only this stack's folders may import; a host may also open a database package |
 | `kinds` | the file kinds of `<layer>/<stack>/` |
 | `ownFolders` | optional: folders under `src/` that the framework insists on, each with the names of its code files |
 
-Nothing outside a stack relies on its files, and its own folders only connect: they import hosts, shared files and the stack's presentation.
+Nothing outside a stack relies on its files, and its own folders only connect: they import the stack's own hosts, its presentation and shared files.
 
 ## HTTP
 
@@ -104,5 +106,7 @@ Every HTTP stack gives the same answers. `presentation/http/<module>.http.ts` ho
 | something broke | 500, `something-broke`, and nothing about the cause |
 
 ## Limits
+
+`pnpm check` reads names, imports and syntax, not meaning. It does not see a use case in the wrong module, a local list or a constant that is changed (`push`, `sort`, `set`), a type alias or `any` that hides a domain type, an entity returned where its view is expected (it leaves with all its fields), or a type guard that takes the place of a cast.
 
 Not solved by this contract: a crash between charging and saving, concurrent stock reservation, and a unit of work across aggregates. Say so when a design meets one, and choose a handling. The rules are the owner's house style; no experiment shows that this architecture is better than another.

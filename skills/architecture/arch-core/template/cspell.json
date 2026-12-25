@@ -5,6 +5,6 @@
   "allowCompoundWords": false,
   "dictionaryDefinitions": [{ "name": "project-words", "path": "./architecture/words.txt", "addWords": true }],
   "dictionaries": ["project-words", "!typescript", "!node", "!npm", "!softwareTerms", "!filetypes", "!companies", "!misc", "!fonts", "!html", "!css", "!aws", "!public-licenses", "!cryptocurrencies"],
-  "words": ["readonly"],
+  "words": ["readonly", "acos", "asin", "atan", "cbrt", "hypot", "trunc", "unshift"],
   "flagWords": ["calc", "amt", "qty", "prc", "msg", "num", "addr", "acct", "tmp", "cfg", "ctx", "idx", "btn", "desc", "prev", "curr", "param", "params", "args", "deps", "obj", "arr", "val"]
 }
