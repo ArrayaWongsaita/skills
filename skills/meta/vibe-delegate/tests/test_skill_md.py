@@ -31,7 +31,7 @@ def test_every_script_the_skill_names_exists(skill_md):
     assert all((SKILL_DIR / path).is_file() for path in named)
 
 
-@pytest.mark.parametrize("flag", ["--dir", "--out", "--resume", "--model", "--thinking", "--max-turns", "--max-price", "--timeout", "--status-file", "--detach"])
+@pytest.mark.parametrize("flag", ["--dir", "--out", "--resume", "--model", "--thinking", "--max-turns", "--max-price", "--timeout", "--status-file", "--detach", "--trust"])
 def test_every_flag_the_skill_shows_is_one_the_script_takes(skill_md, flag):
     assert flag in skill_md
     assert f'"{flag}"' in SCRIPT
@@ -63,3 +63,32 @@ def test_the_skill_stops_only_the_server_listening_on_a_port(skill_md):
 
 def test_the_skill_has_the_reporting_section(skill_md):
     assert "## Reporting problems with this skill" in skill_md
+
+
+def row(skill_md: str, needle: str) -> str:
+    return next(line for line in skill_md.splitlines() if line.startswith("|") and needle in line)
+
+
+def test_the_skill_says_agents_md_is_read_only_in_a_trusted_folder(skill_md):
+    message = skill_md.split("## The message")[1].split("\n## ")[0]
+    assert "only in a folder it trusts" in message and "--trust" in message
+    assert "inside the folder it was copied from" in skill_md
+
+
+def test_a_provider_failure_has_its_own_row_that_starts_a_new_session(skill_md):
+    line = row(skill_md, "cause=outcome-infrastructure_failure")
+    assert "partly done" in line and "new session" in line and "not `--resume`" in line
+
+
+def test_the_two_rounds_give_turn_limits_and_tell_the_planner_to_stop(skill_md):
+    rounds = skill_md.split("## Two rounds")[1].split("\n## ")[0]
+    assert "--max-turns 60" in rounds and "write the plan once" in rounds and "outcome-turn_limit" in rounds
+
+
+def test_long_work_is_split_and_a_stalled_turn_is_described(skill_md):
+    section = skill_md.split("## Long work")[1].split("\n## ")[0]
+    assert "new session" in section and "stalled" in section and "kill -TERM" in section
+
+
+def test_the_skill_knows_turbopack_does_not_follow_a_linked_node_modules(skill_md):
+    assert "next dev --webpack" in row(skill_md, "Could not find the Next.js package")

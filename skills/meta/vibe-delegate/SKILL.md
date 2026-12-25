@@ -13,7 +13,7 @@ All paths below are relative to this skill's base directory, written `<skill>/�
 
 Hand over a task that is bounded, that you can check with a command you run yourself (tests, a build, a file that must exist), and that is cheap to redo. Running another skill against a real model to see whether it holds up is a good fit.
 
-Keep a decision that belongs to the user, anything outside the project folder, a push or a merge, anything with secrets, and anything destructive. The script runs vibe with `--auto-approve`, which runs every tool call without asking, so use it only in a folder where everything vibe can do is acceptable: a scratch copy or a worktree, never the user's only copy.
+Keep a decision that belongs to the user, anything outside the project folder, a push or a merge, anything with secrets, and anything destructive. The script runs vibe with `--auto-approve`, which runs every tool call without asking, so use it only in a folder where everything vibe can do is acceptable: a scratch copy or a worktree, never the user's only copy. Do not put the copy inside the folder it was copied from: a worker there has written its files into the real project above it.
 
 ## Before the first run
 
@@ -26,7 +26,7 @@ Keep a decision that belongs to the user, anything outside the project folder, a
 ```bash
 python3 <skill>/scripts/vibe_turn.py --dir <project> --out <log> \
   [--resume <session-id>] [--model <alias>] [--thinking <level>] [--max-turns <n>] [--max-price <usd>] \
-  [--timeout 3600] [--status-file <file>] [--detach] "<message>"
+  [--trust] [--timeout 3600] [--status-file <file>] [--detach] "<message>"
 ```
 
 It runs `vibe -p` in `<project>` with `--auto-approve`, writes everything vibe prints to `<log>`, and prints one line: `status=<done|failed|timeout|cancelled> exit=<n> [cause=<cause>] [session=<id>] log=<path>`.
@@ -38,18 +38,28 @@ It runs `vibe -p` in `<project>` with `--auto-approve`, writes everything vibe p
 - **`--timeout`** is the turn's time limit, given to vibe as `--time-limit` so it writes its export and stops. The script stops vibe and what it started 30 seconds later if it still runs. `--max-turns` and `--max-price` stop a worker that loops.
 - **Background jobs:** vibe exits by itself when its work is done, so a turn does not hang on a preview server. A server the worker detached itself (`nohup … &`, `setsid`) can outlive the turn, so check `lsof -ti tcp:<port> -sTCP:LISTEN` afterwards and stop what you find (without `-sTCP:LISTEN`, lsof also lists every process connected to that port, such as another worker reading the page, and a `kill` stops them too).
 - **`--dir`:** becomes vibe's `--workdir`, and the process also starts there.
+- **`--trust`:** trusts the folder for this turn only, so vibe reads its `AGENTS.md` and `.agents/`. Pass it on every turn that needs them, and only when you know what those files say.
 - **Long turns:** start with `--detach --status-file <file>`. The call returns at once with `started status-file=… log=… pid=…`, and the turn runs on in its own session. The status file gets the `status=…` line when the turn ends, in one step, so it either does not exist or is whole. Nothing else tells you, so do not count on the harness to wake you: read the status file yourself, or wait on it with the `foreman` skill's `wait_status.py` if that skill is installed. Use one status file per turn. The log is created empty at once, so its age says when the turn began, and a child that crashes leaves its traceback in `<status-file>.err`. `kill -TERM <pid>` cancels the turn: vibe and what it started stop, and the file says `status=cancelled exit=4`.
 
 ## Two rounds: plan, then build
 
-1. Ask for a plan only, with no files written. Read it and correct it.
+1. Ask for a plan only, with no other file written, and say "write the plan once, completely, and stop": a worker has gone on polishing a finished plan until its limit. Read it and correct it.
 2. Send "approved, build it" with your corrections, with `--resume <id>` from the first turn.
 
 A cheaper model does much better with a plan you corrected than with a task it plans and builds in one go.
 
+If you set `--max-turns`, start from `--max-turns 60` for the plan round and 150 to 200 for the build round. A plan round that ends with `cause=outcome-turn_limit` often has a complete plan: read it before you send the message again.
+
+## Long work
+
+A session's context grows with every step, and vibe does not warn you. Turns past about 440K tokens of context have failed or gone silent with the work nearly done.
+
+- **Split it.** Give each stage its own turn (build, then check and fix), each ending at a file or a command you can check. Start a stage as a new session whose message names the files to read, not with `--resume` of a session that is already large.
+- **Tell a stalled turn from a slow one.** A turn whose log and files have both stayed unchanged for about 20 minutes is stalled. Stop it with `kill -TERM <pid>`, read the files, and send what is left in a new session.
+
 ## The message
 
-It has none of your context. State the goal, the files and folders it may touch, what "done" is as a command it can run, and what it must not do. Vibe reads the project's `AGENTS.md`, so a rule that every task needs can live there. To let it use a skill, check in the log that it read the skill's `SKILL.md`.
+It has none of your context. State the goal, the files and folders it may touch, what "done" is as a command it can run, and what it must not do. Put every rule the task needs in it. Vibe reads the project's `AGENTS.md` and `.agents/` only in a folder it trusts, and a new scratch copy or worktree is not trusted: the log then starts with `is not trusted; project configuration … will be ignored`. Pass `--trust` to have them read. To let it use a skill, check in the log that it read the skill's `SKILL.md`.
 
 ## Check its work yourself
 
@@ -64,9 +74,11 @@ It has none of your context. State the goal, the files and folders it may touch,
 | `status=failed … cause=model-unknown` | The alias is not in `~/.vibe/config.toml` or the catalog | Use an alias from the log's list, or add the model to `models` |
 | `Error: --model only applies to a new session` | `--model` or `--thinking` sent with `--resume` | Use `vibe_turn.py`: it omits them on `--resume` |
 | `status=timeout` | The turn used its whole `--timeout` | The work may be partly done: read the files, then `--resume` with a narrower task |
-| `status=failed … cause=outcome-<name>` | A limit you set (`--max-turns`, `--max-price`) or another stop reason | The work may be partly done: read the files before you send the task again |
+| `status=failed … cause=outcome-infrastructure_failure`; the log shows a 502, an HTML error page (`Error code 520`), `The model request failed (ReadError)` or `app-server closed` | The model's provider failed, at any point of the turn | The work may be partly done: read the files. Wait about a minute, then start a new session, not `--resume`, which can fail the same way. Tell it which files already exist and to continue from them |
+| `status=failed … cause=outcome-<name>`, any other name | A limit you set (`--max-turns`, `--max-price`) or another stop reason | The work may be partly done: read the files before you send the task again |
 | A page or a check shows another project's content | An earlier run's server still holds the port | `lsof -ti tcp:<port> -sTCP:LISTEN` before you start; stop what you find |
-| Files changed outside the task's folder | It ran in the user's only copy | Run in a scratch copy or a worktree |
+| Files changed outside the task's folder | It ran in the user's only copy, or in a copy inside the real project | Run in a scratch copy or a worktree outside the project |
+| `next dev` in a scratch copy: `Could not find the Next.js package` | `node_modules` is a symlink to a folder outside the copy, which Turbopack does not follow | Say in the message to start it with `next dev --webpack`, or copy `node_modules` instead of linking it |
 | It says "done" and the result is wrong | Nobody ran the check | Check it yourself, then send the failure back with `--resume` |
 
 ## Reporting problems with this skill
