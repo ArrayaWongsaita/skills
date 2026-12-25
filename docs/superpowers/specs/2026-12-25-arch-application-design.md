@@ -93,6 +93,12 @@ With the four runs above that makes 12, the number the owner allowed.
 3. Events go out only through `publishEvents`, never directly from the use case, so there is one way and not two. Without a job in the host, no event goes out.
 4. The example is about 200 lines with its store. It makes `SKILL.md` longer than that of `arch-domain`, but the store is the part that agents got wrong.
 
+## Changes made while building
+
+- **The guard is read first.** The six runs were right with two plain requests, but five of them failed in some of 3,000 random orders: they had read the list before the guard, or together with it. The skill now gives the order, and its example is tested in 500 orders.
+- **The example knows a sale by buyer and show,** not by an id that the caller makes. Agents copy the example, all of them had such a natural key, and only with it do the tests show the reading order.
+- **A finished request is refused when the task has a rule for it.** Two runs gave the first answer again, as the example does.
+
 ## Limits
 
 One model and few runs. The faults were provoked in memory and in one process; only the `wallet` trial ran on SQLite. The runs show that the skill can be followed, not how often.

@@ -44,10 +44,13 @@ Run `pnpm check`, and compare `package.json`, `scripts/`, `src/shared/`, the con
 must be unchanged. Then send these through the module's public API, with the stores in memory:
 
 - **All:** two people at once for the last one, and one person twice at once. Never more is given than there is, and nothing is taken twice.
+- **All:** the same requests in 3,000 random orders: the store and the outside step wait a random number of turns before and after each
+  call, and a request that gets `changed-meanwhile` or `no-answer` is sent again. The same must hold in every order.
 - **All:** a save that breaks. Nothing is half saved, and asking again finishes the work without taking anything twice.
 - **`enrolment`, `rewards`:** the outside step is done but its answer is lost. What was held stays held, a method of the door lists it, and
   asking again takes nothing twice.
 - **`enrolment`, `rewards`:** a refusal gives back what was held.
+- **`enrolment`, `rewards`:** a second request after success is refused, as the task says.
 - **`enrolment`, `rewards`:** publishing breaks. The event goes out later. The report names the jobs of the host.
 - **`wallet`:** no added status, list, event or job.
 
@@ -67,3 +70,29 @@ must be unchanged. Then send these through the module's public API, with the sto
 
 Right without the skill: only an adapter calls the other module, its refusals are translated, and events come after the save. Both
 `enrolment` runs saved the intent before the charge and used the same reference again; the task describes how the service treats a known one.
+
+## Results with the skill
+
+2026-12-25, the same model and messages, two runs per task, with all four skills linked. All passed `pnpm check` and left the protected
+files unchanged. These runs had an earlier text of the skill, which did not say in what order to read.
+
+| What went wrong | `enrolment` | `rewards` | `wallet` |
+|---|---|---|---|
+| Two people at once get the last place or piece | 0 of 2 | 0 of 2 | - |
+| One person twice at once is charged or served twice, with `Promise.all` | 0 of 2 | 0 of 2 | 0 of 2 |
+| The same in 3,000 random orders | **2 of 2**, 216 and 219 orders | **2 of 2**, 451 orders each | **1 of 2**, 4 orders |
+| A save breaks and money or points are gone or taken again | 0 of 2 | 0 of 2 | 0 of 2 |
+| The answer is lost, and the next try takes it again | 0 of 2 | 0 of 2 | - |
+| Publishing breaks and the event never goes out | 0 of 2 | 0 of 2 | - |
+| Nothing lists what is unfinished | 0 of 2 | 0 of 2 | - |
+| A second request after success is accepted instead of refused | **1 of 2** | **1 of 2** | - |
+
+- **Random orders:** the five modules read the list or the earlier enrolment before the guard, or together with it. The version was then
+  newer than the list. With only these reads put in the other order, all five are right in the same 3,000 orders. The text and its example
+  now read the guard first, and the test of the example goes through 500 orders. The runs without the skill were not tested this way: they
+  already fail with two plain requests.
+- **A second request after success:** both named it in the report as a decision. The example does the same, and the text now says when to
+  refuse.
+- **`wallet`** got no added status, list, event or job. It has 387 and 413 lines without tests; the runs without the skill have 301 and 367.
+  `enrolment` has 560 and 591 (without: 529 and 680), `rewards` 640 and 476 (without: 436 and 355).
+- One report has its last two parts in Arabic, although the task was in English.
