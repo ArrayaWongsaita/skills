@@ -22,6 +22,15 @@ def result(subtype='success', **fields):
 """
 
 
+@pytest.fixture(autouse=True)
+def short_waits(monkeypatch):
+    """Poll often and give a stopped worker little time, so the tests do not wait for the real delays."""
+    import cmd_turn
+
+    monkeypatch.setattr(cmd_turn, "POLL_SECONDS", 0.02)
+    monkeypatch.setattr(cmd_turn, "TERM_SECONDS", 1)
+
+
 @pytest.fixture
 def fake_cmd(tmp_path):
     """Write a stand-in for the `cmd` binary: a Python script whose body the test supplies."""

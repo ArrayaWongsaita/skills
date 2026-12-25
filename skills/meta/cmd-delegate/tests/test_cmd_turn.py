@@ -1,8 +1,14 @@
 import json
+import os
+import signal
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
 import cmd_turn
+from conftest import alive, wait_until
 
 FINISHED = "start(); result(sessionId='abc-123')"
 DEFAULT_ARGV = [
@@ -150,3 +156,86 @@ def test_a_missing_cmd_or_folder_exits_3(fake_cmd, project, tmp_path, capsys):
     assert not log.exists()
     err = capsys.readouterr().err
     assert "cmd not found" in err and "project folder not found" in err
+
+
+# A worker that runs a command the way cmd does, in a process group of its own, and then waits for it.
+BUSY = """
+start()
+child = subprocess.Popen({child}, start_new_session=True)
+open('pids.tmp', 'w').write(json.dumps([os.getpid(), child.pid])); os.rename('pids.tmp', 'pids')
+time.sleep(60)
+"""
+SLEEPER = "['sleep', '60']"
+STUBBORN = "[sys.executable, '-c', 'import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)']"
+
+
+def gone(project) -> bool:
+    return not any(alive(pid) for pid in json.loads((project / "pids").read_text()))
+
+
+@pytest.mark.parametrize("child", [SLEEPER, STUBBORN])
+def test_a_timeout_stops_cmd_and_the_command_it_was_running(child, fake_cmd, project, tmp_path, capsys):
+    fake = fake_cmd(BUSY.format(child=child))
+    code, _, log = turn(fake, project, tmp_path, "--timeout", "1")
+    assert code == 2
+    assert capsys.readouterr().out.strip() == f"status=timeout exit=2 session=abc-123 log={log}"
+    wait_until(lambda: gone(project), 3)
+
+
+def detached(fake, project, tmp_path) -> tuple[int, Path]:
+    status = tmp_path / "turn.status"
+    started = subprocess.run(
+        [sys.executable, cmd_turn.__file__, "--cmd", str(fake), "--dir", str(project), "--out", str(tmp_path / "turn.log"),
+         "--status-file", str(status), "--detach", "go"], capture_output=True, text=True, check=True)
+    return int(started.stdout.split("pid=")[1]), status
+
+
+@pytest.mark.parametrize("sent", [signal.SIGTERM, signal.SIGINT])
+def test_a_signal_cancels_the_turn_and_stops_what_it_was_running(sent, fake_cmd, project, tmp_path):
+    pid, status = detached(fake_cmd(BUSY.format(child=SLEEPER)), project, tmp_path)
+    wait_until((project / "pids").exists)
+    os.kill(pid, sent)
+    wait_until(status.exists)
+    assert status.read_text() == f"status=cancelled exit=4 session=abc-123 log={(tmp_path / 'turn.log').resolve()}\n"
+    wait_until(lambda: gone(project), 3)
+
+
+def test_the_status_line_is_also_written_to_the_status_file(fake_cmd, project, tmp_path):
+    status = tmp_path / "sub" / "turn.status"
+    _, _, log = turn(fake_cmd(FINISHED), project, tmp_path, "--status-file", str(status))
+    assert status.read_text() == f"status=done exit=0 session=abc-123 log={log}\n"
+    assert not list(status.parent.glob("*.tmp"))
+
+
+def test_a_status_file_from_an_earlier_turn_is_gone_while_the_next_runs(fake_cmd, project, tmp_path):
+    status = tmp_path / "turn.status"
+    status.write_text("status=done exit=0 log=STALE\n")
+    fake = fake_cmd(f"open('seen', 'w').write(str(os.path.exists({str(status)!r}))); " + FINISHED)
+    turn(fake, project, tmp_path, "--status-file", str(status))
+    assert (project / "seen").read_text() == "False"
+    assert "STALE" not in status.read_text()
+
+
+def test_detach_returns_at_once_and_the_status_file_appears_when_the_turn_ends(fake_cmd, project, tmp_path, capsys):
+    fake = fake_cmd("start(); time.sleep(1); result()")
+    status, log = tmp_path / "turn.status", tmp_path / "turn.log"
+    code = cmd_turn.main(["--cmd", str(fake), "--dir", str(project), "--out", str(log), "--status-file", str(status), "--detach", "go"])
+    assert code == 0 and log.exists() and not status.exists()
+    assert capsys.readouterr().out.startswith(f"started status-file={status.resolve()} log={log.resolve()} pid=")
+    wait_until(status.exists)
+    assert "status=done exit=0 session=abc-123" in status.read_text()
+
+
+def test_detach_without_a_status_file_exits_3(fake_cmd, project, tmp_path, capsys):
+    log = tmp_path / "turn.log"
+    assert cmd_turn.main(["--cmd", str(fake_cmd("pass")), "--dir", str(project), "--out", str(log), "--detach", "go"]) == 3
+    assert "--status-file" in capsys.readouterr().err and not log.exists()
+
+
+def test_the_detached_child_gets_every_parsed_argument_but_detach():
+    args = cmd_turn.parse(["--det", "--out", "o.log", "--status-file", "s.status", "--model", "m", "--effort", "low", "--resume", "r1",
+                           "--max-turns", "9", "--timeout", "5", "--", "-hello"])
+    cmd = cmd_turn.child_command(args)
+    assert "--detach" not in cmd and "--det" not in cmd
+    again = cmd_turn.parse(cmd[2:])
+    assert (again.model, again.effort, again.resume, again.max_turns, again.timeout, again.message) == ("m", "low", "r1", 9, 5.0, "-hello")
