@@ -47,3 +47,25 @@ Two runs on 2026-12-25 with DeepSeek V4.1 Flash, one with OpenCode and one with 
 So `arch-application` is enough for the promises. This skill adds the join, the tables that belong to a module, and one layout. Vibe also found
 that dependency-cruiser cannot resolve a package that only has `exports`, so the rule about a stack's packages does not see Prisma 8.
 `module-tables.spec.ts` looks for these imports instead.
+
+## Results with the skill
+
+Four runs on 2026-12-25, two with OpenCode and two with Vibe, the same model. In all four: `pnpm check` 0, the same layout, one namespace for
+the module, no client opened at import, a taken key and a stopped transaction answered with `changed-meanwhile`, a store contract that memory
+and PostgreSQL share, names asked for once, and no database left behind. Twenty for five, one student twice, the refused event and the dropped
+connection were right.
+
+| | OpenCode 1 | OpenCode 2 | Vibe 1 | Vibe 2 |
+|---|---|---|---|---|
+| Statements for the list | 2: the course, then a join with the course | 1 join | 2 without a join | 1 join |
+| An unknown course | refused | an empty list | refused | an empty list |
+| A stored status that the domain does not know | **shown in the list** | an error | **shown in the list** | an error |
+| Files of the template changed | none | none | the address and password of the server written into `test-database.ts` | the same |
+
+What the text did to that, and what was changed after these runs:
+
+- Its example passed the status on without a check, and two runs copied that. Both runs without the skill had checked it. The example now
+  checks it, and a test stores an unknown one.
+- It did not say how one statement tells a course that does not exist from one without enrolments, so two runs read the course first. The
+  example now starts the join at the parent and answers `null` for an unknown one.
+- It now says to leave the template's files as they are, and what to do with the line that pnpm writes about `esbuild`.

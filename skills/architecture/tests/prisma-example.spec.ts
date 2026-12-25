@@ -110,9 +110,13 @@ it("throws at a status that the domain does not know", async () => {
   await expect(prismaSales(fresh.database).saleOf("odd-sale" as SaleId)).rejects.toThrow("refunded");
 });
 
-it("lists the sales of a show with its title, and nothing for a show without sales", async () => {
+it("lists the sales of a show with its title, tells an unknown show from one without sales, and throws at an unknown status", async () => {
   await prismaSales(fresh.database).save(started("listed-sale", await addShow("listed")));
+  await addShow("quiet");
   const lists = prismaSaleLists(fresh.database);
   expect(await lists.salesOfShow("listed" as ShowId)).toEqual([{ saleId: "listed-sale", showTitle: "The listed", buyerId: "buyer-of-listed-sale", status: "paying" }]);
-  expect(await lists.salesOfShow("nobody" as ShowId)).toEqual([]);
+  expect(await lists.salesOfShow("quiet" as ShowId)).toEqual([]);
+  expect(await lists.salesOfShow("nobody" as ShowId)).toBeNull();
+  await fresh.database.orm.tickets.Sale.create({ id: "odd-listed", showId: "listed", buyerId: "ann", priceSatang: 1, status: "refunded", version: 1 });
+  await expect(lists.salesOfShow("listed" as ShowId)).rejects.toThrow("refunded");
 });

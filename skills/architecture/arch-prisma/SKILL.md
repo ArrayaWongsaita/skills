@@ -17,7 +17,7 @@ pnpm exec prisma contract emit
 docker compose -f compose.test-database.yaml up -d --wait
 ```
 
-`pnpm check` needs the test server from now on. When there is another one, put its address into `.env` as `TEST_DATABASE_URL`; it must be allowed to create databases. The template says `+postgres17` in `src/prisma/contract.prisma`: change it when the real server is older or newer.
+`pnpm check` needs the test server from now on. When there is another one, put its address into `.env` as `TEST_DATABASE_URL`; it must be allowed to create databases. Leave the `.ts` files that came with the template as they are: an address or a password in them would be committed. When pnpm writes a line about `esbuild` into `pnpm-workspace.yaml`, set it to `false`; nothing here needs that script. The template says `+postgres17` in `src/prisma/contract.prisma`: change it when the real server is older or newer.
 
 **Prisma 8 is newer than what you remember,** and Prisma 7 examples do not work with it. Before the first query, read `node_modules/@prisma/orm-postgres/skills/prisma-8/SKILL.md`, and from its `references/` the file for the work at hand. That skill decides how Prisma is written; this one decides where it goes. Do not run `prisma orm init`: it lays out a project of its own.
 
@@ -132,9 +132,15 @@ function showFrom({ id, seatsLeft, priceSatang, version }: ShowRow): Show {
 
 function saleFrom({ id, showId, buyerId, priceSatang, status, receipt, version }: SaleRow): Sale {
   const sale = { id: id as Sale["id"], showId: showId as Sale["showId"], buyerId: buyerId as Sale["buyerId"], priceSatang, version };
-  if (status === "paying" || status === "declined") return { ...sale, status };
-  if (status === "paid" && receipt !== null) return { ...sale, status, receipt: receipt as ReceiptNumber };
-  throw new Error(`The sale ${id} is stored with the status ${status} and the receipt ${receipt}`);
+  const known = saleStatusFrom(status, id);
+  if (known !== "paid") return { ...sale, status: known };
+  if (receipt === null) throw new Error(`The sale ${id} is paid and has no receipt`);
+  return { ...sale, status: known, receipt: receipt as ReceiptNumber };
+}
+
+export function saleStatusFrom(status: string, saleId: string): Sale["status"] {
+  if (status === "paying" || status === "paid" || status === "declined") return status;
+  throw new Error(`The sale ${saleId} is stored with the status ${status}`);
 }
 
 function eventFrom({ saleId, showId, buyerId }: EventRow): SeatSold {
@@ -160,40 +166,49 @@ function isOpen(sale: Sale): sale is PayingSale | PaidSale {
 | columns of two or more tables, a list for a screen, a total | the SQL builder with `innerJoin`, `outerLeftJoin`, `groupBy` |
 | what the builder cannot say: `WITH`, `UNION`, a window function | raw SQL, and Zod checks the rows |
 
-**Never read two tables of one module with two queries and put them together in code,** not even one row of the one and many of the other. The database joins them in one statement, and both sides are from the same moment. With thousands of rows, `include` took more than twice the time of a join.
+**A list reads all its tables of the module in one statement.** Never read the show first and its sales afterwards, and put them together in code: the two answers are from different moments. This also holds when the use case has to know whether the show exists. Start the join at the show with `outerLeftJoin`: no row means that there is no such show, and a row without a sale means that it has none yet. With thousands of rows, `include` took more than twice the time of a join.
 
-A list for a screen has a port of its own beside the store, because it shows columns that no decision needs:
+A list for a screen has a port of its own beside the store, because it shows columns that no decision needs. The use case calls only this port, not the store as well:
 
 ```typescript
 // add to src/modules/tickets/application/tickets.ports.ts
-export type ListedSale = { readonly saleId: string; readonly showTitle: string; readonly buyerId: string; readonly status: string };
+export type ListedSale = { readonly saleId: string; readonly showTitle: string; readonly buyerId: string; readonly status: Sale["status"] };
 
-export type SaleLists = { salesOfShow(showId: ShowId): Promise<readonly ListedSale[]> };
+/** Gives null when there is no such show, and an empty list when it has no sales yet. */
+export type SaleLists = { salesOfShow(showId: ShowId): Promise<readonly ListedSale[] | null> };
 ```
 
 ```typescript
 // src/modules/tickets/infrastructure/prisma/sale-lists.adapter.ts
+import { isEmpty } from "#shared/words";
 import type { Database } from "../../../../prisma/database";
 import type { SaleLists } from "../../application/tickets.ports";
+import { saleStatusFrom } from "./sales.adapter";
 
 export function prismaSaleLists(database: Database): SaleLists {
   const { Sale, Show } = database.sql.tickets;
 
   return {
-    salesOfShow: async (showId) =>
-      database.query(
-        Sale.as("sale")
-          .innerJoin(Show.as("show"), (field, is) => is.eq(field.sale.showId, field.show.id))
-          .select((field) => ({ saleId: field.sale.id, showTitle: field.show.title, buyerId: field.sale.buyerId, status: field.sale.status }))
-          .where((field, is) => is.eq(field.sale.showId, showId))
+    async salesOfShow(showId) {
+      const rows = await database.query(
+        Show.as("show")
+          .outerLeftJoin(Sale.as("sale"), (field, is) => is.eq(field.sale.showId, field.show.id))
+          .select((field) => ({ showTitle: field.show.title, saleId: field.sale.id, buyerId: field.sale.buyerId, status: field.sale.status }))
+          .where((field, is) => is.eq(field.show.id, showId))
           .orderBy((field) => field.sale.id, { direction: "asc" })
           .build(),
-      ),
+      );
+      if (isEmpty(rows)) return null;
+      return rows.flatMap(({ showTitle, saleId, buyerId, status }) => {
+        if (saleId === null || buyerId === null || status === null) return [];
+        return [{ showTitle, saleId, buyerId, status: saleStatusFrom(status, saleId) }];
+      });
+    },
   };
 }
 ```
 
-The builder checks names and types when it compiles, so these rows need no Zod. The store in memory gets the same port, for the fast tests. When the list needs names that another module owns, the use case takes the ids from this list and asks once, through a port that `infrastructure/<other module>/` provides.
+The builder checks names and types when it compiles, so these rows need no Zod. A text that means one of a few values, such as the status, goes through the same check as in the store. The store in memory gets the same port, for the fast tests. When the list needs names that another module owns, the use case takes the ids from this list and asks once, through a port that `infrastructure/<other module>/` provides.
 
 Raw SQL is not checked by anyone: a wrong type gives a wrong value or `null`, without an error. So the adapter declares the columns and Zod checks every row (`pnpm add zod`). Values go in as `${value}`, never into the text. A JSON column is checked the same way.
 
@@ -276,12 +291,12 @@ salesContract(async (shows) => {
 - `freshDatabase()` builds a database for this test file with the migrations, and drops it at the end.
 - On a real database nobody knows which of two requests wins. Count: one accepted, one charge, one seat less. Do not expect the first one to win, or an id that the winner has made.
 - Run the clash tests of `arch-application` through the public API on `prismaSales` too, with more requests at once than there are seats.
-- Test a list with rows, without rows, and with a row whose other side is missing when it is a left join.
+- Test a list with rows, one without rows, and one of something that does not exist.
 
 ## 7. Change a table
 
 1. Change `src/prisma/<module>.prisma`, then `pnpm exec prisma contract emit`.
-2. `pnpm exec prisma migration plan --name <what-changes>`. The first one also needs `--from empty`.
+2. `pnpm exec prisma migration plan --name <what-changes>`.
 3. Read the SQL in the new folder under `migrations/`. A new column that must have a value needs one for the old rows; a renamed column must not be a dropped one and a new one.
 4. `pnpm check`, then commit the `.prisma` file, `contract.json`, `contract.d.ts` and `migrations/` together.
 

@@ -69,7 +69,7 @@ def emit(root):
 
 
 def plan(root, name):
-    code, out = run(root, "node_modules/.bin/prisma", "migration", "plan", "--name", name, "--from", "empty")
+    code, out = run(root, "node_modules/.bin/prisma", "migration", "plan", "--name", name)
     assert code == 0, out
 
 
@@ -218,7 +218,7 @@ def test_the_whole_check_passes_reads_with_a_join_and_leaves_no_database_behind(
     code, out = run(with_promises, "pnpm", "run", "--silent", "check", TEST_DATABASE_URL=server[1])
     assert code == 0, out
     log = subprocess.run(["docker", "logs", server[0]], capture_output=True, text=True)
-    assert re.search(r'FROM "tickets"."Sale" AS "sale" INNER JOIN "tickets"."Show"', log.stdout + log.stderr)
+    assert re.search(r'FROM "tickets"."Show" AS "show" LEFT JOIN "tickets"."Sale"', log.stdout + log.stderr)
     left = subprocess.run(["docker", "exec", server[0], "psql", "-U", "postgres", "-Atc", "select datname from pg_database where datname like 'test%'"], capture_output=True, text=True)
     assert left.stdout == ""
 
@@ -240,7 +240,7 @@ SAFEGUARDS = {
     "a key that is taken": (DATABASE, '"23505", ', "", "tells a taken key as a clash"),
     "a stopped transaction": (DATABASE, '"40P01"', '"40P99"', "when PostgreSQL stops one"),
     "errors that are no clash": (DATABASE, "throw error;", 'return reject("changed-meanwhile");', "throws when the database is gone"),
-    "the status of a row": (STORE, "throw new Error(`The sale ${id}", "console.error(`The sale ${id}", "a status that the domain does not know"),
+    "the status of a row": (STORE, "throw new Error(`The sale ${saleId} is stored with the status", "return status as never; throw new Error(`The sale ${saleId} is stored with the status", "a status that the domain does not know"),
 }
 
 
