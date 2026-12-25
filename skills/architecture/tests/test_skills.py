@@ -40,6 +40,13 @@ def test_every_template_file_a_skill_names_exists(skill):
     assert named and [path for path in named if path not in written] == []
 
 
+@pytest.mark.parametrize("skill_md", SKILL_FILES, ids=lambda p: p.parent.name)
+def test_a_skill_and_its_references_name_each_other(skill_md):
+    named = set(re.findall(r"`(references/[\w./-]+\.md)`", skill_md.read_text(encoding="utf-8")))
+    ours = {str(path.relative_to(skill_md.parent)) for path in skill_md.parent.glob("references/*.md")}
+    assert ours <= named
+
+
 def section(skill, heading):
     text = (ARCH_DIR / skill / "SKILL.md").read_text(encoding="utf-8")
     return text.partition(f"\n## {heading}\n")[2].partition("\n## ")[0]

@@ -14,11 +14,6 @@
    "version": "1.1.0",
    "hash": "925a88736c5784c95dcedc4f3e6a3cf8e4cf252fb3cbc4edb786f85138ecab79",
    "note": "a table of routes for every HTTP stack"
-  },
-  {
-   "version": "2.0.0",
-   "hash": "3d57d0bf81fd385f213369fda7c89c8908afb40673f4b5bbaee1d8ea757d76c4",
-   "note": "an identifier needs no conversion, all events of a module in one line, each thing is tested once, a rule has its spec beside it, no .contract files, no spell checker, no client over HTTP, no optional field or parameter in the core, a use case may take only its needs, one place for the work of jobs, moments in words, an event says what happened, a folder for services outside the program, what each kind of file is for, where to look, examples for the specs, what goes on with a stored thing is a step, one way to ask a service outside, and a README"
   }
  ]
 }

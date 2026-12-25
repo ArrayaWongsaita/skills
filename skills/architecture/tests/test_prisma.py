@@ -34,7 +34,6 @@ def example():
     files = APPLICATION_EXAMPLE | REST_OF_THE_APPLICATION_EXAMPLE
     for add, path, code in re.findall(r"```\w+\n// (add to )?(src/\S+)\n(.*?)```", text, re.DOTALL):
         files[path] = files[path] + "\n" + code if add else code
-    del files["src/prisma/migrations.spec.ts"]  # it needs a second migration, which only one test here has
     return files
 
 
@@ -330,6 +329,17 @@ def migrate(root, server, database):
     return run(root, "node_modules/.bin/prisma", "db", "migrate", "--no-advance-ref", DATABASE_URL=f"{server[1].rpartition('/')[0]}/{database}")
 
 
+CHANGE_A_TABLE = SKILL / "references/change-a-table.md"
+
+
+def test_a_project_says_by_itself_how_a_table_changes():
+    """Whoever goes on with a project without the skill looks into the schema."""
+    schema = (SKILL / "template/src/prisma/contract.prisma").read_text(encoding="utf-8")
+    guide = CHANGE_A_TABLE.read_text(encoding="utf-8")
+    for command in ("pnpm exec prisma contract emit", "pnpm exec prisma migration plan --name <what-changes>", "--from <the newest folder in migrations/app>"):
+        assert command in schema and command in guide
+
+
 def test_a_second_migration_fills_required_columns_for_the_rows_that_exist(project, server):
     database = "with_rows"
     psql(server, "postgres", f"create database {database}")
@@ -337,16 +347,17 @@ def test_a_second_migration_fills_required_columns_for_the_rows_that_exist(proje
     assert code == 0, out
     psql(server, database, """insert into tickets."Show" (id, title, seats, "priceSatang") values ('old', 'Old', 5, 100)""")
     first, = (project / "migrations/app").glob("*_first")
-    text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+    text = CHANGE_A_TABLE.read_text(encoding="utf-8")
     with_default, = re.findall(r"`(hall String @default\(\"main\"\))`", text)
     replace(project, TABLES, "title ", f"{with_default}\n    stage String\n    title ")
     emit(project)
-    assert "--from <the newest folder in migrations/app>" in text and "--backfill <Table>.<column>" in text
+    assert "--backfill <Table>.<column>" in text
     second = plan(project, "hall", "--from", first.name, "--backfill", "Show.stage")
     migration = f"migrations/app/{second.name}/migration.ts"
     # Where the skill sends the reader for the two gaps.
     guide = (PACKAGES / "node_modules/@prisma/orm-postgres/skills/prisma-8/references/migrations.md").read_text(encoding="utf-8")
     assert "Fill a placeholder" in guide and "`references/migrations.md` shows under *Fill a placeholder*" in text
+    assert "## Data changes go in a data transform" in guide and "under *Data changes go in a data transform*" in text
     head = """import postgres from "@prisma/orm-postgres/runtime";
 import { contractFromJson } from "@prisma/orm-postgres/static";
 const { sql } = postgres({ contract: contractFromJson<End>(endContract) });
@@ -370,6 +381,21 @@ const { sql } = postgres({ contract: contractFromJson<End>(endContract) });
     assert run(project, "node_modules/.bin/tsc", "--noEmit", "--skipLibCheck")[1].count("migrations.spec.ts") == 0
     write(project, {"src/prisma/migrations.spec.ts": spec.replace('"main"', '"other"')})
     assert on_postgresql(project, server, "src/prisma/migrations.spec.ts")[0] != 0
+
+
+def test_a_required_column_without_a_value_fails_on_a_table_with_rows(project, server):
+    """Prisma's own reference says that such rows get a temporary value."""
+    assert "With neither, the migration fails on a table with rows." in CHANGE_A_TABLE.read_text(encoding="utf-8")
+    database = "without_a_value"
+    psql(server, "postgres", f"create database {database}")
+    assert migrate(project, server, database)[0] == 0
+    psql(server, database, """insert into tickets."Show" (id, title, seats, "priceSatang") values ('old', 'Old', 5, 100)""")
+    first, = (project / "migrations/app").glob("*_first")
+    replace(project, TABLES, "title ", "stage String\n    title ")
+    emit(project)
+    plan(project, "stage", "--from", first.name)
+    code, out = migrate(project, server, database)
+    assert code != 0 and "contains null values" in out, out
 
 
 def test_a_wrong_password_is_told_as_such(finished, server):

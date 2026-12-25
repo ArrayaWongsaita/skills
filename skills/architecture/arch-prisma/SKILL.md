@@ -260,36 +260,11 @@ it("sells one seat to a buyer who asks twenty times at once, and tells it once",
 - PostgreSQL promises no order without `orderBy`, but mostly gives the rows as they came in, so a forgotten one is found late. `fresh.database` turns such rows round. A list that comes back the wrong way in a test needs an `orderBy`. Two rows can have the same moment, so "who came first" is a number that only goes up: beside the `id`, `position BigInt(as: number) @unique @default(autoincrement())`.
 - An adapter has a `.spec` of its own only for its queries. Test a list with rows, one without rows, and one of something that does not exist.
 
-## 7. Change a table
+## 7. The first migration, and every later one
 
-1. Change `src/prisma/<module>.prisma`, then `pnpm exec prisma contract emit`.
-2. The first migration: `pnpm exec prisma migration plan --name <what-changes>`. Every later one also says where it starts: `--from <the newest folder in migrations/app>`. When Prisma offers `--from @empty`, do not take it: that plans all tables again. The tests still pass with it, because their databases are new, and the real one refuses it.
-3. Say what happens to the rows that exist. The tests do not show a mistake here, because their tables are empty.
-   - A new column that must have a value: with a default in the schema, such as `hall String @default("main")`, the rows that exist get it too, and a copy of the old version can still insert. When the value depends on the row, plan with `--backfill <Table>.<column>`, and fill the two gaps in `migration.ts` as Prisma's `references/migrations.md` shows under *Fill a placeholder*. With neither, the migration fails on a table with rows.
-   - A new name: add `--rename <Table>.<old>:<Table>.<new>`. Otherwise the old column is dropped with its data.
-   - Copies of the old version that still run: they go on when a column is added that may be empty or has a default, with the warning `CONTRACT.SIGNATURE_MISMATCH`. They break when a column is renamed or dropped, and their inserts break when a new column must have a value and has no default. Then either all copies stop before the migration, or it takes two releases: add first, remove later. Say in the report which one you chose, and the order of the steps.
-4. Read the SQL in the new folder. When the migration works out values for the rows that exist, test it on such rows, as below.
-5. `pnpm check`, then commit the `.prisma` file, `contract.json`, `contract.d.ts` and `migrations/` together.
+The first: `pnpm exec prisma migration plan --name first`, after `contract emit`. Before you change a table that has one, read `references/change-a-table.md`: it says what happens to the rows that exist and to the copies of the program that still run. Commit the `.prisma` file, `contract.json`, `contract.d.ts` and `migrations/` together.
 
-The test of such a migration stays right when more of them follow, because it names its two folders. It writes the old rows with SQL, because the types know only the new tables:
-
-```typescript
-// src/prisma/migrations.spec.ts
-import { expect, it } from "vitest";
-import { freshDatabase } from "./test-database";
-
-const beforeHalls = freshDatabase("20260301T0900_first");
-
-it("puts the shows that exist into the main hall and keeps the rest of them", async () => {
-  const { database, migrateTo } = beforeHalls;
-  await database.execute(database.raw.sql`insert into "tickets"."Show" ("id", "title", "seats", "priceSatang") values ('old', 'Old', 5, 100)`.affectedCount().build());
-  await migrateTo("20260415T1030_hall");
-  const shows = database.raw.sql`select "title", "hall", "seats" from "tickets"."Show"`.returnsRow({ title: "pg/text@1", hall: "pg/text@1", seats: "pg/int4@1" }).build();
-  expect(await database.query(shows)).toEqual([{ title: "Old", hall: "main", seats: 5 }]);
-});
-```
-
-Never change a migration that a real database has already run. Run `db migrate`, `db update` or `db init` only on a database of your own tests, or on one that the user named for it. Never reset or drop a database that you did not create.
+Run `db migrate`, `db update` or `db init` only on a database of your own tests, or on one that the user named for it. Never reset or drop a database that you did not create.
 
 ## The report
 
