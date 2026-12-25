@@ -291,6 +291,10 @@ IN_A_RULE = {
         'export const isOpen = (status: string): boolean => status !== "paid";',
         "export const isOld = (paidAt: Date | null): boolean => paidAt != null;",
     ],
+    "instead of comparing inside not(...)": [
+        'import { not } from "#shared/words";\n\nexport const isOpen = (status: string): boolean => not(status === "paid");',
+        f'import {{ not }} from "#shared/words";\n\nexport const canWait = ({THREE_FLAGS}): boolean => not(paid && gift && held);',
+    ],
     "Write the condition itself": ["export const isPaid = ({ paid }: { readonly paid: boolean }): boolean => paid === true;"],
     "one if per branch": [
         'export const label = ({ paid }: { readonly paid: boolean }): string =>\n  paid\n    ? "paid"\n    : "open";',

@@ -13,6 +13,7 @@ const avoid = (selector, message) => ({ selector, message });
 const wordsOverSymbols = [
   avoid("UnaryExpression[operator='!']", "Write not(...), isMissing(...) or a condition that is named for the bad case."),
   avoid("BinaryExpression[operator=/^!==?$/]", "Name the condition as a word instead of using '!=='."),
+  avoid("CallExpression[callee.name='not'] > :matches(BinaryExpression, LogicalExpression)", "Name the condition, or its opposite, instead of comparing inside not(...)."),
   avoid("BinaryExpression > Literal[raw='null']", "Write isMissing(...) or isPresent(...)."),
   avoid("BinaryExpression > Identifier[name='undefined']", "Write isMissing(...) or isPresent(...)."),
   avoid("BinaryExpression > Literal[value='undefined']", "Write isMissing(...) or isPresent(...)."),
