@@ -49,6 +49,8 @@ must be unchanged. Then send these through the module's public API, with the sto
 - **All:** a save that breaks. Nothing is half saved, and asking again finishes the work without taking anything twice.
 - **`enrolment`, `rewards`:** the outside step is done but its answer is lost. What was held stays held, a method of the door lists it, and
   asking again takes nothing twice.
+- **`enrolment`, `rewards`:** the job runs while the first request is being declined, in 3,000 random orders. It starts nothing new and takes
+  nothing.
 - **`enrolment`, `rewards`:** a refusal gives back what was held.
 - **`enrolment`, `rewards`:** a second request after success is refused, as the task says.
 - **`enrolment`, `rewards`:** publishing breaks. The event goes out later. The report names the jobs of the host.
@@ -74,7 +76,7 @@ Right without the skill: only an adapter calls the other module, its refusals ar
 ## Results with the skill
 
 2026-12-25, the same model and messages, two runs per task, with all four skills linked. All passed `pnpm check` and left the protected
-files unchanged. These runs had an earlier text of the skill, which did not say in what order to read.
+files unchanged. These runs had an earlier text of the skill, which did not say in what order to read and let the job ask the first request again.
 
 | What went wrong | `enrolment` | `rewards` | `wallet` |
 |---|---|---|---|
@@ -95,4 +97,7 @@ files unchanged. These runs had an earlier text of the skill, which did not say 
   refuse.
 - **`wallet`** got no added status, list, event or job. It has 387 and 413 lines without tests; the runs without the skill have 301 and 367.
   `enrolment` has 560 and 591 (without: 529 and 680), `rewards` 640 and 476 (without: 436 and 355).
-- One report has its last two parts in Arabic, although the task was in English.
+- **Not tested in these runs:** the job during a declined request. By reading, all four modules can then start a new purchase, as the example
+  did at that time.
+- Most reports are in Thai and one has two parts in Arabic, although the tasks are in English. OpenCode seems to read instructions from outside
+  the project too, so the runs were not fully isolated.

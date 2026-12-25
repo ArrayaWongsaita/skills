@@ -28,6 +28,8 @@
 
 ### Task 1: The skill and its tested example
 
+> Changed while building: the example knows a sale by buyer and show instead of an id from the caller, and `buySeat` became `startSale` and `finishSale` behind the door. The spec gives the reasons.
+
 **Files:** Create `skills/architecture/arch-application/SKILL.md`, `reviewed-against.json`, `evals/acceptance.md`, `skills/architecture/tests/application-example.spec.ts`. Modify `skills/architecture/tests/test_template_checks.py`.
 
 **Interfaces:** Code blocks in `SKILL.md` start with their path inside the module, such as `// domain/sale.entity.ts`. The door is `createTickets({ sales, payments, announcements })` with `buySeat`, `listUnfinishedSales` and `publishEvents`.

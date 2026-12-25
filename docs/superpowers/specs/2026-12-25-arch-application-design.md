@@ -1,7 +1,7 @@
 # `arch-application`: design
 
 - Date: 2026-12-25
-- Status: Approach A chosen by the owner on 2026-12-25. Design and plan approved by the owner on the same day. Not built yet.
+- Status: Approach A chosen by the owner on 2026-12-25. Design and plan approved by the owner on the same day. Built on 2026-12-25; see "Changes made while building".
 - Size: one skill, item 3 of the build order in `2026-12-25-architecture-contract-1-design.md`.
 
 ## Intent
@@ -96,8 +96,10 @@ With the four runs above that makes 12, the number the owner allowed.
 ## Changes made while building
 
 - **The guard is read first.** The six runs were right with two plain requests, but five of them failed in some of 3,000 random orders: they had read the list before the guard, or together with it. The skill now gives the order, and its example is tested in 500 orders.
-- **The example knows a sale by buyer and show,** not by an id that the caller makes. Agents copy the example, all of them had such a natural key, and only with it do the tests show the reading order.
+- **The example knows a sale by buyer and show,** not by an id that the caller makes. Agents copy the example, the `enrolment` and `rewards` runs had such a natural key (`wallet` has none), and only with it do the tests show the reading order.
 - **A finished request is refused when the task has a rule for it.** Two runs gave the first answer again, as the example does.
+- **Starting and finishing are two use cases,** and the door calls one after the other. Before the review, the job of the host asked `buySeat` again. When the sale was declined between the list and the job, that started a new sale and charged a buyer who had not asked. The job now finishes one sale by its id. A test runs the job during a declined purchase in 500 orders.
+- **Added after the review, in words only:** check what the outside does with a known reference; one guard for each limit; refuse an earlier key with other data; an event that always fails holds up the later ones; the exception for an event that nobody would miss.
 
 ## Limits
 
