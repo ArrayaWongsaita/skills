@@ -27,6 +27,8 @@ uv run --no-project --python 3.12 --with pytest pytest skills/meta/opencode-dele
 | 16 | `SKILL.md` shows `--detach`, the status file and `kill -TERM`, and no longer tells the reader to wait for the harness to report | `test_skill_md.py` |
 | 17 | A failed turn whose last lines show a cancelled input request or an `ECONNRESET` prints `cause=input-cancelled` or `cause=connection-reset` before `log=`, in the status line and the status file; one earlier in the log, or on a turn that did not fail, gives no `cause=`; `SKILL.md` says such a turn may be finished and to read the files | `test_opencode_turn.py`, `test_skill_md.py` |
 | 18 | A turn without `--model` runs `--model opencode-go/deepseek-v4.1-flash#max`; `--model` overrides it; `SKILL.md` names the default | `test_opencode_turn.py`, `test_skill_md.py` |
+| 19 | A turn whose whole log is `Session interrupted: user` is sent once more, and only once; after any other output it is not | `test_opencode_turn.py` |
+| 20 | `SKILL.md` says a dropped connection can come at any point, names the error after a cancelled turn, and has the row for Turbopack with a linked `node_modules` | `test_skill_md.py` |
 
 The tests were also run against two deliberate breaks of the script: killing only opencode and not its group fails check 8, and never recognising the waiting line fails check 6.
 

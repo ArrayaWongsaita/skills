@@ -82,3 +82,20 @@ def test_the_skill_stops_only_the_server_listening_on_a_port(skill_md):
 
 def test_the_skill_names_the_default_model(skill_md):
     assert "opencode-go/deepseek-v4.1-flash#max" in skill_md
+
+
+def row(skill_md: str, needle: str) -> str:
+    return next(line for line in skill_md.splitlines() if line.startswith("|") and needle in line)
+
+
+def test_a_dropped_connection_can_come_at_any_point_and_is_continued_in_the_same_session(skill_md):
+    line = row(skill_md, "cause=connection-reset")
+    assert "at any point" in line and "same `--session`" in line
+
+
+def test_the_skill_knows_the_error_after_a_cancelled_turn(skill_md):
+    assert "once more" in row(skill_md, "Session interrupted: user")
+
+
+def test_the_skill_knows_turbopack_does_not_follow_a_linked_node_modules(skill_md):
+    assert "next dev --webpack" in row(skill_md, "Could not find the Next.js package")

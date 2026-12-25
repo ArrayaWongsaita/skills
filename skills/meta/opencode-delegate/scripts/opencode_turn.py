@@ -16,6 +16,9 @@ session id that does not start with "ses", which opencode rejects), 4 when the t
 dropped connection gets `cause=input-cancelled` or `cause=connection-reset`: the work may still be finished. A turn the model
 refused gets `cause=usage-limit` or `cause=model-access`: nothing was done.
 
+The first turn on a session whose last turn was cancelled can end at once with only "Session interrupted: user". Nothing
+was done then, so the script sends the message once more. It never does so after any other output.
+
 With `--status-file` the same line is also written to FILE when the turn ends, in one atomic step, so a reader sees
 either no file or the whole line. A file left by an earlier turn is removed when the turn starts.
 
@@ -48,6 +51,7 @@ CAUSES = (
     ("usage-limit", re.compile(r"usage limit reached", re.I)),
     ("model-access", re.compile(r"Model access is disabled", re.I)),
 )
+INTERRUPTED = re.compile(r"\s*(?:Error:\s*)?Session interrupted: user\s*")  # the whole log of a turn that only reports the earlier cancel
 POLL_SECONDS = 0.2
 TERM_SECONDS = 5
 DEFAULT_MODEL = "opencode-go/deepseek-v4.1-flash#max"  # DeepSeek V4.1 Flash on OpenCode Go, variant max
@@ -81,6 +85,11 @@ def failure_cause(log: Path) -> str | None:
     """A known cause in the last lines of a failed turn's log, or None."""
     last = "\n".join([line for line in log_tail(log).splitlines() if line.strip()][-CAUSE_LINES:])
     return next((name for name, pattern in CAUSES if pattern.search(last)), None)
+
+
+def only_interrupted(log: Path) -> bool:
+    """True when the whole log is the error left by an earlier cancelled turn, so this turn did nothing."""
+    return log.stat().st_size < TAIL_BYTES and INTERRUPTED.fullmatch(log_tail(log)) is not None
 
 
 def stop(proc: subprocess.Popen) -> None:
@@ -202,13 +211,21 @@ def main(argv: list[str] | None = None) -> int:
     # opencode takes its folder from $PWD, and Popen(cwd=...) leaves the caller's PWD in place.
     env = {**os.environ, "PWD": str(project.resolve())}
     with cancel_flag() as cancelled, log.open("wb") as sink:
-        proc = subprocess.Popen(command(args), cwd=project, env=env, stdin=subprocess.DEVNULL, stdout=sink, stderr=subprocess.STDOUT, start_new_session=True)
+        def start() -> subprocess.Popen:
+            return subprocess.Popen(command(args), cwd=project, env=env, stdin=subprocess.DEVNULL, stdout=sink, stderr=subprocess.STDOUT, start_new_session=True)
+
+        proc = start()
         while True:
             if cancelled:
                 stop(proc)
                 status, exit_code = "cancelled", 4
                 break
             code = proc.poll()
+            if code and only_interrupted(log):  # the note below makes this false the second time
+                sink.write(b"[opencode_turn] the session's last turn was cancelled and this one did nothing: sent the message again\n")
+                sink.flush()
+                proc = start()
+                continue
             if code is not None:
                 status, exit_code = ("done", 0) if code == 0 else ("failed", 1)
                 break
