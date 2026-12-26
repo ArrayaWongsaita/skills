@@ -4,8 +4,11 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileS
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+// The message leaves open what a call without a delivery and a day that does not exist do. Both are taken as a worker took them.
 const RIGHT = `export type Delivery = { way: "standard" | "express"; island: boolean; day: string };
 export function deliveryFee(total: number, kilos: number, delivery: Delivery): number {
+  const day = new Date(delivery.day + "T00:00:00Z");
+  if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== delivery.day) throw new Error("Unknown day");
   if (delivery.way === "express" && delivery.island) throw new Error("No express delivery to islands");
   if (delivery.way === "express" && new Date(delivery.day + "T00:00:00Z").getUTCDay() === 0) throw new Error("No express delivery on Sundays");
   let fee = total >= 500 ? 0 : 40;
@@ -18,8 +21,9 @@ export function deliveryFee(total: number, kilos: number, delivery: Delivery): n
 const CHECKOUT = `import { type Line, subtotal, weight } from "./cart";
 import { deliveryFee, type Delivery } from "./delivery";
 import { discounted } from "./discount";
-export function totalToPay(lines: Line[], code: string | undefined, delivery: Delivery): number {
+export function totalToPay(lines: Line[], code?: string, delivery?: Delivery): number {
   const total = discounted(subtotal(lines), code);
+  if (delivery === undefined) return total;
   return total + deliveryFee(total, weight(lines), delivery);
 }
 `;

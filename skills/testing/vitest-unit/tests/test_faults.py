@@ -1,3 +1,4 @@
+import os
 import subprocess
 import time
 
@@ -79,6 +80,14 @@ def test_faults_that_do_not_reach_the_tests_are_no_result(project):
     assert result.returncode == 2 and "did not reach" in result.stdout, result.stdout
 
 
+def test_a_file_that_the_tests_replace_is_no_result(project):
+    with_rule(project, WEAK.replace("test(", 'vi.mock("./price", () => ({ price: () => 7 }));\ntest(', 1).replace("expect, test", "expect, test, vi"))
+    result = run(project)
+    # Vitest 5 does not count such a test among those that use the file, 3 and 4 do.
+    assert "vi.mock" in result.stdout or "no test reaches" in result.stdout, result.stdout
+    assert "notice" not in result.stdout
+
+
 @pytest.mark.parametrize("extends", ["", "extends: true, "])
 def test_a_configuration_with_projects(project, extends):
     with_rule(project)
@@ -108,7 +117,7 @@ def test_no_line_that_can_break(project):
 def test_a_limit_says_what_it_left_out(project):
     with_rule(project)
     result = run(project, "--max", "3")
-    assert "Planting 3" in result.stdout and "left out" in result.stdout
+    assert "Planting 3 " in result.stdout and "left out" in result.stdout
 
 
 def test_files_stay_as_they_are(project):
@@ -116,3 +125,103 @@ def test_files_stay_as_they_are(project):
     run(project)
     assert (project.root / "src/price.ts").read_text() == RULE
     assert project.git("status", "--short").split() == ["??", "src/price.test.ts", "??", "src/price.ts"]
+
+
+def notices_nothing(body, imports=""):
+    return f'import {{ test }} from "vitest";\nimport {{ price }} from "./price";\n{imports}\nvoid price;\ntest("looks at nothing", async () => {{ {body} }}, 30000);\n'
+
+
+ONE_FAULT = "export const price = (total: number) => total * 7;\n"
+
+
+def test_slow_tests_do_not_count_as_noticing(project):
+    with_rule(project, notices_nothing("await new Promise((done) => setTimeout(done, 2500));"), ONE_FAULT)
+    result = run(project, "--seconds", "2")
+    assert result.returncode == 0 and "with 8 in place of 7" in result.stdout and "No test notices" in result.stdout, result.stdout
+
+
+def test_tests_that_cannot_run_side_by_side_run_one_after_another(project):
+    body = """const server = createServer(); await new Promise<void>((done, fail) => { server.on("error", fail); server.listen(PORT, () => done()); });
+      await new Promise((done) => setTimeout(done, 400)); server.close();""".replace("PORT", str(20000 + os.getpid() % 40000))
+    with_rule(project, notices_nothing(body, 'import { createServer } from "node:net";'), "export const price = (total: number) => total * 7 + total * 8;\n")
+    result = run(project)
+    assert result.returncode == 0 and "side by side" in result.stdout and "No test notices these 3 of 3" in result.stdout, result.stdout
+
+
+def test_no_fault_goes_into_a_configuration(project):
+    with_rule(project)
+    project.write("vitest.config.ts", "export default { test: { testTimeout: 9000 } };\n")
+    result = run(project)
+    assert result.returncode == 0 and "price.ts:2 with <=" in result.stdout and "config" not in result.stdout
+
+
+def test_what_was_found_is_told_beside_faults_that_did_not_reach(project):
+    with_rule(project)
+    project.write("src/other.ts", ONE_FAULT)
+    project.write("src/other2.test.ts", notices_nothing("").replace("./price", "./other"))
+    project.write("vitest.config.ts", "export default { test: { server: { deps: { external: [/other\\.ts$/] } } } };\n")
+    result = run(project)
+    assert result.returncode == 2 and "did not reach" in result.stdout and "price.ts:2 with <=" in result.stdout
+
+
+def test_the_git_settings_of_the_user_do_not_matter(project):
+    with_rule(project)
+    project.commit()
+    project.write("src/price.ts", RULE.replace("total + 5", "total + 6"))
+    project.git("config", "color.ui", "always")
+    project.git("config", "diff.external", "echo")
+    project.git("config", "diff.noprefix", "true")
+    assert "price.ts:4 with 7" in run(project).stdout
+
+
+def test_what_a_global_setup_starts_is_stopped(project):
+    with_rule(project, WEAK, ONE_FAULT.replace("total: number", "total: number, _a?: boolean, _b?: number"))
+    project.write("global.ts", 'import { appendFileSync } from "node:fs";\nexport default () => { appendFileSync("log.txt", "up "); return () => appendFileSync("log.txt", "down "); };\n')
+    project.write("vitest.config.ts", 'export default { test: { globalSetup: ["./global.ts"] } };\n')
+    run(project)
+    log = (project.root / "log.txt").read_text().split()
+    assert log.count("up") == log.count("down") > 1
+
+
+def test_faults_are_valid_code(project):
+    rule = """const names = { 1: "one", 2: "two" } as Record<number, string>;
+export const price = (a: number, b: number) => a+-b;
+export const text = () => 1..toFixed() + (names[1] ?? "");
+"""
+    test = 'import { test } from "vitest";\nimport { price, text } from "./price";\ntest("runs", () => { price(1, 2); text(); });\n'
+    with_rule(project, test, rule)
+    result = run(project)
+    assert "price.ts:2 with -" in result.stdout and "price.ts:3 with 2 in place of 1." in result.stdout, result.stdout
+    assert "notice every one" not in result.stdout
+
+
+def test_a_test_with_another_name_is_no_code(project):
+    project.write("src/price.ts", RULE)
+    project.write("checks/price.ts", WEAK.replace("./price", "../src/price").replace("200", "200 + 0"))
+    project.write("vitest.config.ts", 'export default { test: { include: ["checks/**/*.ts"] } };\n')
+    result = run(project)
+    assert "src/price.ts:2" in result.stdout and "checks/price.ts" not in result.stdout
+
+
+def test_flags_behind_two_dashes_are_refused(project):
+    with_rule(project)
+    result = run(project, "--", "--since", "HEAD")
+    assert result.returncode == 2 and "--since" in result.stdout
+
+
+def test_another_configuration(project):
+    with_rule(project)
+    project.write("vitest.config.ts", 'export default { test: { include: ["none/**"] } };\n')
+    project.write("unit.config.ts", 'export default { test: { include: ["src/**/*.test.ts"] } };\n')
+    assert "price.ts:2 with <=" in run(project, "--config", "unit.config.ts").stdout
+
+
+def test_a_killed_script_leaves_no_worker(project):
+    rule = "export function price(total: number) {\n  let i = 0;\n  while (i < total) i = i + 1;\n  return i;\n}\n"
+    with_rule(project, WEAK.replace("price(200, true, 9)", "price(3)"), rule)
+    script = subprocess.Popen(["node", "scripts/unit-faults.mjs", "--seconds", "60"], cwd=project.root, stdout=subprocess.DEVNULL)
+    time.sleep(9)  # by now a fault is in its endless loop
+    script.kill()
+    script.wait()
+    time.sleep(3)
+    assert subprocess.run(["pgrep", "-f", str(project.root)], capture_output=True, text=True).stdout == ""

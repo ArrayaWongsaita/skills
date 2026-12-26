@@ -9,6 +9,8 @@ import pytest
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
 MODEL = Path(__file__).resolve().parent / "project"
+# Another node_modules with vitest and typescript, to run the tests with another version of Vitest.
+MODULES = Path(os.environ.get("VITEST_UNIT_MODULES", MODEL / "node_modules"))
 sys.path.insert(0, str(SKILL_DIR / "scripts"))
 
 
@@ -19,7 +21,7 @@ class Project:
         self.root = root
         shutil.copytree(MODEL / "src", root / "src")
         shutil.copy(MODEL / "package.json", root)
-        (root / "node_modules").symlink_to(MODEL / "node_modules")
+        (root / "node_modules").symlink_to(MODULES)
         (root / "scripts").mkdir()
         for script in (SKILL_DIR / "template").glob("*.mjs"):
             shutil.copy(script, root / "scripts")
@@ -54,6 +56,6 @@ class Project:
 
 @pytest.fixture
 def project(tmp_path) -> Project:
-    if not (MODEL / "node_modules/vitest").exists():
+    if not (MODULES / "vitest").exists():
         pytest.skip("pnpm --dir skills/testing/vitest-unit/tests/project install --frozen-lockfile")
     return Project(tmp_path)

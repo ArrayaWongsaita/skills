@@ -5,18 +5,18 @@ description: Use when writing, changing or reviewing unit tests with Vitest, whe
 
 # Unit tests with Vitest
 
-A unit test says what a rule does, in values that a reader can hold against the task. Write one only for a fault that no test catches yet, write it so that it can be read without opening the code, and let a script plant faults to see what slips through.
+Write a unit test only for a fault that no test catches yet, write it so that a reader can hold it against the task without opening the code, and let a script plant faults to see what slips through.
 
 Talk with the user in their language. Code and test titles are in the language that the project's tests use.
 
 All paths below are relative to this skill's base directory, written `<skill>/…`.
 
 - **A project with `docs/architecture/contract.md`** follows the `arch-*` skills: use their rules, `pnpm check` and `pnpm faults`, and leave this skill.
-- **No `unit:changed` in `package.json`?** When the user wants to set it up, follow `<skill>/references/start.md`. When they only asked for a test, do steps 1 and 2, run the tests with `vitest related --run <changed files>`, and offer it at the end.
+- **No `unit:changed` in `package.json`?** When the user wants to set it up, follow `<skill>/references/start.md`. When they only asked for a test, do steps 1 and 2, run the tests with `vitest related --run --passWithNoTests=false <changed files>`, and offer it at the end.
 
 ## Step 1: Choose the cases
 
-Do this before any test code. Read the task, the change and the tests that are there. For each rule, ask: **what comes out wrong if this breaks, and which test fails today?**
+Do this before any test code. For each rule in the task, ask: **what comes out wrong if this breaks, and which test fails today?**
 
 | It is | Then |
 |---|---|
@@ -34,6 +34,8 @@ Look at these first:
 - what is refused, and with which reason
 - money, rounding, dates, time zones, the end of a month
 - two rules that meet: which one wins
+- the neighbour of what is refused: Saturday, when Sundays are refused
+- **inputs that would hide a mistake:** two pieces and not one, so that a forgotten amount shows; different values in fields that could be mixed up
 
 **Take the expected values from the task, not from the code.** A value copied from what the code returns proves nothing. When the task does not say what should come out, ask, or name your assumption in the report.
 
@@ -59,7 +61,7 @@ For a fault that somebody reported, write the case first and see it fail.
 | `pnpm unit:changed --since main` | the same for everything since the branch left `main` |
 | `pnpm unit:faults` | plants one fault after another in the changed lines and names those that no test notices. Your files stay as they are |
 
-`unit:faults` takes `--since` too, `--max` (60 faults) and `--seconds` (30 for each fault). With npm, put `--` before the first flag: `npm run unit:changed -- --since main`.
+Both take `--config <file>`. `unit:faults` also takes `--since`, `--max` (60 faults) and `--seconds` (30 for each fault). With npm, put `--` before the first flag: `npm run unit:changed -- --since main`.
 
 - **While you work,** run `unit:changed`.
 - **At the end,** when a rule, a limit or a sum changed, run `unit:faults` once, and once more after you added cases.
@@ -71,7 +73,7 @@ For a fault that somebody reported, write the case first and see it fail.
 2. Nobody could see it, such as `>=` for `>` where both sides give the same: leave it, and say so.
 3. The line does nothing: take it out, when it is part of your change.
 
-Never write a test only to make the list empty.
+Never write a test only to make the list empty. **An empty list does not mean that the cases are complete:** the script knows few kinds of fault. Go through the task once more, rule by rule.
 
 **A changed file that no test uses:** answer with the table of step 1. A file that only passes things on needs none.
 
@@ -82,7 +84,7 @@ Exit code 2 means that nothing was run, or that the result says nothing. That is
 | no unit test uses what changed | go back to step 1 for these files. When they need no test, say so in the report |
 | nothing is uncommitted | use `--since` |
 | tests fail before any fault is planted | mend them first |
-| faults did not reach the tests | the project's Vitest set-up hides the code from the script: prove the cases by hand, by changing the line, seeing the test fail and undoing exactly that edit |
+| faults did not reach the tests | test the code itself where a test mocks it. Else prove the cases by hand: change the line, see the test fail, undo exactly that edit |
 
 ## Report
 

@@ -78,3 +78,41 @@ def test_arguments_after_two_dashes_go_to_vitest(project):
     project.add("src/rates.ts")
     result = project.run("unit-changed", "--", "--reporter=verbose", "-t", "another code")
     assert "another code is refused" in result.stdout and "1 passed | 2 skipped" in result.stdout
+
+
+def test_a_file_name_in_thai(project):
+    project.write("src/ราคา.ts", "export const price = 1;\n")
+    project.write("src/thai.test.ts", 'import { expect, test } from "vitest";\nimport { price } from "./ราคา";\ntest("a", () => { expect(price).toBe(1); });\n')
+    project.commit()
+    project.write("src/ราคา.ts", "export const price = 2;\n")
+    assert run(project).returncode == 1
+
+
+def test_a_deleted_file_that_is_still_used_runs_everything(project):
+    (project.root / "src/rates.ts").unlink()
+    result = run(project)
+    assert result.returncode == 1 and "src/rates.ts" in result.stdout and "something else" in result.stdout
+
+
+def test_files_of_other_kinds_are_named(project):
+    project.write("src/Price.vue", "<template />")
+    project.write("db/query.sql", "select 1")
+    result = run(project)
+    assert result.returncode == 2 and "src/Price.vue" in result.stdout and "db/query.sql" in result.stdout
+
+
+def test_what_needs_no_word(project):
+    for name in ("docs/a.md", "logo.png", "src/a.css", ".github/ci.yml", "pnpm-lock.yaml"):
+        project.write(name, "x")
+    result = run(project)
+    assert result.returncode == 0 and "logo.png" not in result.stdout
+
+
+def test_another_configuration(project):
+    project.write("vitest.config.ts", 'export default { test: { include: ["none/**"] } };\n')
+    project.write("unit.config.ts", 'export default { test: { include: ["src/**/*.test.ts"] } };\n')
+    project.commit()
+    project.add("src/rates.ts")
+    assert run(project).returncode == 2
+    result = run(project, "--config", "unit.config.ts")
+    assert result.returncode == 0 and "discount.test.ts" in result.stdout

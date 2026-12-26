@@ -1,10 +1,12 @@
-// Written by the vitest-unit skill. What unit-changed.mjs and unit-faults.mjs share. Needs Node 20.11 and Vitest 3.2.
+// Written by the vitest-unit skill. What unit-changed.mjs and unit-faults.mjs share. Needs Node 20.16 and Vitest 3.2.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { Writable } from "node:stream";
 
 export class Stop extends Error {}
+/** For `git diff`: whatever the user has set for colours, prefixes or a tool of their own. */
+export const PLAIN = ["--no-ext-diff", "--no-textconv", "--no-color"];
 
 let folder = import.meta.dirname;
 while (!existsSync(join(folder, "package.json")) && dirname(folder) !== folder) folder = dirname(folder);
@@ -12,6 +14,7 @@ process.chdir(folder);
 
 const slashes = (path) => path.split(sep).join("/");
 export const isCode = (path) => /\.[mc]?[jt]sx?$/.test(path) && !/\.d\.[mc]?ts$/.test(path);
+/** Known by its name. Tests with other names are known to Vitest: see `testsOf`. */
 export const isTest = (path) => /\.(test|spec|bench)\.[mc]?[jt]sx?$|(^|\/)__(tests|mocks)__\//.test(path);
 /** Our own scripts are no work of the project. */
 export const isOwn = (path) => /(^|\/)unit-(files|changed|faults)\.mjs$/.test(path);
@@ -51,29 +54,31 @@ export function startOf(since) {
   return git("merge-base", commit(since), "HEAD").trim();
 }
 
-/** What changed since a commit, new files included and deleted ones not, as paths from the project. */
+/** What changed since a commit, new files included, as paths from the project; and the code files that were deleted. */
 export function changedFiles(start, since) {
   const top = git("rev-parse", "--show-toplevel").replace(/\r?\n$/, "");
-  const names = git("-C", top, "diff", "--name-only", "-z", "--no-renames", start) + git("-C", top, "ls-files", "--others", "--exclude-standard", "-z");
+  const names = git("-C", top, "diff", ...PLAIN, "--name-only", "-z", "--no-renames", start) + git("-C", top, "ls-files", "--others", "--exclude-standard", "-z");
   const paths = [...new Set(names.split("\0").filter(Boolean).map((name) => slashes(relative(folder, join(top, name)))))].filter((path) => !isOwn(path)).sort();
   if (!paths.length) {
     throw new Stop(since ? `Nothing changed since ${since}, so nothing was run.`
       : "Nothing is uncommitted, so nothing was run. For work that is committed: --since <branch or commit>.");
   }
-  return paths;
+  const files = paths.filter((path) => existsSync(path));
+  return { files, deleted: paths.filter((path) => !files.includes(path) && isCode(path) && !isTest(path) && !path.startsWith("../")) };
 }
 
-/** For each file how many test files use it, and in `all` how many `vitest --changed` would run. */
-export async function reachOf(files, start) {
+/** For each file the test files that use it, itself when it is one. */
+export async function testsOf(files, config) {
   const { createVitest } = await import("vitest/node");
-  const vitest = await createVitest("test", { watch: false, changed: start, reporters: [{}] }, {}, { stdout: nowhere(), stderr: nowhere() });
+  const options = { watch: false, reporters: [{}], ...(config && { config }) };
+  const vitest = await createVitest("test", options, {}, { stdout: nowhere(), stderr: nowhere() });
   try {
-    const all = (await vitest.getRelevantTestSpecifications()).length, reach = new Map();
+    const tests = new Map();
     for (const file of files) {
       vitest.config.related = [resolve(file)];
-      reach.set(file, (await vitest.getRelevantTestSpecifications()).length);
+      tests.set(file, (await vitest.getRelevantTestSpecifications()).map((test) => slashes(relative(folder, test.moduleId))));
     }
-    return { all, reach };
+    return tests;
   } finally {
     await vitest.close();
   }
