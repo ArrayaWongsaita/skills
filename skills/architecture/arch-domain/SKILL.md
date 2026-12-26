@@ -187,7 +187,7 @@ function isRealDay(text: string): boolean {
 
 ## 5. One decision, one function, one file
 
-The domain function gets everything the decision needs, and returns the new state or the refusal. The use case turns ids into things, asks once, and saves. A use case with a row of business refusals holds a decision that belongs here.
+The domain function gets everything the decision needs, and returns the new state or the refusal. The store finds what it needs, asks it once and saves the answer whole, so that no other request comes in between: `arch-application` shows how. A use case with a row of business refusals holds a decision that belongs here.
 
 Each decision has a `.rule` file that is named after it, as `reservationPaid` above, with its rejections, its limits and the questions that only it asks. The `.entity` file says what a thing is: its types, and the questions that several rules ask, such as `isPaid`. So the names of the files show what the module decides, and a new decision leaves the old files as they are.
 
