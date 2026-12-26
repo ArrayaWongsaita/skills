@@ -62,6 +62,16 @@ for (const file of [...PAGES, ...FEATURES, ...SHARED]) {
   });
 }
 
+const inTheAddress = (file, name) => (name === "params" ? file.match(/\[(?:\.\.\.)?(\w+)\](?!.*\[)/)?.[1] : undefined) ?? "words";
+for (const file of PAGES) {
+  visit(sourceOf(file), (node) => {
+    const name = ts.isJsxAttribute(node) && node.name.getText();
+    if (name !== "params" && name !== "searchParams") return;
+    const [part, value] = [node.parent.parent.tagName.getText(), inTheAddress(file, name)];
+    say(file, node, `only a page reads the address. Hand on what stands in it: {${name}.then(({ ${value} }) => <${part} ${value}={${value}} />)}`);
+  });
+}
+
 // 2. An action that forgets to ask who calls it, or to look at what comes in
 const isType = (node) => ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node);
 const valuesOf = (node) => (ts.isVariableStatement(node) ? node.declarationList.declarations.map(({ initializer }) => initializer ?? node) : [node]);

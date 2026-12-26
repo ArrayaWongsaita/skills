@@ -86,6 +86,16 @@ def plant(tmp_path_factory, name, faults):
 PARTS = {
     "<button> by hand": (f"{LOANS}/odd-button.tsx", odd("<button>Go</button>"), "2: <button> by hand. Use Button of #shared/ui/button"),
     "<h1> by hand in a page": ("src/app/odd/page.tsx", "export default function OddPage() {\n  return <h1>Odd</h1>;\n}\n", "2: <h1> by hand. Use PageHeader of #shared/blocks/page-header"),
+    "a page that hands on the address": (
+        "src/app/odd-address/[loanId]/page.tsx",
+        'import { MyLoans } from "#features/loans/my-loans";\n\nexport default function OddAddressPage({ params }: { params: Promise<{ loanId: string }> }) {\n  return <MyLoans params={params} />;\n}\n',
+        "4: only a page reads the address. Hand on what stands in it: {params.then(({ loanId }) => <MyLoans loanId={loanId} />)}",
+    ),
+    "a page that hands on the words of a search": (
+        "src/app/odd-search/page.tsx",
+        'import { MyLoans } from "#features/loans/my-loans";\n\nexport default function OddSearchPage({ searchParams: asked }: { searchParams: Promise<object> }) {\n  return <MyLoans searchParams={asked} />;\n}\n',
+        "4: only a page reads the address. Hand on what stands in it",
+    ),
     "useForm instead of useActionForm": (
         f"{LOANS}/odd-form.tsx",
         'import { useForm } from "react-hook-form";\nexport function Odd() {\n  const form = useForm();\n  return <p>{form.formState.isDirty}</p>;\n}\n',
