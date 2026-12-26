@@ -30,6 +30,8 @@ uv run --no-project --python 3.12 --with pytest pytest skills/meta/opencode-dele
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/vibe-delegate/tests -q
 # cmd-delegate
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/cmd-delegate/tests -q
+# claude-advisor
+uv run --no-project --python 3.12 --with pytest pytest skills/meta/claude-advisor/tests -q
 # foreman
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/foreman/tests -q
 # project-wiki
