@@ -79,6 +79,7 @@ class Page:
     checked: str = ""
     body: str = ""
     problems: list[str] = field(default_factory=list)  # what is wrong with its form
+    secrets: list[str] = field(default_factory=list)  # the kinds of secret in it
 
 
 def word_count(text: str) -> int:
@@ -168,11 +169,26 @@ def _read_body(page: Page) -> None:
         page.problems.append(f"{words} words, at most {MAX_WORDS}: split the page")
 
 
+def without_secrets(text: str) -> tuple[str, list[str]]:
+    """The text with the kind of each secret in its place, as in [github-token], and the kinds."""
+    kinds = []
+    for kind, pattern in TOKEN_PATTERNS:  # a key that is taken out is not also named as the more general kind after it
+        text, count = pattern.subn(f"[{kind}]", text)
+        if count:
+            kinds.append(kind)
+    return text, kinds
+
+
 def read_page(path: Path) -> Page:
+    """The page, without its secrets: nothing made from it can print one or copy it into the index."""
     page = Page(path.stem, path)
     try:
-        text = path.read_text(encoding="utf-8-sig")
-    except UnicodeDecodeError:
+        text = path.read_text(encoding="utf-8-sig", errors="surrogateescape")
+    except OSError:
+        page.problems.append("cannot be read")
+        return page
+    text, page.secrets = without_secrets(text)
+    if re.search("[\udc80-\udcff]", text):  # what stands for a byte that is not UTF-8
         page.problems.append("is not UTF-8 text")
         return page
     header = HEADER.match(text)
@@ -208,17 +224,6 @@ def broken_links(page: Page) -> list[str]:
     targets = (unquote((angled or bare).split("#")[0]) for angled, bare in LINK.findall(text))
     return [target for target in dict.fromkeys(targets)
             if not re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", target) and not os.path.exists(page.path.parent / target)]
-
-
-def secrets(page: Page) -> list[str]:
-    """The kinds of secret in the file, never the secret."""
-    text = page.path.read_text(encoding="utf-8", errors="replace")
-    kinds = []
-    for kind, pattern in TOKEN_PATTERNS:
-        text, count = pattern.subn("", text)  # so that a key is not also named as the more general kind after it
-        if count:
-            kinds.append(kind)
-    return kinds
 
 
 def index_text(found: list[Page]) -> str:
@@ -346,7 +351,7 @@ def read_records(wiki: Path) -> dict | None:
         return {}
     try:
         records = json.loads(path.read_text(encoding="utf-8"))
-    except ValueError:
+    except (ValueError, OSError):
         return None
     return records if isinstance(records, dict) and all(isinstance(value, dict) for value in records.values()) else None
 
@@ -392,7 +397,7 @@ def _named(wiki: Path, found: list[Page], names: list[str]) -> list[Page]:
 def _problems(wiki: Path, page: Page, recorded: dict, kinds: tuple[str, ...] = ()) -> list[str]:
     """The page's problems, one line each: all of them, or only those of some kinds."""
     found = [("format", detail) for detail in page.problems]
-    found += [("secret", kind) for kind in secrets(page)]
+    found += [("secret", kind) for kind in page.secrets]
     found += [("link", f"{target} is not there") for target in broken_links(page)]
     found += changes(wiki.parent, page, recorded)
     return [f"{kind}  {wiki.name}/{page.name}.md  {detail}" for kind, detail in found if not kinds or kind in kinds]
@@ -432,7 +437,7 @@ def check(wiki: Path, names: list[str]) -> int:
     for page in chosen:
         problems += _problems(wiki, page, recorded or {})
     index = wiki / INDEX
-    written = index.read_text(encoding="utf-8") if index.is_file() else ""
+    written = index.read_text(encoding="utf-8", errors="replace") if index.is_file() else ""
     if not names and (found or written) and "".join(written.split()) != "".join(index_text(found).split()):  # a formatter may break lines
         problems.append(f"index  {wiki.name}/{INDEX}  does not match the pages: run python3 {wiki.name}/wiki.py index")
     print("\n".join(problems) if problems else _ok(len(chosen)))
@@ -480,12 +485,15 @@ def main(argv: list[str]) -> int:
             return check(wiki, rest)
         if command == "checked" and rest:
             return record(wiki, rest)
+        if command == "index":
+            write_text(wiki / INDEX, index_text(pages(wiki)))
+            return 0
     except WrongUse as error:
         print(error, file=sys.stderr)
         return 2
-    if command == "index":
-        write_text(wiki / INDEX, index_text(pages(wiki)))
-        return 0
+    except OSError as error:
+        print(error, file=sys.stderr)
+        return 1
     print(__doc__, file=sys.stderr)
     return 2
 

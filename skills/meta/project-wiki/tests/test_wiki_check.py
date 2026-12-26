@@ -403,3 +403,33 @@ def test_the_python_that_came_with_the_system_runs_every_command(project):
     results = [project.run(*args, python="/usr/bin/python3") for args in (["index"], ["checked", "payment"], ["check"], ["for", "src/pay.ts"])]
     assert [(result.returncode, result.stderr) for result in results] == [(0, "")] * 4
     assert results[-1].stdout == "wiki/payment.md  Payments\n"
+
+
+@pytest.mark.parametrize("side", ["ours", "theirs"])
+def test_either_side_of_a_conflict_in_the_records_is_safe(project, side):
+    """Two branches each changed a file and checked its page; after the merge both files are new."""
+    project.write("src/stock.ts", "1\n")
+    project.page("payment")
+    project.page("stock", covers="[src/stock.ts]")
+    project.run("checked", "payment", "stock")
+    records, sides = project.root / "wiki/checked.json", {}
+    for name, path, page in (("ours", "src/pay.ts", "payment"), ("theirs", "src/stock.ts", "stock")):
+        before = (project.root / path).read_text(), records.read_text()
+        project.write(path, "2\n")
+        project.run("checked", page)
+        sides[name] = records.read_text()
+        project.write(path, before[0])
+        records.write_text(before[1])
+    project.write("src/pay.ts", "2\n")
+    project.write("src/stock.ts", "2\n")
+    records.write_text(sides[side])
+    other = {"ours": "wiki/stock.md  src/stock.ts changed", "theirs": "wiki/payment.md  src/pay.ts changed"}[side]
+    assert project.run("check").stdout == f"recheck  {other}\n"
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root may read everything")
+def test_records_that_may_not_be_read_are_named(project):
+    project.page("payment")
+    project.run("checked", "payment")
+    (project.root / "wiki/checked.json").chmod(0)
+    assert "format  wiki/checked.json  cannot be read" in project.run("check").stdout.splitlines()
