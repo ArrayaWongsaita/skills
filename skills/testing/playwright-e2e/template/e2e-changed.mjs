@@ -4,6 +4,7 @@
 //   e2e-changed.mjs --since main      the tests for everything since the branch left main
 //   e2e-changed.mjs @cart @login      the tests of these areas
 //   … --config <file>                 another configuration of Playwright
+//   … --last-failed                   only those of them that failed in the last run
 //   … -- --headed                     what follows goes to the run
 //
 // areas.json beside this file says which code belongs to which tag. The script ends with 2 when it stops before a run,
@@ -29,12 +30,16 @@ function folderWithPackage(folder) {
 }
 
 function readArguments(given) {
-  const areas = [], options = { areas, since: undefined, config: undefined, forRun: [] };
+  const areas = [], options = { areas, since: undefined, config: undefined, lastFailed: [], forRun: [] };
   for (let i = 0; i < given.length; i++) {
     const [flag, joined] = given[i].split(/=(.*)/s);
     if (flag === "--") {
       options.forRun = given.slice(i + 1).filter((argument) => argument !== "--");
       break;
+    }
+    if (flag === "--last-failed") {
+      options.lastFailed = [flag];
+      continue;
     }
     if (flag === "--since" || flag === "--config") {
       const value = joined ?? given[++i];
@@ -225,7 +230,7 @@ function main() {
   const chosen = tests.filter((test) => lines.has(test.line) || test.tags.some((tag) => tags.has(tag)));
   if (!chosen.length) return 0;
   say(`Running ${chosen.length} of ${tests.length} tests.`);
-  return runTests(chosen, [...config, ...options.forRun]);
+  return runTests(chosen, [...config, ...options.lastFailed, ...options.forRun]);
 }
 
 try {

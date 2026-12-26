@@ -136,3 +136,9 @@ def test_a_map_that_is_wrong(project, text, reason):
     else:
         project.write("e2e/areas.json", text)
     stopped(project, project.run("@cart"), "areas.json", reason)
+
+
+def test_last_failed_goes_to_the_run_only(project):
+    assert project.run("@cart", "--last-failed").returncode == 0
+    assert "--last-failed" in project.ran()["args"]
+    assert not any("--last-failed" in args for args in project.listings())
