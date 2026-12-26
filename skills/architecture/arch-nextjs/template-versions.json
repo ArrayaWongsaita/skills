@@ -62,7 +62,8 @@
  ],
  "src/shared/blocks/main-nav.tsx": [
   "3ad1e4defc4bcb88cd983f3b775955abf88aa7753e00fff611e7c6a5f1184277",
-  "dab60c2047c6f66c5508dc4583582591acf08ae42cdd233739ad58903892caca"
+  "dab60c2047c6f66c5508dc4583582591acf08ae42cdd233739ad58903892caca",
+  "efdbbb7effa96e1aa8b0209ee275a16ed99cec00e2b4bb6ecba37d0515e64dca"
  ],
  "src/shared/blocks/notice.tsx": [
   "4a48ff4f74d59d0e16af7bf4654ae3e9cf68c8538bcf007d4d3dac8e5435379a"
