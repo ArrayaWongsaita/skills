@@ -43,6 +43,8 @@ Commit what the script brought by itself, also for a stack, before you write a l
 | `leftovers` | what nobody needs in `domain/` and `application/`: an export that no other file uses, and a function that stands twice in one module |
 | `test` | the tests |
 
+`pnpm faults HEAD` stands beside it, because it can take a minute. In the lines that you changed it plants one fault after another, such as a limit that is one higher or a query without its `where`, and names those that no test notices. Run it when the change is done, and do what it says until it names none. A reviewer who runs it with the commit before the change sees where to look first.
+
 Run `pnpm check` after every change in `src/`. A message names the file and the rule, and most say what to do instead. When a message is wrong, leave the checkers and their configuration as they are and report it (see below).
 
 The checkers need Node.js 22.18 or later and TypeScript 5.9 or 6. With TypeScript 7, `lint` stops, and with 7.0 `arch` passes without reading a file.

@@ -10,6 +10,7 @@
     "arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long",
     "lint": "eslint src",
     "leftovers": "node scripts/check-leftovers.mjs",
+    "faults": "node scripts/plant-faults.mjs",
     "check": "pnpm run typecheck && pnpm run names && pnpm run arch && pnpm run lint && pnpm run leftovers && pnpm run test"
   },
   "devDependencies": {
