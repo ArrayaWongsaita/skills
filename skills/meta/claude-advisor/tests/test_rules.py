@@ -2,7 +2,7 @@ import pytest
 
 from history import Session, Step
 from records import Config
-from rules import decide, is_follow_up, limit_now, may_raise, proposal, turned_on
+from rules import decide, is_follow_up, limit_now, may_raise, turned_on
 
 USER = Step("user", at=1, text="use claude-advisor")
 
@@ -114,7 +114,3 @@ def test_limit_zero_refuses_everything():
 
 def test_failed_calls_are_not_counted():
     assert ask("plan", [call("plan", "", at=i, status="failed") for i in range(9)]).action == "ask"
-
-
-def test_proposal():
-    assert [proposal(n) for n in (1, 2, 3, 6)] == [4, 5, 6, 10]

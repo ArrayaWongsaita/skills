@@ -83,8 +83,3 @@ def decide(point: str, asked_tier: str | None, session: Session, records: Sequen
     if tier == "deep" and sum(r.get("tier") == "deep" for r in calls(records)) >= config.max_deep:
         tier = "standard"
     return Decision("ask", tier=tier)
-
-
-def proposal(parts: int) -> int:
-    """How many consults to propose for work with this many parts."""
-    return 1 + parts + max(2, parts // 2)
