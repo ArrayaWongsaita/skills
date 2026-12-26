@@ -33,8 +33,10 @@ def test_linked_files_exist():
         assert (SKILL / path).is_file(), path
 
 
-def test_command_uses_a_quoted_heredoc_and_ten_minutes():
-    assert "<<'QUESTION'" in read("SKILL.md") and "600000" in read("SKILL.md")
+def test_command_uses_a_quoted_heredoc_and_the_longest_timeout_of_each_program():
+    text = read("SKILL.md")
+    assert "<<'QUESTION'" in text
+    assert "`timeout` 600000" in text and "`timeout_seconds` 300" in text
 
 
 def test_every_cause_is_explained():

@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import find_session
 import read_opencode
 import rules
 import snapshot
@@ -24,7 +25,8 @@ BRIEF = Path(__file__).resolve().parents[1] / "references" / "brief.md"
 RULE_FILES = ("AGENTS.md", "CLAUDE.md")
 RULE_FILE_LIMIT = 20_000
 TIMEOUT = 540
-WAITING = "Asking Claude, up to 9 minutes. Change no file until the answer is here."
+VIBE_TIMEOUT = 280  # Vibe stops a shell command after 300 seconds at most
+WAITING = "Asking Claude, up to {} minutes. Change no file until the answer is here."
 NEXT = ("Next: `plan` before the first write, `stuck` when the same check failed twice after a fix, "
         "`done` when the work is saved and checked, before you say it is finished.")
 AFTER = {
@@ -69,14 +71,32 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _find_session(args: argparse.Namespace) -> Session:
+def _find_session(args: argparse.Namespace) -> tuple[Session, dict | None]:
+    """The session, and where the work stood at `--on` when only a word in the history connects the two."""
     session_id = os.environ.get("OPENCODE_SESSION_ID", "")
-    if not session_id:
-        raise Refused("no-session")
     try:
-        return read_opencode.read(session_id, args.opencode)
+        if session_id and not os.environ.get("VIBE_SESSION"):
+            return read_opencode.read(session_id, args.opencode), None
+        return find_session.find(os.environ, Path.cwd(), args.records)
     except HistoryError as error:
         raise Refused("no-session", str(error)) from error
+
+
+def _where_it_stands() -> dict:
+    top = snapshot.top_folder(Path.cwd())
+    if not top:
+        return {"folder": str(Path.cwd()), "tree": None, "early": []}
+    tree = snapshot.start_tree(top)
+    return {"folder": str(top), "tree": tree, "early": snapshot.changed(top, tree, snapshot.take(top))}
+
+
+def _turn_on_unseen(args: argparse.Namespace, config: Config) -> None:
+    """`--on` where the program does not name its session: print the word that will find it."""
+    limit = config.max_calls
+    if args.limit is not None:
+        limit = limit + int(args.limit) if args.limit.startswith("+") else int(args.limit)
+    marker = find_session.remember(args.records, Path.cwd(), {**_where_it_stands(), "limit": limit})
+    print(f"advisor on, 0/{limit} used ({marker})\n{NEXT}")
 
 
 class Consult:
@@ -84,9 +104,14 @@ class Consult:
 
     def __init__(self, args: argparse.Namespace, config: Config) -> None:
         self.args, self.config = args, config
-        self.session = _find_session(args)
+        self.session, start = _find_session(args)
         self.records = Records(args.records, self.session.id)
         self.log = self.records.all()
+        if start and rules.turned_on(self.session) and not any(r["kind"] == "on" for r in self.log):
+            limit = start.pop("limit", config.max_calls)
+            self.add("on", **start)
+            if limit != config.max_calls:
+                self.add("limit", before=config.max_calls, limit=limit)
 
     def used(self) -> str:
         return f"{len(rules.calls(self.log))}/{rules.limit_now(self.log, self.config)}"
@@ -100,12 +125,7 @@ class Consult:
         found = next((r for r in self.log if r["kind"] == "on"), None)
         if found:
             return found
-        top = snapshot.top_folder(Path.cwd())
-        tree, early = None, []
-        if top:
-            tree = snapshot.start_tree(top)
-            early = snapshot.changed(top, tree, snapshot.take(top))
-        self.add("on", folder=str(top or Path.cwd()), tree=tree, early=early)
+        self.add("on", **_where_it_stands())
         return self.start()
 
     def set_limit(self, text: str) -> None:
@@ -150,8 +170,9 @@ class Consult:
             steps = tuple(s for s in steps if s.kind == "user" or s.at > base_at)
         text = self._input(point, question, steps, base_at, self._diff(folder, base, tree, start), folder)
         model, effort = self.config.tiers[decision.tier]
-        print(WAITING, flush=True)
-        answer = ask(text, folder, model, effort, claude=self.args.claude, timeout=TIMEOUT)
+        timeout = VIBE_TIMEOUT if os.environ.get("VIBE_SESSION") else TIMEOUT
+        print(WAITING.format(timeout // 60), flush=True)
+        answer = ask(text, folder, model, effort, claude=self.args.claude, timeout=timeout)
         return self._report(point, decision.tier, model, effort, answer, follow_up, tree)
 
     def _diff(self, folder: Path, base: str | None, tree: str | None, start: dict) -> str:
@@ -271,7 +292,14 @@ def _run(args: argparse.Namespace) -> int:
     question = ""
     if args.point and not sys.stdin.isatty():
         question = sys.stdin.read().strip()
-    consult = Consult(args, config)
+    try:
+        consult = Consult(args, config)
+    except Refused as refused:
+        in_opencode = os.environ.get("OPENCODE_SESSION_ID")
+        if not args.on or in_opencode or refused.cause != "no-session":
+            raise
+        _turn_on_unseen(args, config)
+        return 0
     if args.summary:
         consult.summary()
         return 0

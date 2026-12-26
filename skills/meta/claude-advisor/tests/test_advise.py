@@ -309,3 +309,46 @@ def test_setup_and_a_broken_config(world):
     (world.root / "config.toml").write_text("max_cals = 1")
     run = world.ask("plan")
     assert run.returncode == 2 and "max_cals" in run.stderr and "Traceback" not in run.stderr
+
+
+# Command Code and Vibe: the session is found by the word that `--on` prints
+
+
+def on_in(world, write, extra_env, *args):
+    """Turn it on, and put what was printed where the program would save it."""
+    env = {k: v for k, v in os.environ.items() if k not in ("OPENCODE_SESSION_ID", "VIBE_SESSION", "VIBE_HOME")}
+    env.update(HOME=str(world.root / "home"), **extra_env)
+
+    def run(*more, question=""):
+        return subprocess.run(
+            [sys.executable, str(SKILL / "scripts" / "advise.py"), *more, "--config", "none", "--records",
+             str(world.root / "records"), "--claude", str(world.claude)],
+            input=question, capture_output=True, text=True, encoding="utf-8", cwd=world.project, env=env)
+
+    first = run("--on", *args)
+    write(first.stdout)
+    return first, run
+
+
+@pytest.mark.parametrize("program_name", ["cmd", "vibe"])
+def test_plan_end_to_end_with_a_marker(world, program_name):
+    from test_find_session import cmd_line, effect, message, text, write_cmd, write_vibe
+    home = world.root / "home"
+
+    def write(printed, user="/claude-advisor 7 MARKED WISH"):
+        if program_name == "cmd":
+            write_cmd(home, world.project, "s1", cmd_line("user", text(user)), cmd_line("user", text(printed), source="tool"))
+        else:
+            write_vibe(home / ".vibe", world.project, "s1", saved=[message("user", user, 1), effect(1, "on", printed, 2)])
+
+    extra = {"VIBE_SESSION": "1"} if program_name == "vibe" else {}
+    first, run = on_in(world, write, extra, "--limit", "7")
+    assert "advisor on, 0/7 used" in first.stdout
+    world.write("b.ts", "NEWFILE\n")
+    world.git("add", "-A")
+    world.git("commit", "-qm", "part")
+    asked = run("--point", "done", question="Is this right?")
+    assert "status=done" in asked.stdout and "calls=1/7" in asked.stdout, asked.stdout + asked.stderr
+    assert "MARKED WISH" in world.asked[0] and "+NEWFILE" in world.asked[0]
+    write(first.stdout, user="build it")
+    assert "cause=not-turned-on" in run("--point", "plan", question="x").stdout

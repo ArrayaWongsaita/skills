@@ -8,19 +8,22 @@ disable-model-invocation: true
 
 You do the work. Claude advises: it reads the project, this session and the changes, gives a verdict and at most five points, and changes nothing. The user turned this on for this session. You decide nothing about whether to ask: you ask at the three points below.
 
-`<skill>` is this skill's base directory. Give every `advise.py` command a shell timeout of 600000 ms: Claude can take 9 minutes.
+`<skill>` is this skill's base directory. It works in OpenCode, Command Code and Vibe. Claude can take minutes, so give each `--point` command the longest time your shell tool allows:
+
+- OpenCode and Command Code: `timeout` 600000 (milliseconds)
+- Vibe: `timeout_seconds` 300
 
 For the user: this pays on long tasks. On a small one, two consults cost about as much as Claude doing it; and when Opus already leads the work, an Opus advisor adds little. The history and the changes go to Anthropic. Secret files (`.env*`, `*.pem`, `*.key`) and known kinds of keys are kept out, which lowers the risk but does not remove it.
 
 ## 1. Turn it on
 
-Do this first, before anything else:
+Do this first, before anything else, in the project's folder:
 
 ```bash
 python3 <skill>/scripts/advise.py --on
 ```
 
-If the user named a number of consults, add `--limit <number>`. Then tell the user in one line what it printed, such as "advisor on, 0/5 used". If it prints a `cause=`, tell the user that instead.
+If the user named a number of consults, add `--limit <number>`. Then tell the user in one line what it printed, such as "advisor on, 0/5 used". Outside OpenCode it also prints a word like `advisor-1f…`: that is how the script finds this session, so do not hide the output. If it prints a `cause=`, tell the user that instead.
 
 ## 2. Ask at three points
 
@@ -71,7 +74,7 @@ The last lines say `status=` and `cause=`. After any failure go on and report th
 | Cause | Meaning |
 |---|---|
 | `not-turned-on` | No message from the user in this session calls this skill. Go on without it |
-| `no-session` | This session's history was not found |
+| `no-session` | This session's history was not found. Run `--on` once more and ask again; if that fails too, go on without it |
 | `no-question` | Nothing came on stdin. Ask again with the question |
 | `limit`, `raise-needs-user` | No consult is left for this point, and only the user can raise the number |
 | `claude-not-found`, `not-logged-in` | The user must install Claude Code or run `claude` and log in |
