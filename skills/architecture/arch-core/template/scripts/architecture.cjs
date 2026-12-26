@@ -42,8 +42,13 @@ function moduleMap() {
 /** What the own files of a stack are called. `src` stands for the files that a framework wants directly there, and for nothing below. */
 const pathOfOwnFiles = (folder, names) => (folder === "src" ? `^src/(${names.join("|")})\\.tsx?$` : `^${folder}/`);
 
-/** `pnpm run stacks` runs the "checks" of the stacks. A package.json that the project wrote itself may not know it yet. */
-const somebodyRunsTheChecks = () => Object.entries(readJson("package.json").scripts ?? {}).some(([script, command]) => script !== "stacks" && command.includes("stacks"));
+/** `pnpm run stacks` runs the "checks" of the stacks. A package.json that the project wrote itself may not know it yet, so follow the scripts that `check` calls. */
+function checkRunsTheStacks() {
+  const { scripts = {} } = readJson("package.json");
+  const called = new Set(["check"]);
+  for (const name of called) for (const word of (scripts[name] ?? "").split(/[^\w:.-]+/)) if (Object.hasOwn(scripts, word)) called.add(word);
+  return called.has("stacks");
+}
 
 function problemWith({ name, skill, layer, packages, kinds, ownFolders, order, apart, lint, checks, ...others }) {
   const unknown = Object.keys(others)[0];
@@ -62,7 +67,7 @@ function problemWith({ name, skill, layer, packages, kinds, ownFolders, order, a
     if (stranger) return `"${field}" names ${stranger}, which is not one of its "ownFolders"`;
   }
   if (lint && !existsSync(lint)) return `"lint" names a file with ESLint settings, and ${lint} is not there`;
-  if (checks.length > 0 && !somebodyRunsTheChecks()) return 'nobody runs its "checks": begin the script "check" in package.json with "pnpm run stacks && "';
+  if (checks.length > 0 && !checkRunsTheStacks()) return 'nobody runs its "checks": begin the script "check" in package.json with "pnpm run stacks && "';
 }
 
 function stacks() {
