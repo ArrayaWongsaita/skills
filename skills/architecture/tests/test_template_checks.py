@@ -223,6 +223,15 @@ IMPORTS = {
     "adapter uses a module the map does not allow": (
         "src/modules/catalog/infrastructure/ordering/a.adapter.ts", USES_TYPE.format("Ordering", "#modules/ordering/ordering.public-api"),
         "catalog-uses-only-[]"),
+    "test of a door builds a module the map does not allow": (
+        "src/modules/catalog/a.public-api.spec.ts", USES.format("createOrdering", "#modules/ordering/ordering.public-api"),
+        "catalog-uses-only-[]"),
+    "test of a door reaches into another module": (
+        f"{ORDERING}/a.public-api.spec.ts", USES.format("findPrice", "#modules/catalog/application/find-price.use-case"),
+        "tests-build-other-modules-as-a-host-does"),
+    "test of an adapter builds another module": (
+        f"{ORDERING}/infrastructure/catalog/a.adapter.spec.ts", USES.format("createCatalog", "#modules/catalog/catalog.public-api"),
+        "other-modules-by-type-only"),
     "host uses the domain": (
         "src/hosts/a.host.ts", USES.format("placeOrder", "#modules/ordering/domain/order.entity"), "host-does-not-reach-into-the-core"),
     "route uses a host": (
@@ -263,6 +272,12 @@ ALLOWED_IMPORTS = {
 import { inMemoryOrders } from "../infrastructure/in-memory/orders.adapter";
 
 export const used = [randomUUID, inMemoryOrders];
+""",
+    f"{ORDERING}/ordering.public-api.spec.ts": """import { createCatalog } from "#modules/catalog/catalog.public-api";
+import { inMemoryProducts } from "#modules/catalog/infrastructure/in-memory/products.adapter";
+import { catalogPrices } from "./infrastructure/catalog/prices.adapter";
+
+export const prices = catalogPrices(createCatalog({ products: inMemoryProducts({ book: 1500 }) }));
 """,
     f"{ORDERING}/presentation/web/signature.routes.ts": """import "a-package-that-is-not-installed";
 import { createHmac } from "node:crypto";

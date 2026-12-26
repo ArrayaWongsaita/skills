@@ -345,7 +345,7 @@ export function createBoxOffice({ points, ...stores }: Stores) {
 
 ## 6. Tests and the report
 
-`<module>.public-api.spec.ts` runs on the store that the program uses, with the stand-in for what is outside. It has these tests and no others, because the domain has shown what it refuses:
+`<module>.public-api.spec.ts` runs on the store that the program uses, with the stand-in for what is outside. Another module that it uses is built for real, as the host does it. It has these tests and no others, because the domain has shown what it refuses:
 
 - Each function of the door once, when all goes well.
 - Twenty requests at once with `Promise.all`: twenty people for the last one, and twenty times the same request. Count the references that were charged and what is left, not only the answers, and never the calls: a job may ask again at any moment. A test that hangs has a `change` that asks the database outside its transaction.

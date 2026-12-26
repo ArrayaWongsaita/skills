@@ -4,12 +4,14 @@ const architecture = require("./scripts/architecture.cjs");
 const OWN = "^src/modules/$1";
 const FROM = "^src/modules/([^/]+)";
 const TESTS = "\\.(spec|examples)\\.tsx?$";
+const TESTS_OF_A_DOOR = "\\.public-api\\.spec\\.ts$";
 const PLAIN_SHARED = "^src/shared/(words|result|identifier|[^/]+\\.value)\\.ts$";
 const EVENTS_AND_JOBS = "^src/shared/(events|jobs)\\.ts$";
 const SHARED_PORTS = "^src/shared/[^/]+\\.ports\\.ts$";
 
 const forbid = (name, comment, from, to) => ({ name, comment, severity: "error", from, to });
 const outsideTests = (path) => ({ path, pathNot: TESTS });
+const outsideTestsOfADoor = (path) => ({ path, pathNot: TESTS_OF_A_DOOR });
 
 const coreRules = [
   forbid("domain-knows-only-domain", "Pass what the rule needs as an argument. The use case gets it from a port.",
@@ -30,11 +32,13 @@ const moduleRules = [
   forbid("infrastructure-ignores-presentation", "Move what both need to application/ or src/shared/.",
     { path: `${FROM}/infrastructure/` }, { path: `${OWN}/presentation/` }),
   forbid("only-infrastructure-calls-other-modules", "Declare a port in application/, and call the other module in infrastructure/<other module>/.",
-    { path: `${FROM}/`, pathNot: "^src/modules/[^/]+/infrastructure/" }, { path: "^src/modules/[^/]+/", pathNot: `${OWN}/` }),
+    { path: `${FROM}/`, pathNot: ["^src/modules/[^/]+/infrastructure/", TESTS_OF_A_DOOR] }, { path: "^src/modules/[^/]+/", pathNot: `${OWN}/` }),
   forbid("other-modules-only-through-the-public-api", "Import from the <module>.public-api.ts of the other module.",
-    { path: `${FROM}/` }, { path: "^src/modules/[^/]+/", pathNot: [`${OWN}/`, "\\.public-api\\.ts$"] }),
+    outsideTestsOfADoor(`${FROM}/`), { path: "^src/modules/[^/]+/", pathNot: [`${OWN}/`, "\\.public-api\\.ts$"] }),
   forbid("other-modules-by-type-only", "Write import type. A host builds the other module and passes it in.",
-    { path: `${FROM}/` }, { path: "^src/modules/[^/]+/", pathNot: `${OWN}/`, dependencyTypesNot: ["type-only"] }),
+    outsideTestsOfADoor(`${FROM}/`), { path: "^src/modules/[^/]+/", pathNot: `${OWN}/`, dependencyTypesNot: ["type-only"] }),
+  forbid("tests-build-other-modules-as-a-host-does", "Build the other module with its create<Module>(...) and its own adapters.",
+    { path: `${FROM}/[^/]+${TESTS_OF_A_DOOR}` }, { path: "^src/modules/[^/]+/(domain|application|presentation)/", pathNot: `${OWN}/` }),
   ...Object.entries(architecture.moduleMap()).map(([name, allowed]) =>
     forbid(`${name}-uses-only-[${allowed.join(", ")}]`, "src/modules/module-map.json says which modules a module may use.",
       { path: `^src/modules/${name}/` }, { path: "^src/modules/[^/]+/", pathNot: [name, ...allowed].map((other) => `^src/modules/${other}/`) })),
