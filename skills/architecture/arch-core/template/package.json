@@ -11,7 +11,8 @@
     "lint": "eslint src",
     "leftovers": "node scripts/check-leftovers.mjs",
     "faults": "node scripts/plant-faults.mjs",
-    "check": "pnpm run typecheck && pnpm run names && pnpm run arch && pnpm run lint && pnpm run leftovers && pnpm run test"
+    "stacks": "node scripts/check-stacks.mjs",
+    "check": "pnpm run stacks && pnpm run typecheck && pnpm run names && pnpm run arch && pnpm run lint && pnpm run leftovers && pnpm run test"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

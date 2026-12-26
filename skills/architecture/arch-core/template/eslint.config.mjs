@@ -1,5 +1,8 @@
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
+import architecture from "./scripts/architecture.cjs";
 import house from "./scripts/house-rules.mjs";
 
 const DOMAIN = "src/{modules/*/domain/**/*,shared/*.value}.ts";
@@ -59,7 +62,10 @@ const globalsTheCoreCannotTouch = ["fetch", "crypto", "process", "console", "per
   message: "The core does not touch the outside world: ask for it through a port.",
 }));
 
+const settingsOfStacks = await Promise.all(architecture.stacks().flatMap(({ lint }) => (lint ? [import(pathToFileURL(resolve(lint)).href)] : [])));
+
 export default defineConfig(
+  ...settingsOfStacks.map((settings) => settings.default),
   { ignores: ["node_modules/**", "*.config.*", ".dependency-cruiser.cjs", "scripts/**"] },
   { files: ["src/**/*.ts", "test/**/*.ts"], languageOptions: { parser: tseslint.parser, parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } }, rules: { "no-duplicate-imports": "error" } },
   {

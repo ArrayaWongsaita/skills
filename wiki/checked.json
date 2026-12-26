@@ -1,8 +1,8 @@
 {
   "architecture": {
     "skills/architecture/arch-application/SKILL.md": "ae2be1a3dcd1b267",
-    "skills/architecture/arch-core/SKILL.md": "8fb999a0dd62d4cf",
-    "skills/architecture/arch-core/template/contract.md": "c86c59ee555e9cef",
+    "skills/architecture/arch-core/SKILL.md": "445c976dca1f0061",
+    "skills/architecture/arch-core/template/contract.md": "6adf0099051c4585",
     "skills/architecture/arch-domain/SKILL.md": "ab1b9d137e31fbb5",
     "skills/architecture/arch-nestjs/SKILL.md": "9b62c8649da81056",
     "skills/architecture/arch-prisma/SKILL.md": "839c9dfbe9fd0f31"

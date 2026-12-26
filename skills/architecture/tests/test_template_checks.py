@@ -64,10 +64,12 @@ NAMES = {
     "src/main.ts": "no file belongs in this folder",
     f"{ORDERING}/infrastructure/mongo/orders.adapter.ts": "no file belongs in this folder",
     f"{ORDERING}/presentation/fastify/ordering.routes.ts": "no file belongs in this folder",
+    "src/entry/deep.ts": "no file belongs in this folder",
     f"{ORDERING}/admin.public-api.ts": "only ordering.public-api.ts belongs in this folder",
     f"{ORDERING}/presentation/web/helpers.ts": "end the name with .routes.ts or .page.ts",
     f"{ORDERING}/presentation/http/ordering.client.ts": "end the name with .http.ts",
     "src/pages/orders/order-list.tsx": "code files in src/pages/ are named page, layout",
+    "src/features/orders/OrderLine.ts": "code files in src/features/ are named [a-z-]+",
     "src/shared/helpers.ts": "end the name with .value.ts",
     "src/shared/fastify-responses.ts": "end the name with .value.ts",
 }
@@ -103,6 +105,7 @@ def test_no_other_file_is_reported(misplaced):
 def test_the_folders_are_listed_once_after_the_files(misplaced):
     folders = misplaced[1]
     assert "src/modules/<module>/domain, " in folders and "src/pages" in folders
+    assert "src/entry.ts, src/proxy.ts" in folders and " src," not in folders
     assert "A new stack registers itself in architecture/stacks/" in folders
 
 
@@ -110,6 +113,12 @@ def test_the_folders_are_listed_once_after_the_files(misplaced):
 
 MODULE_MAP = "src/modules/module-map.json"
 WEB = "architecture/stacks/web.json"
+
+
+def web(**fields):
+    return {WEB: json.dumps({"skill": "arch-web", "layer": "presentation", "packages": [], "kinds": ["routes"]} | fields)}
+
+
 DECLARATIONS = {
     "module missing from the map": (
         {"src/modules/billing/billing.public-api.ts": "export const billing = 1;\n"},
@@ -154,6 +163,20 @@ DECLARATIONS = {
         {"architecture/stacks/external.json": '{"skill": "arch-mail", "layer": "infrastructure", "packages": [], "kinds": ["adapter"]}'},
         'architecture/stacks/external.json: "external" is a folder of the contract',
     ),
+    "text instead of a list of checks": (web(checks="next typegen"), f'{WEB}: "checks" is a list of texts'),
+    "an order with a folder that is not there": (
+        web(ownFolders={"src/pages": ["page"]}, order=["src/pages", "src/feature"]),
+        f'{WEB}: "order" names src/feature, which is not one of its "ownFolders"',
+    ),
+    "all of src kept apart": (web(ownFolders={"src": ["proxy"]}, apart=["src"]), f'{WEB}: "apart" names src, which is not one of its "ownFolders"'),
+    "settings for ESLint that are not there": (
+        web(lint="architecture/stacks/nothing.mjs"),
+        f'{WEB}: "lint" names a file with ESLint settings, and architecture/stacks/nothing.mjs is not there',
+    ),
+    "checks that nobody runs": (
+        web(checks=["node -v"]) | {"package.json": '{"type": "module", "scripts": {"stacks": "node scripts/check-stacks.mjs", "check": "pnpm run typecheck"}}'},
+        f'{WEB}: nobody runs its "checks": begin the script "check" in package.json with "pnpm run stacks && "',
+    ),
 }
 
 
@@ -163,6 +186,19 @@ def test_a_wrong_declaration_stops_the_check_and_names_the_file(tmp_path, fault)
     code, out, err = run(make_project(tmp_path / "project", files), "node", "scripts/check-file-names.mjs")
     assert code == 1 and expected in err, out + err
     assert "    at " not in err, "a stack trace hides the message"
+
+
+def test_every_check_of_a_stack_runs_and_each_that_fails_is_named(tmp_path):
+    root = make_project(tmp_path / "project", web(checks=["node -e process.exit(3)", "node -e console.log('the-second-ran')"]))
+    code, out, err = run(root, "pnpm", "run", "--silent", "stacks")
+    assert code == 1 and "the-second-ran" in out, out + err
+    assert 'web: "node -e process.exit(3)" found something' in err and "console.log" not in err
+
+
+def test_the_first_step_names_a_wrong_declaration_without_a_stack_trace(tmp_path):
+    files, expected = DECLARATIONS["unknown field"]
+    code, out, err = run(make_project(tmp_path / "project", files), "node", "scripts/check-stacks.mjs")
+    assert code == 1 and expected in err and "    at " not in err, out + err
 
 
 # --- Imports: fault -> file, code, broken rule
@@ -259,6 +295,13 @@ IMPORTS = {
     "page uses an adapter": (
         "src/pages/b/page.ts", USES.format("inMemoryOrders", "#modules/ordering/infrastructure/in-memory/orders.adapter"),
         "web-folders-only-connect"),
+    "a file directly in src builds a module": (
+        "src/proxy.ts", USES.format("createOrdering", "#modules/ordering/ordering.public-api"), "web-folders-only-connect"),
+    "an adapter uses a file directly in src": (
+        f"{ORDERING}/infrastructure/in-memory/f.adapter.ts", USES.format("site", "../../../../entry"), "nothing-else-relies-on-web"),
+    "a feature looks up to a page": (
+        "src/features/orders/a.ts", USES.format("page", "../../pages/orders/page"), "web-features-does-not-look-up"),
+    "a feature uses another one": ("src/features/orders/b.ts", USES.format("priceTag", "../prices/price-tag"), "web-features-stay-apart"),
 }
 SECOND_FILE_OF_THE_CIRCLE = f"{ORDERING}/domain/g.rule.ts"
 ALLOWED_IMPORTS = {
@@ -286,6 +329,8 @@ import { createHmac } from "node:crypto";
 
 export const used = createHmac;
 """,
+    "src/pages/d/page.ts": USES.format("orderLine", "#features/orders/order-line"),
+    "src/features/orders/order-list.ts": USES.format("orderLine", "./order-line"),
 }
 
 
@@ -582,7 +627,7 @@ export type Line = { count: number };
 export type Found = { readonly closedDay?: string };
 
 export const isOpen = ({ paid }: { readonly paid: boolean }): boolean => !paid;"""
-FAULTY = faulty_files() | {
+FAULTY = faulty_files() | {"a rule that a stack brings": ("src/pages/e/page.ts", 'alert("x");', "no-alert")} | {
     f"{file.removeprefix('src/')}, {expected}": (file, IN_EVERY_KIND, expected)
     for files, messages in [
         (DOMAIN_FILES + APPLICATION_FILES, ["start it with 'Why:'", "readonly type", "Write not(...)", "nobody notices that it was forgotten"]),
@@ -1031,10 +1076,10 @@ def test_the_tests_of_a_skill_installed_in_the_project_do_not_run(tmp_path):
     assert code == 0 and "short-names.spec.ts" in run(root, "node_modules/.bin/vitest", "list", "--filesOnly")[1], out + err
 
 
-@pytest.mark.parametrize("make", [make_empty_project, make_project], ids=["empty project", "sample project"])
-def test_the_whole_check_passes(tmp_path, make):
+@pytest.mark.parametrize(("make", "said_by_a_stack"), [(make_empty_project, ""), (make_project, "web-was-checked")], ids=["empty project", "sample project"])
+def test_the_whole_check_passes(tmp_path, make, said_by_a_stack):
     code, out, err = run(make(tmp_path / "project"), "pnpm", "run", "--silent", "check")
-    assert code == 0, out + err
+    assert code == 0 and said_by_a_stack in out, out + err
 
 
 # --- The contract
