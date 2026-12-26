@@ -1,0 +1,130 @@
+// What the compiler does not see about components: made by hand although it is there, made twice, or used by nobody.
+// An older project has its old ones: `--since main` names only what stands in a file that was changed since then.
+import { execFileSync } from "node:child_process";
+import { basename } from "node:path";
+import { parseArgs } from "node:util";
+import ts from "typescript";
+import { docOf, filesIn, isDefault, isExported, partsOf, sourceOf } from "./parts.mjs";
+
+const { since } = parseArgs({ options: { since: { type: "string" } } }).values;
+
+const PAGES = filesIn("src/app");
+const FEATURES = filesIn("src/features");
+const SHARED = [...filesIn("src/shared/blocks"), ...filesIn("src/shared/form")];
+const HAND_MADE = {
+  button: "Button of #shared/ui/button",
+  input: "a field of #shared/form, or Input of #shared/ui/input",
+  select: "SelectField of #shared/form, or NativeSelect of #shared/ui/native-select",
+  textarea: "TextAreaField of #shared/form",
+  form: "Form of #shared/form/form, ActionButton of #shared/blocks/action-button for a single button, or Form of next/form for a search",
+  table: "Table of #shared/ui/table",
+  dialog: "Dialog of #shared/ui/dialog",
+  h1: "PageHeader of #shared/blocks/page-header",
+  dl: "Facts of #shared/blocks/facts",
+};
+const OVERLAY = /^#shared\/ui\/(dialog|alert-dialog|sheet|drawer)$/;
+const ALIKE = 0.7;
+const SHORTEST = 80;
+
+const problems = [];
+const say = (file, node, text) => problems.push(`${file}:${node.getSourceFile().getLineAndCharacterOfPosition(node.getStart()).line + 1}: ${text}`);
+
+function visit(node, look) {
+  look(node);
+  ts.forEachChild(node, (child) => visit(child, look));
+}
+
+// 1. Made by hand, or put together a second time
+for (const file of [...PAGES, ...FEATURES]) {
+  visit(sourceOf(file), (node) => {
+    const tag = ts.isJsxOpeningLikeElement(node) && node.tagName.getText();
+    if (HAND_MADE[tag]) say(file, node, `<${tag}> by hand. Use ${HAND_MADE[tag]}`);
+    if (ts.isCallExpression(node) && node.expression.getText() === "useForm") say(file, node, "use useActionForm of #shared/form/use-action-form");
+    if (ts.isImportDeclaration(node) && OVERLAY.test(node.moduleSpecifier.text)) say(file, node, "use FormDialog or ConfirmDialog of #shared/blocks. For another kind, make one there that every feature can use");
+  });
+}
+
+// 2. An action that forgets to ask who calls it, or to look at what comes in
+const isType = (node) => ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node);
+const valuesOf = (node) => (ts.isVariableStatement(node) ? node.declarationList.declarations.map(({ initializer }) => initializer ?? node) : [node]);
+const isMadeAction = (value) => ts.isCallExpression(value) && /Action$/.test(value.expression.getText());
+for (const file of [...PAGES, ...FEATURES]) {
+  if (file.endsWith(".actions.ts")) {
+    for (const node of sourceOf(file).statements.filter((one) => isExported(one) && !isType(one))) {
+      if (!valuesOf(node).every(isMadeAction)) say(file, node, "make it with signedInAction(schema, …) of the host, or with openAction(schema, …) when everybody may call it");
+    }
+  } else {
+    visit(sourceOf(file), (node) => {
+      if (ts.isExpressionStatement(node) && ts.isStringLiteral(node.expression) && node.expression.text === "use server") say(file, node, "an action stands in the <subject>.actions.ts of its feature");
+    });
+  }
+}
+
+// 3. A query that forgets to ask who looks
+for (const file of [...PAGES, ...FEATURES].filter((name) => name.endsWith(".queries.ts"))) {
+  for (const node of sourceOf(file).statements.filter((one) => isExported(one) && (ts.isFunctionDeclaration(one) || ts.isVariableStatement(one)))) {
+    const name = node.name?.text ?? node.declarationList.declarations[0].name.getText();
+    const asks = /\bsignedIn\w*\(/.test(node.getText());
+    if (!asks && !/everybody/i.test(docOf(node))) say(file, node, `${name}: ask who is signed in, or say above it why everybody may see this`);
+  }
+}
+
+// 4. Written in another way than the rest. A page has to be the default export, everything else is found by its name
+const isWrapped = (value) => ts.isCallExpression(value) && /(^|\.)(memo|forwardRef)$/.test(value.expression.getText());
+for (const file of [...PAGES, ...FEATURES, ...SHARED].filter((name) => name.endsWith(".tsx"))) {
+  for (const node of sourceOf(file).statements) {
+    for (const { name, initializer } of ts.isVariableStatement(node) ? node.declarationList.declarations : []) {
+      const isFunction = initializer && (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer) || isWrapped(initializer));
+      if (isFunction && /^[A-Z]/.test(name.getText())) say(file, node, `write it as \`function ${name.getText()}(…)\``);
+    }
+    if (PAGES.includes(file) || !(isDefault(node) || ts.isExportAssignment(node))) continue;
+    const name = node.name?.text ?? (node.expression && ts.isIdentifier(node.expression) ? node.expression.text : "<Name>");
+    say(file, node, `export it by its name: \`export function ${name}(…)\``);
+  }
+}
+
+// 5. Nobody can find it, or nobody uses it
+const everything = [...PAGES, ...FEATURES, ...SHARED];
+for (const file of everything.filter((name) => !name.endsWith("/route.ts"))) {
+  for (const node of sourceOf(file).statements.filter(ts.isExportDeclaration)) say(file, node, "export it where it is written, and import it from there");
+}
+const used = new Set();
+const loadedLater = new Set();
+for (const file of everything) {
+  visit(sourceOf(file), (node) => {
+    if (ts.isImportSpecifier(node)) used.add((node.propertyName ?? node.name).text);
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) loadedLater.add(basename(node.arguments[0].text ?? ""));
+  });
+}
+for (const { file, name, says } of SHARED.flatMap(partsOf)) if (!says) problems.push(`${file}: say in a comment /** … */ above ${name} when to use it: \`pnpm parts\` shows it`);
+for (const { file, name } of FEATURES.flatMap(partsOf)) {
+  if (!used.has(name) && !loadedLater.has(basename(file).replace(/\.tsx?$/, ""))) problems.push(`${file}: no other file uses ${name}: delete it, or only the word \`export\``);
+}
+
+// 6. Made twice
+function piecesOf(node) {
+  const words = node.getText().match(/[\w$]+|[^\s\w]/g) ?? [];
+  return { size: words.length, pieces: new Set(words.slice(4).map((_, place) => words.slice(place, place + 5).join(" "))) };
+}
+const isComponent = (node) => ts.isFunctionDeclaration(node) && /^[A-Z]/.test(node.name?.text ?? "");
+const components = everything.flatMap((file) => sourceOf(file).statements.filter(isComponent).map((node) => ({ file, node, ...piecesOf(node) }))).filter(({ size }) => size >= SHORTEST);
+components.forEach((one, place) => {
+  for (const other of components.slice(place + 1)) {
+    const both = [...one.pieces].filter((piece) => other.pieces.has(piece)).length;
+    const share = both / Math.min(one.pieces.size, other.pieces.size);
+    if (share >= ALIKE) say(other.file, other.node, `${other.node.name.text} is ${Math.round(share * 100)}% the same as ${one.node.name.text} in ${one.file}. Make one of them, with props or \`children\` for what differs`);
+  }
+});
+
+/** With `--relative`, because the project can be a folder of a larger repository. */
+function filesChangedSince(commit) {
+  const git = (...words) => execFileSync("git", [...words, "-z"], { encoding: "utf8" }).split("\0");
+  return new Set([...git("diff", "--name-only", "--relative", "--merge-base", commit), ...git("ls-files", "--others", "--exclude-standard")]);
+}
+
+const changed = since && filesChangedSince(since);
+const counted = changed ? problems.filter((problem) => changed.has(problem.split(":")[0])) : problems;
+if (counted.length > 0) {
+  console.error(counted.join("\n"));
+  process.exitCode = 1;
+} else console.log("components ok");

@@ -14,5 +14,6 @@
   },
   "order": ["src/app", "src/features", "src/shared/blocks", "src/shared/form", "src/shared/ui"],
   "apart": ["src/features"],
-  "checks": ["next typegen"]
+  "lint": "architecture/stacks/nextjs.eslint.mjs",
+  "checks": ["next typegen", "node scripts/check-parts.mjs"]
 }

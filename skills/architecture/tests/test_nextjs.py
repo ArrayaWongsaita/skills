@@ -31,8 +31,8 @@ def ours(name, folder):
     return {f"{folder}/{name}": (TESTS / name).read_text(encoding="utf-8")}
 
 
-def make_project(root):
-    """What a user has after scaffold.py and the commands that connect Next.js. `next build` does not follow a link to another node_modules."""
+def make_project(root, install=True):
+    """What a user has after scaffold.py and the commands that connect Next.js. Only `next build` does not follow a link to another node_modules."""
     if not (PACKAGES / "node_modules").is_dir():
         pytest.fail("run pnpm --dir skills/architecture/tests/nextjs-project install --frozen-lockfile first")
     root.mkdir(parents=True)
@@ -41,6 +41,9 @@ def make_project(root):
     for name in scaffold.PACKAGE_FILES:
         shutil.copy(PACKAGES / name, root / name)
     shutil.copytree(EXAMPLE / "src/shared/ui", root / "src/shared/ui")
+    if not install:
+        (root / "node_modules").symlink_to(PACKAGES / "node_modules")
+        return root
     replace(root, "playwright.config.ts", "const PORT = 3123;", f"const PORT = {free_port()};")
     code, out = run(root, "pnpm", "install", "--offline", "--frozen-lockfile")
     assert code == 0, out

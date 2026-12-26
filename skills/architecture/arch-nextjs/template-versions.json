@@ -1,6 +1,10 @@
 {
+ "architecture/stacks/nextjs.eslint.mjs": [
+  "84f301a8c2ac36cb390b9cdcbd495128794ba98e96a786c4ce66f0f17961cce9"
+ ],
  "architecture/stacks/nextjs.json": [
-  "96b44da5da14af82495c0aa8dcc0e244fe168d33ce38cc584e553e5d850230ad"
+  "96b44da5da14af82495c0aa8dcc0e244fe168d33ce38cc584e553e5d850230ad",
+  "53bef3a4f0d20ed798f6411c6d7262c81906ef2a1dc94c0207e049613624f076"
  ],
  "components.json": [
   "87199008f1bdebb33c07cf8484264e435f22f34a9d847b95d05e9ff4fcee74c9"
@@ -13,6 +17,12 @@
  ],
  "postcss.config.mjs": [
   "b783348d5618047d0f37e12acd15c5a2c5f02809d8711e0764c9cea52750346c"
+ ],
+ "scripts/check-parts.mjs": [
+  "eb73bd7aa60a9c526dad68418e28e37dd2f99ed90a856acaffe8b948bfcb1778"
+ ],
+ "scripts/parts.mjs": [
+  "327c9b518060964d998cf323fbf71e8b219c947904b282e5148a30e0f730adae"
  ],
  "src/app/error.tsx": [
   "e119e16d2660362599790b8b62220fead1e1d25c1d0df15351f3705ad52467e8"
