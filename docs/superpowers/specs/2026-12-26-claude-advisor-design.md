@@ -92,14 +92,14 @@ This is designed for a Claude Pro plan. Its five-hour and weekly limits are shar
 
 Only finding the session's history differs from program to program. The script has one small reader for each; everything else is shared.
 
-| Program | How the script finds the session | State |
+| Program | How the script finds the session | State on 2026-12-27 |
 |---|---|---|
 | OpenCode | `OPENCODE_SESSION_ID`, then `opencode session export` | Tested with a stand-in model |
-| Command Code | A marker (below), in `~/.commandcode/projects/` | Its files grow while it works; the marker is not tested |
-| Vibe | A marker, in `~/.vibe/logs/` | The same. It has no setting that hides a skill from the model, so only the lock protects |
-| Claude Code | `CLAUDE_CODE_SESSION_ID` or a marker, in `~/.claude/projects/` | Not tested |
+| Vibe | A marker (below), in `~/.vibe/logs/session/unified/` | Tested with a stand-in model. It stops a shell command after 300 seconds at most, so Claude gets 280. In `vibe -p` the user's `/claude-advisor` is plain text and the skill tool refuses a hidden skill, so the message must name the path of `SKILL.md` |
+| Command Code | A marker, in `~/.commandcode/projects/` | Built from its documentation and the shape of its files. It does not start without a login, so it was not run |
+| Claude Code | `CLAUDE_CODE_SESSION_ID` or a marker, in `~/.claude/projects/` | Not built |
 
-- **The marker:** `--on` prints a random word. The program saves that output in its own history, so at the next call the script looks for the one history of this project that holds the word.
+- **The marker:** `--on` prints a random word. The program saves that output in its own history, so at the next call the script takes the newest session of this project, and only if it holds the word: an older session that was turned on must not unlock a new one.
 - **Built in this order:** OpenCode, then Command Code, Vibe and Claude Code. Before each reader is written, a stand-in model shows that the history is saved in the middle of a turn, how a loaded skill looks in it, and how long a shell command may take. A program that fails this is left out and gets `cause=no-session`; nothing is guessed.
 - **Claude as the leader:** the advice is worth it when a smaller Claude model leads. When Opus leads, an Opus advisor is close to its own level (see the research), and both use the same limits. `SKILL.md` tells the user this; the script does not forbid it.
 
