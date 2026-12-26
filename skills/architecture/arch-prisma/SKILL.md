@@ -224,11 +224,7 @@ import { createTickets } from "./tickets.public-api";
 const fresh = freshDatabase();
 
 async function boxOfficeWith(seats: number) {
-  const { Show, Sale } = fresh.database.orm.tickets;
-  await Show.create({ id: "opera", title: "Opera", seats, priceSatang: 10_000 });
-  await Show.create({ id: "circus", title: "Circus", seats: 1, priceSatang: 5_000 });
-  await Sale.create({ id: "elsewhere", showId: "circus", buyerId: "ann", priceSatang: 5_000, status: "paid", receipt: "r-1" });
-  await Sale.create({ id: "over", showId: "opera", buyerId: "ben", priceSatang: 10_000, status: "declined", receipt: null });
+  await fresh.database.orm.tickets.Show.create({ id: "opera", title: "Opera", seats, priceSatang: 10_000 });
   const cards = pretendedCards();
   const published: string[] = [];
   const tickets = createTickets({
@@ -246,19 +242,68 @@ it("sells the last seat to one of twenty who ask at once, and charges nobody els
   expect([answers.filter(isAccepted).length, cards.charged()]).toEqual([1, 1]);
 });
 
-it("sells one seat to a buyer who asks twenty times at once, and tells it once", async () => {
+it("sells one seat to a buyer who asks twenty times at once, and tells each sale once, in their order", async () => {
   const { tickets, cards, published } = await boxOfficeWith(5);
+  await tickets.buySeat({ showId: "opera", buyerId: "ben" });
   const answers = await Promise.all(Array.from({ length: 20 }, () => tickets.buySeat({ showId: "opera", buyerId: "ann" })));
   await tickets.publishEvents();
-  expect([answers.filter(isAccepted).length, cards.charged(), published]).toEqual([20, 1, ["ann"]]);
+  expect([answers.filter(isAccepted).length, cards.charged(), published]).toEqual([20, 2, ["ben", "ann"]]);
+});
+
+it("gives the seat to the next buyer when the card is declined", async () => {
+  const { tickets, cards } = await boxOfficeWith(1);
+  cards.now = "declines";
+  expect(await tickets.buySeat({ showId: "opera", buyerId: "ann" })).toMatchObject({ reason: "payment-declined" });
+  cards.now = "accepts";
+  expect(await tickets.buySeat({ showId: "opera", buyerId: "ben" })).toMatchObject({ accepted: true });
 });
 ```
 
+What the queries find is shown beside the adapter, in one spec for the module and on one small world:
+
+```typescript
+// src/modules/tickets/infrastructure/prisma/sales.adapter.spec.ts
+import { beforeEach, expect, it, vi } from "vitest";
+import { reject } from "#shared/result";
+import { freshDatabase } from "../../../../prisma/test-database";
+import { prismaSaleLists } from "./sale-lists.adapter";
+import { prismaSales } from "./sales.adapter";
+
+const fresh = freshDatabase();
+const opera = { id: "opera", title: "Opera", seats: 5, priceSatang: 10_000 };
+const ann = { id: "ann", showId: "opera", buyerId: "ann", priceSatang: 10_000, status: "paying", receipt: null } as const;
+
+beforeEach(async () => {
+  const { Show, Sale } = fresh.database.orm.tickets;
+  for (const id of ["circus", "opera", "ballet"]) await Show.create({ ...opera, id });
+  await Sale.create(ann);
+  await Sale.create({ ...ann, id: "ann-at-the-circus", showId: "circus", status: "paid" });
+  await Sale.create({ ...ann, id: "ben-who-paid", buyerId: "ben", status: "paid" });
+  await Sale.create({ ...ann, id: "carol-declined", buyerId: "carol", status: "declined" });
+});
+
+it("decides on the seats taken at this show, and on what this buyer has there", async () => {
+  const decide = vi.fn(() => reject("only-looking"));
+  await prismaSales(fresh.database).change({ showId: "opera", buyerId: "ann" }, decide);
+  expect(decide).toHaveBeenCalledWith({ show: opera, seatsTaken: 2, salesOfBuyer: [ann] });
+});
+
+it("goes on with the sales that have no answer, and with no others", async () => {
+  expect(await prismaSales(fresh.database).unfinishedSales()).toEqual([ann]);
+});
+
+it("lists the sales of a show in their order, and tells a quiet show from one that does not exist", async () => {
+  const salesOf = async (showId: string) => (await prismaSaleLists(fresh.database).salesOfShow(showId))?.map(({ saleId }) => saleId);
+  expect(await salesOf("opera")).toEqual(["ann", "ben-who-paid", "carol-declined"]);
+  expect(await salesOf("ballet")).toEqual([]);
+  expect(await salesOf("nowhere")).toBeUndefined();
+});
+```
+
+- **Beside the row that a query has to find stands one for each of its conditions,** which fails only that one, and whose name says so. In a database with one show and one buyer, a query that has lost its `where` still gives the right answer. A `decide` that refuses shows what a `change` finds.
+
 - `freshDatabase()` builds a database for this test file with the migrations, and drops it at the end. Every test begins with empty tables, so it stores what it needs, also what a migration has put in. A run that is stopped halfway leaves a database named `test_…` behind, which nothing reads. A test of the host gives it `fresh.url`.
-- **The database of a test holds what must not count:** a sale of the same buyer for another show, and one that was declined. In a database with one show, a query that has lost its `where` still gives the right answer.
-- On a real database nobody knows which of two requests wins. Count: one accepted, one charge. Do not expect the first one to win, or an id that the winner has made.
 - PostgreSQL promises no order without `orderBy`, but mostly gives the rows as they came in, so a forgotten one is found late. `fresh.database` turns such rows round. A list that comes back the wrong way in a test needs an `orderBy`. Two rows can have the same moment, so "who came first" is a number that only goes up: beside the `id`, `position BigInt(as: number) @unique @default(autoincrement())`.
-- An adapter has a `.spec` of its own only for its queries. Test a list with rows, one without rows, and one of something that does not exist.
 
 ## 7. The first migration, and every later one
 

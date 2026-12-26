@@ -103,7 +103,7 @@ Each thing is tested once, in the lowest place where it can go wrong:
 |---|---|
 | a rule: what it refuses, its limits, what it changes | the `.spec` beside its file in `domain/` |
 | the steps: many requests at once, a breakdown halfway, a job, an event | `<module>.public-api.spec.ts`, on the store that the program uses |
-| a query: a join, an order, nothing found | the `.spec` of its adapter |
+| a query: each of its conditions, its order, nothing found | the `.spec` of its adapter, where a row stands for each condition that fails only that one |
 | a route: one accepted request, and who may not ask | the program as it runs, in `test/` |
 
 The spec of a rule is a table that can be held against the task: when, and what comes out. Every change brings its tests, and they stay; `pnpm check` reports a `.rule` without a `.spec`. At the end of a change, `pnpm faults HEAD` plants one fault after another in the changed lines and names those that no test notices; when the change is committed already, give it the commit before. What a lower place shows is not asked again in a higher one. Only a service outside the program is replaced, by one stand-in for all tests. The status of a refusal stands in the route table.

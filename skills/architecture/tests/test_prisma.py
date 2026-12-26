@@ -443,22 +443,6 @@ def test_the_tests_notice_each_safeguard_that_is_missing(with_promises, tmp_path
     assert {safeguard: titles for safeguard, titles in found.items() if not any(SAFEGUARDS[safeguard][3] in title for title in titles)} == {}
 
 
-# A condition that a query of the store has lost -> code, what stands there instead. The spec of the skill has to notice each.
-CONDITIONS = {
-    "the show of the seats": ("Sale.where({ showId }).where(", "Sale.where("),
-    "the statuses that take a seat": (".where((sale) => sale.status.in(STATUSES_THAT_TAKE_A_SEAT))", ""),
-    "the show of the earlier sales": ("Sale.where({ showId, buyerId })", "Sale.where({ buyerId })"),
-    "the buyer of the earlier sales": ("Sale.where({ showId, buyerId })", "Sale.where({ showId })"),
-}
-
-
-def test_the_spec_of_the_skill_notices_a_query_that_has_lost_a_condition(finished, tmp_path, server):
-    def exit_code(condition):
-        root = Path(shutil.copytree(finished, tmp_path / condition.replace(" ", "-"), symlinks=True))
-        if condition != "nothing":
-            replace(root, STORE, *CONDITIONS[condition])
-        return on_postgresql(root, server, f"{TICKETS}/tickets.public-api.spec.ts")[0]
-
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        found = dict(zip(["nothing", *CONDITIONS], pool.map(exit_code, ["nothing", *CONDITIONS])))
-    assert found == {"nothing": 0} | dict.fromkeys(CONDITIONS, 1)
+def test_no_fault_planted_in_the_example_goes_unnoticed(finished, server):
+    code, out = run(finished, "node", "scripts/plant-faults.mjs", TEST_DATABASE_URL=server[1])
+    assert code == 0 and out.splitlines()[-1] == "The tests notice every one", out
