@@ -419,6 +419,14 @@ IN_A_RULE = {
     "instead of renaming it here": [
         'import { isBlank as hasNoText } from "#shared/words";\n\nexport const isNameless = (name: string): boolean => hasNoText(name);',
     ],
+    "import it from there": [
+        'import type { Order } from "./order.entity";\n\nexport type { Order };',
+        'export { isBlank } from "#shared/words";',
+        'export * from "./order.entity";',
+    ],
+    "no-duplicate-imports": [
+        'import type { Result } from "#shared/result";\nimport { accept } from "#shared/result";\n\nexport const paid = (): Result<number, string> => accept(1);',
+    ],
     "start it with 'Why:'": [
         "// The window is 7 days.\nexport const COOLING_OFF_DAYS = 7;",
         "export const COOLING_OFF_DAYS = 7; // days",
@@ -675,8 +683,7 @@ export interface Receipt {
 export const receiptFrom = (text: string): Receipt => ({ number: text }) as Receipt;
 """,
     f"{ORDERING}/domain/allowed.rule.spec.ts": "export const anything = (n?: number) => (n ? !n : new Date());\n",
-    f"{ORDERING}/application/allowed.view.ts": """import type { Loan } from "../domain/loan.entity";
-import { daysAfter } from "../domain/loan.entity";
+    f"{ORDERING}/application/allowed.view.ts": """import { daysAfter, type Loan } from "../domain/loan.entity";
 
 export type LoanView = { readonly daysAfter: string };
 
