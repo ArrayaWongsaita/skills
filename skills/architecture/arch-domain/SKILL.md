@@ -1,6 +1,6 @@
 ---
 name: arch-domain
-description: Use when writing or changing business rules in `domain/` of an architecture project, when a request brings numbers, texts or dates that a rule relies on, when something has a status that changes, or when a task leaves a business decision open.
+description: Use when a module of an architecture project gets its first rules in `domain/`, when a request brings a number, a text or a day of a kind that no rule checks yet, when something gets a status, or when a task leaves a business decision open.
 ---
 
 # Domain
@@ -16,7 +16,7 @@ List every number, text, list and date that comes in with a request or out of a 
 | Comes in | Refused or broken | Decided by |
 |---|---|---|
 | `seats` | not a whole number, below 1, above 8 | the task: at most 8. Me: whole, at least 1 |
-| `showId` | blank, unknown | the task |
+| `guestName` | blank, more than 100 characters | the task. Me: the most |
 | the moment of paying | more than 15 minutes after the hold | the task |
 | "the day of the show" | nothing | me: the day in Bangkok, where the hall is |
 
@@ -55,29 +55,28 @@ function isSellable(count: number): boolean {
 
 - Every number has a most, also when the task names none. Above 9,007,199,254,740,991 whole numbers are no longer exact, so choose a most that keeps every sum and product far below it.
 - Rules and entities use `SeatCount`, never `number`, for what came from outside. A plain number then does not compile.
-- Arithmetic gives a plain number again, and 5 + 5 seats is above the most. Put the function that calculates in the file that owns the type, and send its result through `…From` again, as `seatsTogether` does. A result with other limits, such as a total, gets a type and a `…From` of its own. Never cast it only because its parts were checked.
-- A text that must not be blank is an `Identifier` from `#shared/identifier`, also when it is a name or a reason.
-- One function in the domain turns the whole request into values or refuses, as `holdSeats` does below.
-- A store builds its values with the same `…From` functions and throws when one gives `null` or a refusal. Stored data that breaks a rule is broken, not refused: do not cut it to fit.
+- One unit has one type: `Satang` for a price, a fee and what is paid back, in `src/shared/` when several modules use it. With a type for each use, the code casts one into the other.
+- Arithmetic gives a plain number again. The function that calculates stands in the file that owns the type of the result, and knows only the arithmetic, such as `halfOf(price)`; when half goes back is said by a rule. A result with a limit, such as 5 + 5 seats, goes through `…From` again, as in `seatsTogether`. Any other, such as a total or a fee, is cast: the mosts of its parts keep it exact.
+- A text that a person writes, such as a name or a reason, is checked the same way: not blank, and not longer than a most. An `Identifier` needs no check: one that does not exist is not found.
+- One function in the domain turns the whole request into values or refuses, as `seatsHeld` does below.
+- A limit judges once, on the way in. What the module's own store has saved is only cast when it comes back, so it stays readable when the limit becomes stricter. What others write, such as a file or a table that is filled by hand, comes in like a request: the adapter sends it through `…From` and throws when it does not fit. Never cut it to fit. What another module of the program gives was judged there, so its limits do not stand here a second time.
 
-A list is checked in a loop, and the refusal says which line it was. The array that the function makes for itself may grow. A function that calls itself for each line crashes on a long list:
+A list is checked in a loop, whose own array may grow, and the refusal says which line it was:
 
 ```typescript
 // guest-list.value.ts
-import { identifierFrom, type Identifier } from "#shared/identifier";
 import { accept, reject, type Result } from "#shared/result";
-import { isEmpty, isMissing } from "#shared/words";
+import { isBlank, isEmpty } from "#shared/words";
 
-export type GuestName = Identifier<"Guest">;
+export type GuestName = string & { readonly names: "a guest" };
 export type GuestListRejection = "guest-list-is-empty" | "guest-name-is-blank";
 
 export function guestListFrom(names: readonly string[]): Result<readonly GuestName[], GuestListRejection> {
   if (isEmpty(names)) return reject("guest-list-is-empty");
   const guests: GuestName[] = [];
   for (const [index, name] of names.entries()) {
-    const guest = identifierFrom<"Guest">(name);
-    if (isMissing(guest)) return reject("guest-name-is-blank", { line: index + 1 });
-    guests.push(guest);
+    if (isBlank(name)) return reject("guest-name-is-blank", { line: index + 1 });
+    guests.push(name as GuestName);
   }
   return accept(guests);
 }
@@ -89,67 +88,73 @@ A type holds only what its status has. No field is there "for later", as `null`:
 
 ```typescript
 // reservation.entity.ts
-import { identifierFrom, type Identifier } from "#shared/identifier";
-import { accept, reject, type Result } from "#shared/result";
-import { isMissing } from "#shared/words";
-import { seatCountFrom, type SeatCount } from "./seat-count.value";
+import type { Identifier } from "#shared/identifier";
+import type { SeatCount } from "./seat-count.value";
 
 export type ReservationId = Identifier<"Reservation">;
 export type ShowId = Identifier<"Show">;
 export type PaymentReference = Identifier<"Payment">;
 
 type Reserved = { readonly id: ReservationId; readonly showId: ShowId; readonly seats: SeatCount; readonly heldAt: Date };
-type Paid = { readonly paidAt: Date; readonly payment: PaymentReference };
+export type Payment = { readonly paidAt: Date; readonly payment: PaymentReference };
 
 export type HeldReservation = Reserved & { readonly status: "held" };
-export type PaidReservation = Reserved & Paid & { readonly status: "paid" };
+export type PaidReservation = Reserved & Payment & { readonly status: "paid" };
 export type ReleasedReservation = Reserved & { readonly status: "released"; readonly releasedAt: Date };
 export type Reservation = HeldReservation | PaidReservation | ReleasedReservation;
 
-export type SeatRequest = { readonly showId: string; readonly seats: number };
-export type HoldRejection = "show-is-unknown" | "seat-count-is-invalid";
-export type PaymentRejection = "reservation-is-already-paid" | "reservation-is-released" | "hold-has-run-out";
-
-const HOLD_MINUTES = 15;
-const MILLISECONDS_PER_MINUTE = 60_000;
-
-export function holdSeats(id: ReservationId, request: SeatRequest, heldAt: Date): Result<HeldReservation, HoldRejection> {
-  const showId = identifierFrom<"Show">(request.showId);
-  if (isMissing(showId)) return reject("show-is-unknown");
-
-  const seats = seatCountFrom(request.seats);
-  if (isMissing(seats)) return reject("seat-count-is-invalid");
-
-  return accept({ status: "held", id, showId, seats, heldAt });
-}
-
-export function paymentOf(reservation: Reservation, paid: Paid): Result<PaidReservation, PaymentRejection> {
-  if (isPaid(reservation)) return reject("reservation-is-already-paid");
-  if (isReleased(reservation)) return reject("reservation-is-released");
-  if (hasRunOut(reservation, paid.paidAt)) return reject("hold-has-run-out", { holdMinutes: HOLD_MINUTES });
-  return accept({ ...reservation, ...paid, status: "paid" });
-}
-
-function isPaid(reservation: Reservation): reservation is PaidReservation {
+export function isPaid(reservation: Reservation): reservation is PaidReservation {
   return reservation.status === "paid";
 }
 
-function isReleased(reservation: Reservation): reservation is ReleasedReservation {
+export function isReleased(reservation: Reservation): reservation is ReleasedReservation {
   return reservation.status === "released";
+}
+```
+
+```typescript
+// seats-held.rule.ts
+import { accept, reject, type Result } from "#shared/result";
+import { isMissing } from "#shared/words";
+import type { HeldReservation, ReservationId, ShowId } from "./reservation.entity";
+import { seatCountFrom } from "./seat-count.value";
+
+export type SeatRequest = { readonly showId: ShowId; readonly seats: number };
+
+export function seatsHeld(id: ReservationId, request: SeatRequest, heldAt: Date): Result<HeldReservation, "seat-count-is-invalid"> {
+  const seats = seatCountFrom(request.seats);
+  if (isMissing(seats)) return reject("seat-count-is-invalid");
+  return accept({ status: "held", id, showId: request.showId, seats, heldAt });
+}
+```
+
+```typescript
+// reservation-paid.rule.ts
+import { accept, reject, type Result } from "#shared/result";
+import { timeAfter } from "#shared/words";
+import { isPaid, isReleased, type HeldReservation, type PaidReservation, type Payment, type Reservation } from "./reservation.entity";
+
+export type PaymentRejection = "reservation-is-already-paid" | "reservation-is-released" | "hold-has-run-out";
+
+const HOLD_MINUTES = 15;
+
+export function reservationPaid(reservation: Reservation, payment: Payment): Result<PaidReservation, PaymentRejection> {
+  if (isPaid(reservation)) return reject("reservation-is-already-paid");
+  if (isReleased(reservation)) return reject("reservation-is-released");
+  if (hasRunOut(reservation, payment.paidAt)) return reject("hold-has-run-out", { holdMinutes: HOLD_MINUTES });
+  return accept({ ...reservation, ...payment, status: "paid" });
 }
 
 function hasRunOut(held: HeldReservation, moment: Date): boolean {
-  return moment.getTime() > held.heldAt.getTime() + HOLD_MINUTES * MILLISECONDS_PER_MINUTE;
+  return moment > timeAfter(held.heldAt, { minutes: HOLD_MINUTES });
 }
 ```
 
 Refuse the other statuses first, each with its own reason. After that the compiler knows which one is left, and `paid` cannot be forgotten. When all other statuses have the same reason, ask for the right one instead: `if (isHeld(reservation)) return accept(…)`, and refuse on the last line.
 
-Spread the old thing only when the step adds fields. When a step takes fields away, write out the ones that stay: `{ ...released, status: "held" }` compiles, but the object still has its `releasedAt`, and a store would save it.
+Spread the old thing when the step adds fields. When it takes one away, take that one out by name and spread the rest, as `heldAgain({ releasedAt, ...reservation }: ReleasedReservation)` does. `{ ...released, status: "held" }` compiles too, but the object still has its `releasedAt`, and a store would save it. Never list the fields that stay: every new one would have to be added there.
 
-Some things change without a step: a hold runs out, a contract ends. Nobody saves that, so the stored status still says `held`. Give every function that changes the thing the current moment or day, and refuse what has ended, as `hasRunOut` does above.
-
-Start from the shortest history: what is known when the thing is created, then what each step adds.
+Some things change without a step: a hold runs out, a contract ends. Nobody saves that, so the stored status still says `held`. Give every function that changes the thing the current moment or day, and refuse what has ended, as `hasRunOut` does above. When the end moves other things too, such as a kept copy that goes to the next one in line, one function brings all that was found up to date for a moment, and every decision begins with it. A decision that leaves it out is right only when a job has just come by.
 
 ## 4. A calendar day is not a moment
 
@@ -176,16 +181,59 @@ function isRealDay(text: string): boolean {
 }
 ```
 
-`new Date("2026-02-30")` does not fail: it moves on to March. That is why `isRealDay` compares the day with the text it came from.
+`new Date("2026-02-30")` does not fail but moves on to March, so `isRealDay` compares the day with its text.
 
-## 5. One decision, one function
+## 5. One decision, one function, one file
 
-The domain function gets everything the decision needs, and returns the new state or the refusal. The use case turns ids into things, asks once, and saves. A use case with a row of business refusals holds a decision that belongs here.
+The domain function gets everything the decision needs, and returns the new state or the refusal. The store finds what it needs, asks it once and saves the answer whole, so that no other request comes in between: `arch-application` shows how. A use case with a row of business refusals holds a decision that belongs here.
+
+Each decision has a `.rule` file that is named after it, as `reservationPaid` above, with its rejections, its limits and the questions that only it asks. The `.entity` file says what a thing is: its types, and the questions that several rules ask, such as `isPaid`. So the names of the files show what the module decides, and a new decision leaves the old files as they are.
+
+When two ways lead to the same outcome, such as a payment that is declined and a ticket that is given back, which both free a seat, both call the one function that decides it. Written twice, the two drift apart, and each has tests that pass. In the same way a number is either stored, such as the seats that are left, or counted from what is stored, and never both.
 
 ## 6. Tests and the report
 
-- For every `…From` function, one table of what it refuses: `NaN`, `Infinity`, `0`, `-1`, `1.5` and one above the most for a number, blank for a text, 30 February for a day.
-- For every status, each step that it does not allow, and each step after the thing has ended by itself.
+The spec of a rule is a table that a reader can hold against the task without opening the rule: when, and what comes out. What it is about comes from the examples of the module, one for each status:
+
+```typescript
+// reservation.examples.ts
+import type { HeldReservation, PaidReservation, ReleasedReservation } from "./reservation.entity";
+import type { SeatCount } from "./seat-count.value";
+
+const reserved = { id: "reservation-1", showId: "opera", seats: 2 as SeatCount, heldAt: new Date("2026-05-01T10:00:00Z") };
+
+export const held: HeldReservation = { ...reserved, status: "held" };
+export const paid: PaidReservation = { ...reserved, status: "paid", paidAt: reserved.heldAt, payment: "payment-1" };
+export const released: ReleasedReservation = { ...reserved, status: "released", releasedAt: reserved.heldAt };
+```
+
+```typescript
+// reservation-paid.rule.spec.ts
+import { expect, it } from "vitest";
+import { accept } from "#shared/result";
+import { timeAfter } from "#shared/words";
+import { held, paid, released } from "./reservation.examples";
+import { reservationPaid } from "./reservation-paid.rule";
+
+const lastMoment = timeAfter(held.heldAt, { minutes: 15 });
+
+it("is paid until the last moment of the hold", () => {
+  const payment = { paidAt: lastMoment, payment: "payment-1" };
+  expect(reservationPaid(held, payment)).toEqual(accept({ ...held, ...payment, status: "paid" }));
+});
+
+it.each([
+  { when: "the hold has run out", reservation: held, paidAt: timeAfter(lastMoment, { milliseconds: 1 }), reason: "hold-has-run-out" },
+  { when: "it is paid already", reservation: paid, paidAt: lastMoment, reason: "reservation-is-already-paid" },
+  { when: "it was released", reservation: released, paidAt: lastMoment, reason: "reservation-is-released" },
+])("is refused when $when", ({ reservation, paidAt, reason }) => {
+  expect(reservationPaid(reservation, { paidAt, payment: "payment-1" })).toMatchObject({ reason });
+});
+```
+
+- Every spec of the module uses these examples, also that of its door. A row changes what it is about, `{ ...paid, showId: "circus" }`, and shows each value that its answer is worked out from.
+- There is a row for each refusal, for the last value that passes a limit and the first that does not, for each status that the step does not allow, and for what has ended by itself. A moment is written from the limit, as `lastMoment` is.
+- For every `…From` function, a table of what it refuses: `NaN`, `Infinity`, `0`, `-1`, `1.5` and one above the most for a number, blank for a text, 30 February for a day.
 
 End your final report with this part. When there is nothing to list, write "none":
 
@@ -198,12 +246,8 @@ Decisions the task did not make
 
 - A value that is only passed on, and that no rule reads, needs no type of its own.
 - A thing without statuses needs no union. A module without rules has no `domain/`.
-- Existing code that the task does not touch stays as it is. Say in the report where it accepts unchecked values.
+- Existing code that the task does not touch stays as it is.
 
 ## Reporting problems with this skill
 
-When something in this skill goes wrong or does not fit (a message from the check that was wrong, a rule that did not fit real code), add one line to a list you keep in the conversation as soon as you see it:
-
-`- <bug|improvement|docs> · <what happened> · <where: the message or rule> · <stage>`
-
-On resume, read the list first. At the end of the run, if any line has no ` → ` mark yet, offer once to report them with the `report-skill-issue` skill, or at once if a problem stops the run. Then mark each line the offer covered: ` → <issue URL>` once reported, or ` → not reported (<date>)` if the user declined or dropped it. A marked line is never offered again. If `report-skill-issue` is not installed, list the unmarked lines in your final report instead.
+When a script, a check or a rule here is wrong or does not fit, note at once what happened and where. At the end, offer once to report the notes with the `report-skill-issue` skill, or list them in your report when it is not installed.

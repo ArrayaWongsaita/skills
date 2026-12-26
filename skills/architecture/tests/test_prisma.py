@@ -34,13 +34,12 @@ def example():
     files = APPLICATION_EXAMPLE | REST_OF_THE_APPLICATION_EXAMPLE
     for add, path, code in re.findall(r"```\w+\n// (add to )?(src/\S+)\n(.*?)```", text, re.DOTALL):
         files[path] = files[path] + "\n" + code if add else code
-    del files["src/prisma/migrations.spec.ts"]  # it needs a second migration, which only one test here has
     return files
 
 
 def raw_sql_example():
-    """The block of SKILL.md with raw SQL stands inside a function, so it has no path."""
-    text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+    """The block with raw SQL stands inside a function, so it has no path."""
+    text = (SKILL / "references/raw-sql.md").read_text(encoding="utf-8")
     block, = re.findall(r"```typescript\n(const RankedSale = .*?)```", text, re.DOTALL)
     return ('import { z } from "zod";\nimport type { Database } from "../../../../prisma/database";\n\n'
             f"export async function rankedSales(database: Database, showId: string) {{\n{block}}}\n")
@@ -187,8 +186,52 @@ def test_prisma_outside_its_folders_is_reported(project, line):
     assert code != 0 and "letters.adapter.ts" in out, out
 
 
+# type -> the column or field that the message has to name, or None when it compiles
+STORED = {
+    "a thing of several kinds with checked values": ("Sale", 'Common & ({ readonly status: "paid"; readonly receipt: string } | { readonly status: "paying" })', None),
+    "a thing with its children": ("Show", "{ readonly id: string; readonly priceSatang: Satang; readonly sales: readonly Common[] }", None),
+    "a field that has no column": ("Sale", "Common & { readonly gift: boolean }", "gift"),
+    "one kind, whose field is empty in the rows of the others": ("Sale", 'Common & { readonly status: "paid"; readonly receipt: string }', "receipt"),
+    "a column of another type": ("Sale", "Common & { readonly receipt: number | null }", "receipt"),
+    "a column that may be empty although every kind has the field": ("Sale", "Common & { readonly receipt: string }", "receipt"),
+}
+
+
+def test_a_row_is_given_back_only_as_a_thing_that_fits_its_columns(project):
+    folder = project / TICKETS / "infrastructure/prisma"
+    for number, (table, thing, _) in enumerate(STORED.values()):
+        rows = f"database.orm.tickets.{table}" + ('.include("sales")' if table == "Show" else "")
+        (folder / f"stored-{number}.adapter.ts").write_text(f"""import {{ allStoredAs, storedAs, type Database }} from "../../../../prisma/database";
+
+type Satang = number & {{ readonly measures: "satang" }};
+type Common = {{ readonly id: string; readonly buyerId: string; readonly priceSatang: Satang }};
+type Thing = {thing};
+
+export const one = async (database: Database): Promise<Thing | null> => storedAs<Thing>(await {rows}.first());
+export const sure = async (database: Database): Promise<Thing> => storedAs<Thing>(await {rows}.firstOrThrow());
+export const all = async (database: Database): Promise<readonly Thing[]> => allStoredAs<Thing>(await {rows}.all());
+export const common = (thing: Common) => thing;
+""", encoding="utf-8")
+    _, out = run(project, "node_modules/.bin/tsc", "--noEmit", "--pretty", "false")
+    for number, (name, (_, _, missing)) in enumerate(STORED.items()):
+        errors = re.findall(rf"stored-{number}\.adapter\.ts\((\d+),.*?(?=\nsrc|\Z)", out, re.DOTALL)
+        assert errors == ([] if missing is None else ["7", "8", "9"]), f"{name}: {out}"
+        assert missing is None or f"'{missing}'" in out, f"{name}: {out}"
+
+
+def test_a_list_of_one_kind_has_it_from_its_where(project):
+    (project / TICKETS / "infrastructure/prisma/paid-sales.adapter.ts").write_text("""import { allStoredAs, type Database } from "../../../../prisma/database";
+import type { PaidSale, Sale } from "../../domain/sale.entity";
+
+export const paidSales = async (database: Database): Promise<readonly PaidSale[]> =>
+  allStoredAs<Sale>(await database.orm.tickets.Sale.where({ status: "paid" }).all()) as readonly PaidSale[];
+""", encoding="utf-8")
+    code, out = run(project, "node_modules/.bin/tsc", "--noEmit", "--pretty", "false")
+    assert code == 0, out
+
+
 def test_types_that_were_not_emitted_are_reported(project):
-    replace(project, "src/prisma/contract.d.ts", "seatsLeft", "seatsGone")
+    replace(project, "src/prisma/contract.d.ts", "seats", "seatsGone")
     code, out = run(project, "node_modules/.bin/vitest", "run", TABLE_CHECKS)
     assert code != 0 and "prisma contract emit" in out, out
 
@@ -217,8 +260,19 @@ def test_a_schema_that_was_not_emitted_is_reported(project):
     assert code != 0 and "prisma contract emit" in out, out
 
 
+def test_a_migration_that_was_edited_but_not_run_is_reported(project):
+    """Prisma runs the ops.json beside it, and does not tell that a reader of migration.ts sees something else."""
+    migration = f"migrations/app/{next((project / 'migrations/app').iterdir()).name}/migration.ts"
+    replace(project, migration, "col('title', 'text'", "col('title', 'varchar'")
+    code, out = run(project, "node_modules/.bin/vitest", "run", TABLE_CHECKS)
+    assert code != 0 and f"run: node {migration}" in out, out
+    assert run(project, "node", migration)[0] == 0
+    code, out = run(project, "node_modules/.bin/vitest", "run", TABLE_CHECKS)
+    assert code == 0, out
+
+
 def test_without_the_test_server_the_store_tests_fail_and_say_how_to_start_it(finished):
-    code, out = run(finished, "node_modules/.bin/vitest", "run", f"{TICKETS}/infrastructure/prisma", TEST_DATABASE_URL="postgresql://postgres:x@127.0.0.1:1/postgres")
+    code, out = run(finished, "node_modules/.bin/vitest", "run", TICKETS, TEST_DATABASE_URL="postgresql://postgres:x@127.0.0.1:1/postgres")
     assert code != 0 and "docker compose -f compose.test-database.yaml up" in out, out
 
 
@@ -245,7 +299,7 @@ def server():
         subprocess.run(["docker", "stop", "-t", "1", container], capture_output=True)
 
 
-PROMISES = f"{TICKETS}/tickets.public-api.spec.ts"
+PROMISES = "test/promises.spec.ts"
 
 
 def on_postgresql(root, server, *files):
@@ -271,7 +325,7 @@ def test_the_whole_check_passes_reads_with_a_join_and_leaves_no_database_behind(
 def test_a_changed_table_without_a_migration_fails_without_showing_the_password(project, server):
     replace(project, TABLES, "title ", "hall String?\n    title ")
     emit(project)
-    code, out = on_postgresql(project, server, f"{TICKETS}/infrastructure/prisma")
+    code, out = on_postgresql(project, server, TICKETS)
     assert code != 0 and "PATH_UNREACHABLE" in out, out
     assert ":test@" not in out
 
@@ -286,29 +340,47 @@ def migrate(root, server, database):
     return run(root, "node_modules/.bin/prisma", "db", "migrate", "--no-advance-ref", DATABASE_URL=f"{server[1].rpartition('/')[0]}/{database}")
 
 
-def test_a_second_migration_fills_a_required_column_for_the_rows_that_exist(project, server):
+CHANGE_A_TABLE = SKILL / "references/change-a-table.md"
+
+
+def test_a_project_says_by_itself_how_a_table_changes():
+    """Whoever goes on with a project without the skill looks into the schema."""
+    schema = (SKILL / "template/src/prisma/contract.prisma").read_text(encoding="utf-8")
+    guide = CHANGE_A_TABLE.read_text(encoding="utf-8")
+    for command in ("pnpm exec prisma contract emit", "pnpm exec prisma migration plan --name <what-changes>", "--from <the newest folder in migrations/app>"):
+        assert command in schema and command in guide
+
+
+def test_a_second_migration_fills_required_columns_for_the_rows_that_exist(project, server):
     database = "with_rows"
     psql(server, "postgres", f"create database {database}")
     code, out = migrate(project, server, database)
     assert code == 0, out
-    psql(server, database, """insert into tickets."Show" (id, title, "seatsLeft", "priceSatang", version) values ('old', 'Old', 5, 100, 0)""")
+    psql(server, database, """insert into tickets."Show" (id, title, seats, "priceSatang") values ('old', 'Old', 5, 100)""")
     first, = (project / "migrations/app").glob("*_first")
-    replace(project, TABLES, "title ", "hall String\n    title ")
+    text = CHANGE_A_TABLE.read_text(encoding="utf-8")
+    with_default, = re.findall(r"`(hall String @default\(\"main\"\))`", text)
+    replace(project, TABLES, "title ", f"{with_default}\n    stage String\n    title ")
     emit(project)
-    text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
-    assert "--from <the newest folder in migrations/app>" in text and "--backfill" in text
-    second = plan(project, "hall", "--from", first.name, "--backfill", "Show.hall")
+    assert "--backfill <Table>.<column>" in text
+    second = plan(project, "hall", "--from", first.name, "--backfill", "Show.stage")
     migration = f"migrations/app/{second.name}/migration.ts"
-    filled, = re.findall(r"```typescript\n(const { sql } = .*?)```", text, re.DOTALL)
-    head, check, fill = filled.strip().split("\n// …\n")
-    replace(project, migration, "export default class", 'import postgres from "@prisma/orm-postgres/runtime";\nimport { contractFromJson } from "@prisma/orm-postgres/static";\n' + head + "\nexport default class")
-    replace(project, migration, "check: () => placeholder('Show.hall:check'),", check)
-    replace(project, migration, "run: () => placeholder('Show.hall:run'),", fill)
+    # Where the skill sends the reader for the two gaps.
+    guide = (PACKAGES / "node_modules/@prisma/orm-postgres/skills/prisma-8/references/migrations.md").read_text(encoding="utf-8")
+    assert "Fill a placeholder" in guide and "`references/migrations.md` shows under *Fill a placeholder*" in text
+    assert "## Data changes go in a data transform" in guide and "under *Data changes go in a data transform*" in text
+    head = """import postgres from "@prisma/orm-postgres/runtime";
+import { contractFromJson } from "@prisma/orm-postgres/static";
+const { sql } = postgres({ contract: contractFromJson<End>(endContract) });
+"""
+    replace(project, migration, "export default class", head + "export default class")
+    replace(project, migration, "placeholder('tickets.Show.stage:check')", 'sql.tickets.Show.select("id").where((show, is) => is.eq(show.stage, null)).limit(1)')
+    replace(project, migration, "placeholder('tickets.Show.stage:run')", 'sql.tickets.Show.update({ stage: "big" }).where((show, is) => is.eq(show.stage, null))')
     code, out = run(project, "node", migration)
     assert code == 0, out
     code, out = migrate(project, server, database)
     assert code == 0, out
-    assert psql(server, database, """select hall from tickets."Show" where id = 'old'""") == "main"
+    assert psql(server, database, """select hall || ' ' || stage from tickets."Show" where id = 'old'""") == "main big"
 
     # The test of the skill for this migration, which has to notice a wrong value and must not need the newest tables.
     block, = re.findall(r"```typescript\n// src/prisma/migrations.spec.ts\n(.*?)```", text, re.DOTALL)
@@ -322,8 +394,23 @@ def test_a_second_migration_fills_a_required_column_for_the_rows_that_exist(proj
     assert on_postgresql(project, server, "src/prisma/migrations.spec.ts")[0] != 0
 
 
+def test_a_required_column_without_a_value_fails_on_a_table_with_rows(project, server):
+    """Prisma's own reference says that such rows get a temporary value."""
+    assert "With neither, the migration fails on a table with rows." in CHANGE_A_TABLE.read_text(encoding="utf-8")
+    database = "without_a_value"
+    psql(server, "postgres", f"create database {database}")
+    assert migrate(project, server, database)[0] == 0
+    psql(server, database, """insert into tickets."Show" (id, title, seats, "priceSatang") values ('old', 'Old', 5, 100)""")
+    first, = (project / "migrations/app").glob("*_first")
+    replace(project, TABLES, "title ", "stage String\n    title ")
+    emit(project)
+    plan(project, "stage", "--from", first.name)
+    code, out = migrate(project, server, database)
+    assert code != 0 and "contains null values" in out, out
+
+
 def test_a_wrong_password_is_told_as_such(finished, server):
-    code, out = run(finished, "node_modules/.bin/vitest", "run", f"{TICKETS}/infrastructure/prisma", TEST_DATABASE_URL=server[1].replace(":test@", ":wrong@"))
+    code, out = run(finished, "node_modules/.bin/vitest", "run", TICKETS, TEST_DATABASE_URL=server[1].replace(":test@", ":wrong@"))
     assert code != 0 and "password authentication failed" in out and "No test server answers" not in out, out
 
 
@@ -339,16 +426,21 @@ def test_the_tests_never_see_the_address_of_the_real_database(project, server):
 # What is removed -> file, code, what stands there instead, a test that has to fail
 DATABASE = "src/prisma/database.ts"
 SAFEGUARDS = {
-    "the version of the show": (STORE, "Show.where({ id, version })", "Show.where({ id })", "lets one of twenty"),
-    "the version of the sale": (STORE, "Sale.where({ id: sale.id, version })", "Sale.where({ id: sale.id })", "refuses a sale that was saved"),
-    "the count of changed rows": (DATABASE, "if (changedRows !== 1) throw", "if (changedRows < 0) throw", "lets one of twenty"),
-    "the transaction": (DATABASE, "database.transaction(", "((run: (it: Transaction) => Promise<Saved>) => run(database as unknown as Transaction))(", "after the first write"),
-    "a swallowed error": (DATABASE, "await assertStillAlive(transaction);", "", "an error was caught inside the save"),
-    "the order of the events": (STORE, ".orderBy((event) => event.position.asc())", "", "in the order in which they happened"),
-    "a key that is taken": (DATABASE, '"23505", ', "", "tells a taken key as a clash"),
-    "a stopped transaction": (DATABASE, '"40P01"', '"40P99"', "when PostgreSQL stops one"),
-    "errors that are no clash": (DATABASE, "throw error;", 'return reject("changed-meanwhile");', "throws when the database is gone"),
-    "the status of a row": (STORE, "throw new Error(`The sale ${saleId} is stored with the status", "return status as never; throw new Error(`The sale ${saleId} is stored with the status", "a status that the domain does not know"),
+    "the names": (DATABASE, "for (const name of names.toSorted())", "for (const name of [] as string[])", "sells twenty seats to fifty buyers"),
+    "the order of the names": (DATABASE, "names.toSorted()", "names", "lets no two wait for each other"),
+    "the show among the names": (STORE, "return [showId, buyerId];", "return [buyerId];", "sells twenty seats to fifty buyers"),
+    "the same names for every change of a sale": (STORE, "aloneWith(database, namesOf(sale)", "aloneWith(database, [sale.id]", "keeps a sale paid when its buyer asks again"),
+    "the transaction": (DATABASE, "source.transaction(work)", "work(source as unknown as Transaction)", "stores nothing when the work throws"),
+    "a swallowed error": (DATABASE, "await run(transaction, transaction.raw.sql`select 1`);", "", "an error was caught inside the work"),
+    "the end of a dead program": (DATABASE, "'10s'", "'0'", "whose program is gone"),
+    "a part that refuses": (DATABASE, "if (isAccepted(answer)) return answer;", "return answer;", "none when a later part refuses"),
+    "a second run after a deadlock": (DATABASE, "isDeadlock(error) &&", "false &&", "runs the whole again"),
+    "the listeners": (STORE, "await tell(listenersOn(transaction), events);", "", "with what its listener stores"),
+    "the receipt that a sale has lost": (STORE, "{ receipt: null, ...sale }", "sale", "takes the receipt away"),
+    "tables that are emptied": ("src/prisma/test-database.ts", "beforeEach(emptyTables);", "", "begins with empty tables"),
+    "numbers that begin again": ("src/prisma/test-database.ts", " restart identity", "", "begins with empty tables"),
+    "connections that are open": ("src/prisma/test-database.ts", "beforeEach(openConnections);", "", "starts with all its connections open"),
+    "rows that change places": ("src/prisma/test-database.ts", 'pool.on("connect", moveFirstRowToTheEnd);', "", "moves the first row to the end"),
 }
 
 
@@ -364,3 +456,8 @@ def test_the_tests_notice_each_safeguard_that_is_missing(with_promises, tmp_path
     with ThreadPoolExecutor(max_workers=4) as pool:
         found = dict(zip(SAFEGUARDS, pool.map(failures, SAFEGUARDS)))
     assert {safeguard: titles for safeguard, titles in found.items() if not any(SAFEGUARDS[safeguard][3] in title for title in titles)} == {}
+
+
+def test_no_fault_planted_in_the_example_goes_unnoticed(finished, server):
+    code, out = run(finished, "node", "scripts/plant-faults.mjs", TEST_DATABASE_URL=server[1])
+    assert code == 0 and out.splitlines()[-1] == "The tests notice every one", out

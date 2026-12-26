@@ -53,9 +53,11 @@ def run(root, *command):
 # --- File names: file -> part of the message
 
 NAMES = {
-    f"{ORDERING}/domain/refund.ts": "end the name with .entity.ts or .value.ts or .rule.ts or .events.ts",
+    f"{ORDERING}/domain/refund.ts": "end the name with .entity.ts or .value.ts or .rule.ts or .events.ts or .examples.ts",
+    f"{ORDERING}/application/order.examples.ts": "end the name with .use-case.ts",
     f"{ORDERING}/domain/price.adapter.ts": "end the name with .entity.ts",
     f"{ORDERING}/domain/order.entity.tsx": "end the name with .entity.ts",
+    f"{ORDERING}/domain/discount.rule.ts": "write its tests beside it, in discount.rule.spec.ts",
     f"{ORDERING}/application/notes.md": "end the name with .use-case.ts",
     f"{ORDERING}/domain/rules/refund.rule.ts": "no file belongs in this folder",
     f"{ORDERING}/composition/ordering.composition.ts": "no file belongs in this folder",
@@ -64,16 +66,19 @@ NAMES = {
     f"{ORDERING}/presentation/fastify/ordering.routes.ts": "no file belongs in this folder",
     f"{ORDERING}/admin.public-api.ts": "only ordering.public-api.ts belongs in this folder",
     f"{ORDERING}/presentation/web/helpers.ts": "end the name with .routes.ts or .page.ts",
+    f"{ORDERING}/presentation/http/ordering.client.ts": "end the name with .http.ts",
     "src/pages/orders/order-list.tsx": "code files in src/pages/ are named page, layout",
     "src/shared/helpers.ts": "end the name with .value.ts",
     "src/shared/fastify-responses.ts": "end the name with .value.ts",
 }
 LEFT_ALONE = [
+    f"{ORDERING}/application/finish-order.step.ts",
     "src/.DS_Store",
     f"{ORDERING}/.DS_Store",
     "src/modules/.cache/a.json",
     f"{ORDERING}/domain/__snapshots__/order.entity.spec.ts.snap",
     "src/shared/clock.ports.ts",
+    f"{ORDERING}/infrastructure/external/payments.adapter.ts",
 ]
 
 
@@ -145,6 +150,10 @@ DECLARATIONS = {
         {"architecture/stacks/http.json": '{"skill": "arch-http", "layer": "presentation", "packages": [], "kinds": ["routes"]}'},
         'architecture/stacks/http.json: "http" is a folder of the contract',
     ),
+    "name of the folder for services outside": (
+        {"architecture/stacks/external.json": '{"skill": "arch-mail", "layer": "infrastructure", "packages": [], "kinds": ["adapter"]}'},
+        'architecture/stacks/external.json: "external" is a folder of the contract',
+    ),
 }
 
 
@@ -169,6 +178,12 @@ IMPORTS = {
         f"{ORDERING}/domain/d.rule.ts", USES.format("randomIds", "#shared/system.adapters"), "domain-knows-only-domain"),
     "domain uses the HTTP helpers": (
         f"{ORDERING}/domain/i.rule.ts", USES.format("textFrom", "#shared/http"), "domain-knows-only-domain"),
+    "domain tells an event": (
+        f"{ORDERING}/domain/j.rule.ts", USES.format("tell", "#shared/events"), "domain-knows-only-domain"),
+    "domain does the work of a job": (
+        f"{ORDERING}/domain/k.rule.ts", USES.format("forEachInTurn", "#shared/jobs"), "domain-knows-only-domain"),
+    "a rule uses an example of the tests": (
+        f"{ORDERING}/domain/l.rule.ts", USES.format("order", "./order.examples"), "examples-are-for-tests"),
     "value uses an entity": (
         f"{ORDERING}/domain/h.value.ts", USES_TYPE.format("Order", "./order.entity"), "values-know-no-entity"),
     "domain uses a port": (
@@ -180,8 +195,14 @@ IMPORTS = {
         f"{ORDERING}/application/b.use-case.ts", USES.format("vi", "vitest"), "application-knows-only-domain-and-ports"),
     "use case uses the HTTP helpers": (
         f"{ORDERING}/application/e.use-case.ts", USES.format("textFrom", "#shared/http"), "application-knows-only-domain-and-ports"),
+    "use case asks a service outside": (
+        f"{ORDERING}/application/f.use-case.ts", USES.format("askOutside", "#shared/outside"), "application-knows-only-domain-and-ports"),
+    "use case tells an event by itself": (
+        f"{ORDERING}/application/g.use-case.ts", USES.format("tell", "#shared/events"), "application-knows-only-domain-and-ports"),
     "use case calls a use case": (
         f"{ORDERING}/application/c.use-case.ts", USES.format("buyProduct", "./buy-product.use-case"), "use-cases-do-not-call-each-other"),
+    "step calls a use case": (
+        f"{ORDERING}/application/c.step.ts", USES.format("buyProduct", "./buy-product.use-case"), "use-cases-do-not-call-each-other"),
     "use case uses another module": (
         f"{ORDERING}/application/d.use-case.ts", USES_TYPE.format("Catalog", "#modules/catalog/catalog.public-api"),
         "only-infrastructure-calls-other-modules"),
@@ -204,6 +225,15 @@ IMPORTS = {
     "adapter uses a module the map does not allow": (
         "src/modules/catalog/infrastructure/ordering/a.adapter.ts", USES_TYPE.format("Ordering", "#modules/ordering/ordering.public-api"),
         "catalog-uses-only-[]"),
+    "test of a door builds a module the map does not allow": (
+        "src/modules/catalog/a.public-api.spec.ts", USES.format("createOrdering", "#modules/ordering/ordering.public-api"),
+        "catalog-uses-only-[]"),
+    "test of a door reaches into another module": (
+        f"{ORDERING}/a.public-api.spec.ts", USES.format("findPrice", "#modules/catalog/application/find-price.use-case"),
+        "tests-build-other-modules-as-a-host-does"),
+    "test of an adapter builds another module": (
+        f"{ORDERING}/infrastructure/catalog/a.adapter.spec.ts", USES.format("createCatalog", "#modules/catalog/catalog.public-api"),
+        "other-modules-by-type-only"),
     "host uses the domain": (
         "src/hosts/a.host.ts", USES.format("placeOrder", "#modules/ordering/domain/order.entity"), "host-does-not-reach-into-the-core"),
     "route uses a host": (
@@ -236,10 +266,20 @@ ALLOWED_IMPORTS = {
     "src/shared/clock.ports.ts": "export type Clock = { now(): Date };\n",
     f"{ORDERING}/application/probe.ports.ts": USES_TYPE.format("Clock", "#shared/clock.ports"),
     f"{ORDERING}/application/probe.use-case.ts": USES_TYPE.format("BuyProductRequest", "./buy-product.use-case"),
+    f"{ORDERING}/application/job.use-case.ts": USES.format("forEachInTurn", "#shared/jobs"),
+    f"{ORDERING}/application/finish.step.ts": USES.format("accept", "#shared/result"),
+    f"{ORDERING}/application/start.use-case.ts": USES.format("used", "./finish.step"),
+    f"{ORDERING}/application/both.use-case.ts": USES_TYPE.format("Together", "#shared/together"),
     f"{ORDERING}/domain/probe.rule.spec.ts": """import { randomUUID } from "node:crypto";
 import { inMemoryOrders } from "../infrastructure/in-memory/orders.adapter";
 
 export const used = [randomUUID, inMemoryOrders];
+""",
+    f"{ORDERING}/ordering.public-api.spec.ts": """import { createCatalog } from "#modules/catalog/catalog.public-api";
+import { inMemoryProducts } from "#modules/catalog/infrastructure/in-memory/products.adapter";
+import { catalogPrices } from "./infrastructure/catalog/prices.adapter";
+
+export const prices = catalogPrices(createCatalog({ products: inMemoryProducts({ book: 1500 }) }));
 """,
     f"{ORDERING}/presentation/web/signature.routes.ts": """import "a-package-that-is-not-installed";
 import { createHmac } from "node:crypto";
@@ -362,6 +402,9 @@ IN_A_RULE = {
         "export type Shop = { open(isLate: boolean): void };",
         "export type Shop = { (isLate: boolean): void };",
     ],
+    "a row of the database has every field": [
+        'export type Sale = { readonly id: string } | { readonly id: string; readonly toldAt: Date };\n\nexport function isTold(sale: Sale): boolean {\n  return "toldAt" in sale;\n}',
+    ],
     "strict-boolean-expressions": [
         'export function label(name: string): string {\n  if (name) return name;\n  return "guest";\n}',
         'export function label(paidAt: Date | null): string {\n  if (paidAt) return "paid";\n  return "open";\n}',
@@ -378,9 +421,13 @@ IN_A_RULE = {
     "instead of renaming it here": [
         'import { isBlank as hasNoText } from "#shared/words";\n\nexport const isNameless = (name: string): boolean => hasNoText(name);',
     ],
-    "@cspell/spellchecker": [
-        "export const totalOf = (qty: number, price: number): number => qty * price;",
-        "export const custName = (name: string): string => name.trim();",
+    "import it from there": [
+        'import type { Order } from "./order.entity";\n\nexport type { Order };',
+        'export { isBlank } from "#shared/words";',
+        'export * from "./order.entity";',
+    ],
+    "no-duplicate-imports": [
+        'import type { Result } from "#shared/result";\nimport { accept } from "#shared/result";\n\nexport const paid = (): Result<number, string> => accept(1);',
     ],
     "start it with 'Why:'": [
         "// The window is 7 days.\nexport const COOLING_OFF_DAYS = 7;",
@@ -420,6 +467,12 @@ IN_A_RULE = {
         "export function atNoon(day: Date): Date {\n  day.setUTCHours(12);\n  return day;\n}",
     ],
     "Mark the field readonly": ["export type Line = { count: number };"],
+    "nobody notices that it was forgotten": [
+        "export type Found = { readonly closedDay?: string | null };",
+        "export type Found = { readonly courts: readonly { readonly closedDay?: string }[] };",
+        "export const settled = (charge: string, closedDay?: string): string => [charge, closedDay].join();",
+        "export const settled = ({ charge }: { readonly charge?: string }): string => String(charge);",
+    ],
     "Write readonly before the list": [
         "export type Cart = { readonly notes: string[] };",
         "export type Cart = { readonly notes: readonly string[][] };",
@@ -510,7 +563,7 @@ IN_A_VIEW = {
 
 def faulty_files():
     """Each fault in a file of its own: test id -> file, code, part of the message."""
-    tables = [("domain", "rule", IN_A_RULE), ("application", "use-case", IN_A_USE_CASE), ("application", "ports", IN_A_PORT), ("application", "view", IN_A_VIEW)]
+    tables = [("domain", "rule", IN_A_RULE), ("application", "use-case", IN_A_USE_CASE), ("application", "step", IN_A_USE_CASE), ("application", "ports", IN_A_PORT), ("application", "view", IN_A_VIEW)]
     faults = [(layer, kind, *item) for layer, kind, table in tables for item in table.items()]
     return {
         f"{kind}, {expected}, {code_number}": (f"{ORDERING}/{layer}/fault-{fault_number}-{code_number}.{kind}.ts", code, expected)
@@ -520,17 +573,19 @@ def faulty_files():
 
 
 DOMAIN_FILES = [*(f"{ORDERING}/domain/every.{kind}.ts" for kind in ["entity", "value", "rule", "events"]), "src/shared/every.value.ts"]
-APPLICATION_FILES = [*(f"{ORDERING}/application/every.{kind}.ts" for kind in ["use-case", "ports", "view"]), "src/shared/every.ports.ts"]
+APPLICATION_FILES = [*(f"{ORDERING}/application/every.{kind}.ts" for kind in ["use-case", "step", "ports", "view"]), "src/shared/every.ports.ts"]
 IN_EVERY_KIND = """// sorted
 export class Qty {}
 
 export type Line = { count: number };
 
+export type Found = { readonly closedDay?: string };
+
 export const isOpen = ({ paid }: { readonly paid: boolean }): boolean => !paid;"""
 FAULTY = faulty_files() | {
     f"{file.removeprefix('src/')}, {expected}": (file, IN_EVERY_KIND, expected)
     for files, messages in [
-        (DOMAIN_FILES + APPLICATION_FILES, ["start it with 'Why:'", "readonly type", "Write not(...)", "@cspell/spellchecker"]),
+        (DOMAIN_FILES + APPLICATION_FILES, ["start it with 'Why:'", "readonly type", "Write not(...)", "nobody notices that it was forgotten"]),
         (DOMAIN_FILES, ["Mark the field readonly"]),
     ]
     for file in files
@@ -548,24 +603,40 @@ DOMAIN_EXAMPLE = {f"{ORDERING}/domain/{name}": code for name, code in examples_i
 TICKETS = "src/modules/tickets"
 APPLICATION_EXAMPLE = {f"{TICKETS}/{path}": code for path, code in examples_in("arch-application").items() if not path.startswith("src/")}
 REWARDS = Path(__file__).parent / "rewards-module"
-CONNECTED_MODULES = {path: code for path, code in examples_in("arch-application").items() if path.startswith("src/")} | {
-    f"src/modules/rewards/{file.relative_to(REWARDS)}": file.read_text(encoding="utf-8") for file in REWARDS.rglob("*.ts")
-}
+REWARDS_MODULE = {f"src/modules/rewards/{file.relative_to(REWARDS)}": file.read_text(encoding="utf-8") for file in REWARDS.rglob("*.ts")}
+
+
+def two_modules_one_change():
+    """The lines of arch-application on `together` stand in a use case, so they have no path."""
+    text = (ARCH_DIR / "arch-application/SKILL.md").read_text(encoding="utf-8")
+    together, = re.findall(r"as `(Together<.*?>)` from `#shared/together`", text)
+    lines, = re.findall(r"```typescript\n(const reserved = await together.*?)```", text, re.DOTALL)
+    return {f"{TICKETS}/application/reserve-with-voucher.use-case.ts": f"""import {{ accept, isRejected, type Result }} from "#shared/result";
+import type {{ Together }} from "#shared/together";
+import type {{ BuyerAtShow, BuyerId, SaleChange, ShowId }} from "../domain/sale.entity";
+import type {{ SaleStore }} from "./tickets.ports";
+
+type Reserved = SaleChange & {{ readonly vouchersToUse: readonly string[] }};
+type Vouchers = {{ useVouchers(asked: {{ readonly codes: readonly string[] }}): Promise<Result<void, "voucher-is-used">> }};
+export type ReserveRequest = {{ readonly showId: ShowId; readonly buyerId: BuyerId; readonly codes: readonly string[] }};
+export type ReserveNeeds = {{ readonly together: {together} }};
+
+export async function reserveWithVoucher(asked: ReserveRequest, {{ together }}: ReserveNeeds): Promise<Result<{{ readonly saleId: string }}, "show-is-sold-out" | "voucher-is-used">> {{
+const {{ showId, buyerId }} = asked;
+{lines}if (isRejected(reserved)) return reserved;
+return accept({{ saleId: reserved.value.sale.id }});
+}}
+
+declare function seatReserved(asked: ReserveRequest, found: BuyerAtShow): Result<Reserved, "show-is-sold-out">;
+"""}
+
+
+IN_MEMORY = "infrastructure/in-memory/sales.adapter.ts"
+TICKETS_MODULE = Path(__file__).parent / "tickets-module"
 REST_OF_THE_APPLICATION_EXAMPLE = {
-    f"{TICKETS}/application/sale.view.ts": """export type SaleView = { readonly saleId: string; readonly showId: string; readonly priceSatang: number; readonly receipt: string };
-export type StartedSaleView = { readonly saleId: string };
-export type UnfinishedSaleView = { readonly saleId: string; readonly showId: string };
-""",
-    f"{TICKETS}/application/list-unfinished-sales.use-case.ts": """import type { UnfinishedSaleView } from "./sale.view";
-import type { TicketsNeeds } from "./tickets.ports";
-
-export type ListUnfinishedSalesRequest = Readonly<Record<string, never>>;
-
-export async function listUnfinishedSales(_request: ListUnfinishedSalesRequest, { sales }: TicketsNeeds): Promise<readonly UnfinishedSaleView[]> {
-  const unfinished = await sales.unfinishedSales();
-  return unfinished.map(({ id, showId }) => ({ saleId: id, showId }));
-}
-""",
+    f"{TICKETS}/{file.relative_to(TICKETS_MODULE)}": file.read_text(encoding="utf-8") for file in TICKETS_MODULE.rglob("*.ts")
+} | {
+    f"{TICKETS}/application/sale.view.ts": "export type SaleView = { readonly saleId: string; readonly showId: string; readonly priceSatang: number; readonly receipt: string };\n",
 }
 EXAMPLE_IN_THE_SKILL = (ARCH_DIR / "readable-code" / "SKILL.md").read_text(encoding="utf-8").partition("```typescript\n")[2].partition("```")[0]
 ALLOWED_CODE = DOMAIN_EXAMPLE | APPLICATION_EXAMPLE | REST_OF_THE_APPLICATION_EXAMPLE | {
@@ -605,7 +676,7 @@ export function longNames(names: readonly string[]): readonly string[] {
   return found;
 }
 
-export function planName({ isTrial = false }: { readonly isTrial?: boolean }): string {
+export function planName({ isTrial }: { readonly isTrial: boolean }): string {
   if (isTrial) return "trial";
   return "full";
 }
@@ -614,7 +685,7 @@ export type Plan = "trial" | "full";
 export const plansIn = (names: readonly string[]): readonly Plan[] => names as readonly Plan[];
 export const priceList = (prices: unknown): Readonly<Record<Plan, number>> => prices as Record<Plan, number>;
 
-export type Address = { readonly street: string; readonly floor?: number };
+export type Address = { readonly street: string; readonly floor: number | null };
 export const STATUSES = ["open", "paid"] as const;
 export const GREETING = "wow! === null ? : ??";
 
@@ -625,14 +696,16 @@ export interface Receipt {
 export const receiptFrom = (text: string): Receipt => ({ number: text }) as Receipt;
 """,
     f"{ORDERING}/domain/allowed.rule.spec.ts": "export const anything = (n?: number) => (n ? !n : new Date());\n",
-    f"{ORDERING}/application/allowed.view.ts": """import type { Loan } from "../domain/loan.entity";
-import { daysAfter } from "../domain/loan.entity";
+    f"{ORDERING}/application/allowed.view.ts": """import { daysAfter, type Loan } from "../domain/loan.entity";
 
 export type LoanView = { readonly daysAfter: string };
 
 export const viewLoan = (loan: Loan): LoanView => ({ daysAfter: daysAfter(loan.dueAt, 1).toISOString() });
 """,
-    f"{ORDERING}/application/allowed.use-case.ts": 'export const greet = (): Promise<string> => Promise.resolve("hello");\n',
+    f"{ORDERING}/application/allowed.use-case.ts": """export type GreetRequest = { readonly name?: string; readonly friends: readonly { readonly nickname?: string }[] };
+
+export const greet = ({ name }: GreetRequest): Promise<string> => Promise.resolve(["hello", name].join());
+""",
     f"{ORDERING}/infrastructure/in-memory/allowed.adapter.ts": "export const name = (text?: string) => text?.trim() ?? process.env.NAME;\n",
 }
 
@@ -670,6 +743,107 @@ def test_every_lint_rule_that_is_on_was_seen_to_fire(lint, file):
     rules = {name: options for name, (severity, *options) in json.loads(out)["rules"].items() if severity == 2}
     forbidden_code = [one["message"] for one in rules.pop("no-restricted-syntax")]
     assert [expected for expected in [*rules, *forbidden_code] if expected not in seen] == []
+
+
+# --- What nobody needs: file -> part of the message, or None when it stays without a message
+
+PARCELS = f"{ORDERING}/domain/parcel.rule.ts"
+CRATES = f"{ORDERING}/domain/crate.rule.ts"
+LEFT_OVER = {
+    PARCELS: """import type { Order } from "./order.entity";
+
+export const MOST_GRAMS = 9000;
+
+export type ParcelRejection = "parcel-is-too-heavy";
+export type OldRejection = "parcel-is-old";
+
+export function isTooHeavy(grams: number): boolean {
+  return grams > MOST_GRAMS;
+}
+
+export function gramsOf(pieces: number): number {
+  return pieces * 250 + 17;
+}
+
+export function boxesFor(pieces: number): number {
+  return Math.ceil(pieces / 12);
+}
+
+function isBig(grams: number): boolean {
+  return grams > 1000 && isTooHeavy(grams);
+}
+
+function isEmptyParcel(order: Order): boolean {
+  return Object.keys(order).length === 0;
+}
+
+const MOST_LETTERS = 40;
+
+function fitsOnParcel(text: string): boolean {
+  return text.length > 0 && text.length <= MOST_LETTERS;
+}
+
+export const parcelFits = (order: Order, grams: number, text: string): ParcelRejection | boolean => isBig(grams) || isEmptyParcel(order) || fitsOnParcel(text);
+""",
+    f"{ORDERING}/domain/parcel.rule.spec.ts": 'import { boxesFor, MOST_GRAMS } from "./parcel.rule";\n\nexport const tried = [boxesFor(1), MOST_GRAMS];\n',
+    CRATES: """import { isTooHeavy } from "./parcel.rule";
+
+type Crate = { readonly id: string };
+
+function isLarge(weight: number): boolean {
+  return weight > 1000 && isTooHeavy(weight);
+}
+
+function isEmptyCrate(crate: Crate): boolean {
+  return Object.keys(crate).length === 0;
+}
+
+const MOST_LETTERS = 100;
+
+function fitsOnCrate(text: string): boolean {
+  return text.length > 0 && text.length <= MOST_LETTERS;
+}
+
+export const crateFits = (crate: Crate, grams: number, text: string): boolean => isLarge(grams) || isEmptyCrate(crate) || fitsOnCrate(text);
+""",
+    f"{ORDERING}/domain/crate.rule.spec.ts": "",
+    f"{ORDERING}/application/pack.use-case.ts": 'import { crateFits } from "../domain/crate.rule";\nimport { parcelFits } from "#modules/ordering/domain/parcel.rule";\n\nexport const pack = [crateFits, parcelFits];\n',
+    f"{ORDERING}/infrastructure/in-memory/pack.adapter.ts": 'import { pack } from "../../application/pack.use-case";\nimport { post } from "../../application/post.use-case";\nimport { postLate } from "../../application/post-late.use-case";\n\nexport const packer = [pack, post, postLate];\n',
+    f"{ORDERING}/application/weigh.step.ts": "export const weigh = 1;\n",
+    f"{ORDERING}/application/stamp.step.ts": "export const stamp = 2;\n",
+    f"{ORDERING}/application/stamp.step.spec.ts": 'import { stamp } from "./stamp.step";\nimport { weigh } from "./weigh.step";\n\nexport const tried = [stamp, weigh];\n',
+    f"{ORDERING}/application/post.use-case.ts": 'import { stamp } from "./stamp.step";\nimport { weigh } from "./weigh.step";\n\nexport const post = [stamp, weigh];\n',
+    f"{ORDERING}/application/post-late.use-case.ts": 'import { stamp } from "./stamp.step";\n\nexport const postLate = stamp;\n',
+    "src/modules/billing/domain/bill.rule.ts": "export const MOST_BILLS = 3;\n",
+}
+
+
+@pytest.fixture(scope="session")
+def left_over(tmp_path_factory):
+    root = make_project(tmp_path_factory.mktemp("left") / "project", LEFT_OVER)
+    code, out, err = run(root, "node", "scripts/check-leftovers.mjs")
+    assert code == 1, out + err
+    return err.splitlines()
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        f'{PARCELS}: no other file uses "MOST_GRAMS": take its export away',
+        f'{PARCELS}: nothing uses "gramsOf": delete it',
+        f'{PARCELS}: nothing uses "OldRejection": delete it',
+        f'{PARCELS}: only a test uses "boxesFor": delete both',
+        f'{PARCELS}: "isBig" does the same as "isLarge" in crate.rule.ts: keep one of them, in the file of the thing that it asks about',
+        f"{ORDERING}/application/weigh.step.ts: only post.use-case.ts uses this step: write it there",
+    ],
+)
+def test_what_nobody_needs_is_reported(left_over, message):
+    assert message in left_over
+
+
+def test_nothing_that_is_needed_is_reported(left_over):
+    """Neither a type of the own file, nor the same text about another kind of thing or with another limit, nor a step of two use cases, nor a module that has no door yet."""
+    assert len(left_over) == 6, left_over
 
 
 # --- Types, and the whole check
@@ -745,6 +919,12 @@ SHAPES = {
         'takes: { lines: fromBody(listOf(fields({ id: text }))) }, refuses: "nothing"': False,
         'takes: { lines: fromBody(listOf(fields({ id: text, note: text }))) }, refuses: "nothing"': False,
     },
+    '(request: { readonly showId: Identifier<"Show">; readonly friendId?: Identifier<"Buyer">; readonly buyerIds: readonly Identifier<"Buyer">[] }) => Promise<string>': {
+        'takes: { showId: fromPath, friendId: fromBody(optional(text)), buyerIds: fromBody(listOf(text)) }, refuses: "nothing"': True,
+        'takes: { showId: fromBody(text), friendId: fromBody(optional(text)), buyerIds: fromBody(listOf(text)) }, refuses: "nothing"': True,
+        'takes: { showId: fromBody(number), friendId: fromBody(optional(text)), buyerIds: fromBody(listOf(text)) }, refuses: "nothing"': False,
+        'takes: { showId: fromPath, friendId: fromBody(text), buyerIds: fromBody(listOf(text)) }, refuses: "nothing"': False,
+    },
     "(request: { readonly limit: number | null; readonly most?: number | null }) => Promise<string>": {
         'takes: { limit: fromBody(orNone(number)), most: fromBody(optional(orNone(number))) }, refuses: "nothing"': True,
         'takes: { limit: fromBody(orNone(number)), most: fromBody(orNone(number)) }, refuses: "nothing"': False,
@@ -753,7 +933,7 @@ SHAPES = {
 
 
 def test_the_compiler_accepts_right_rows_and_refuses_wrong_ones_for_every_shape_of_a_function(tmp_path):
-    head = 'import { fields, fromBody, fromPath, fromQuery, listOf, number, optional, orNone, text, type RoutesOf } from "#shared/http";\nimport type { Result } from "#shared/result";\n\nexport const used: readonly unknown[] = [fields, fromBody, fromPath, fromQuery, listOf, number, optional, orNone, text];\nexport type Used = Result<string, string>;\n'
+    head = 'import { fields, fromBody, fromPath, fromQuery, listOf, number, optional, orNone, text, type RoutesOf } from "#shared/http";\nimport type { Identifier } from "#shared/identifier";\nimport type { Result } from "#shared/result";\n\nexport const used: readonly unknown[] = [fields, fromBody, fromPath, fromQuery, listOf, number, optional, orNone, text];\nexport type Used = Result<string, string>;\n'
     rows = [(shape, row, is_right) for shape, of_the_shape in SHAPES.items() for row, is_right in of_the_shape.items()]
     files = {
         f"{ORDERING}/presentation/http/shape-{number}.http.ts": f'{head}type Door = {{ readonly ask: {shape} }};\nexport const routes = {{ ask: {{ route: "POST /a/:id", openTo: "everyone", {row} }} }} satisfies RoutesOf<Door>;\n'
@@ -764,8 +944,51 @@ def test_the_compiler_accepts_right_rows_and_refuses_wrong_ones_for_every_shape_
     assert judged == rows, out
 
 
+def test_an_identifier_takes_any_text_but_not_the_identifier_of_another_kind(tmp_path):
+    ids = f"{ORDERING}/domain/ids.entity.ts"
+    lines = [
+        'import type { Identifier } from "#shared/identifier";',
+        'type ShowId = Identifier<"Show">;',
+        'type BuyerId = Identifier<"Buyer">;',
+        "declare const buyerId: BuyerId;",
+        'export const right: readonly ShowId[] = ["opera", String(7)];',
+        "export const asText: string = buyerId;",
+        "export const isSame = (showId: ShowId): boolean => showId === String(7);",
+        "export const otherKind: ShowId = buyerId;",
+        "export const number: ShowId = 7;",
+        "export const inARequest: { readonly showId: ShowId } = { showId: buyerId };",
+    ]
+    _, out, err = run(make_project(tmp_path / "project", {ids: "\n".join(lines) + "\n"}), "node_modules/.bin/tsc", "--noEmit", "--pretty", "false")
+    assert re.findall(r"^(\S+?)\((\d+),", out, re.MULTILINE) == [(ids, "8"), (ids, "9"), (ids, "10")], out + err
+
+
+def test_a_forgotten_kind_of_event_and_a_listener_that_can_refuse_do_not_compile(tmp_path):
+    events = "src/hosts/events.modules.ts"
+    lines = [
+        'import type { ListenersOf } from "#shared/events";',
+        'type Placed = { readonly name: "order-placed"; readonly orderId: string };',
+        'type Cancelled = { readonly name: "order-cancelled"; readonly reason: string };',
+        "const placed = async (event: Placed): Promise<void> => console.log(event.orderId);",
+        "const cancelled = async (event: Cancelled): Promise<void> => console.log(event.reason);",
+        "export const complete: ListenersOf<Placed | Cancelled> = {",
+        '  "order-placed": [placed, placed], "order-cancelled": [] };',
+        "export const forgotten: ListenersOf<Placed | Cancelled> = {",
+        '  "order-placed": [placed] };',
+        "export const mixedUp: ListenersOf<Placed | Cancelled> = {",
+        '  "order-placed": [cancelled], "order-cancelled": [cancelled] };',
+        "export const refusing: ListenersOf<Placed | Cancelled> = {",
+        '  "order-placed": [async () => reject("is-full")], "order-cancelled": [] };',
+        'import { reject } from "#shared/result";',
+    ]
+    root = make_project(tmp_path / "project", {events: "\n".join(lines) + "\n"})
+    _, out, err = run(root, "node_modules/.bin/tsc", "--noEmit", "--pretty", "false")
+    assert re.findall(r"^(\S+?)\((\d+),", out, re.MULTILINE) == [(events, "8"), (events, "11"), (events, "13")], out + err
+
+
 def test_the_domain_example_compiles_and_the_mistakes_it_prevents_do_not(tmp_path):
-    assert {Path(file).name for file in DOMAIN_EXAMPLE} == {"seat-count.value.ts", "guest-list.value.ts", "calendar-day.value.ts", "reservation.entity.ts"}
+    assert {Path(file).name for file in DOMAIN_EXAMPLE} == {
+        "seat-count.value.ts", "guest-list.value.ts", "calendar-day.value.ts", "reservation.entity.ts", "seats-held.rule.ts", "reservation-paid.rule.ts",
+        "reservation.examples.ts", "reservation-paid.rule.spec.ts"}
     mistakes = f"{ORDERING}/domain/mistakes.rule.ts"
     lines = [
         'import type { HeldReservation, Reservation } from "./reservation.entity";',
@@ -782,16 +1005,24 @@ def test_the_domain_example_compiles_and_the_mistakes_it_prevents_do_not(tmp_pat
 def test_the_domain_example_does_what_the_skill_says(tmp_path):
     spec = f"{ORDERING}/domain/example.spec.ts"
     text = (Path(__file__).parent / "domain-example.spec.ts").read_text(encoding="utf-8")
-    code, out, err = run(make_project(tmp_path / "project", DOMAIN_EXAMPLE | {spec: text}), "node_modules/.bin/vitest", "run", spec)
-    assert code == 0, out + err
+    code, out, err = run(make_project(tmp_path / "project", DOMAIN_EXAMPLE | {spec: text}), "node_modules/.bin/vitest", "run", spec, f"{ORDERING}/domain/reservation-paid.rule.spec.ts")
+    assert code == 0 and "2 passed (2)" in out, out + err
 
 
 def test_the_application_example_passes_the_check_and_survives_clashes_and_breakdowns(tmp_path):
-    modules = json.loads((SAMPLE / MODULE_MAP).read_text(encoding="utf-8")) | {"tickets": [], "rewards": []}
-    tests = {f"{TICKETS}/tickets.public-api.spec.ts": "application-example.spec.ts", "test/box-office.spec.ts": "box-office.spec.ts"}
-    files = {MODULE_MAP: json.dumps(modules)} | {path: (Path(__file__).parent / name).read_text(encoding="utf-8") for path, name in tests.items()}
-    code, out, err = run(make_project(tmp_path / "project", APPLICATION_EXAMPLE | REST_OF_THE_APPLICATION_EXAMPLE | CONNECTED_MODULES | files), "pnpm", "run", "--silent", "check")
+    modules = json.loads((SAMPLE / MODULE_MAP).read_text(encoding="utf-8")) | {"tickets": []}
+    spec = (Path(__file__).parent / "application-example.spec.ts").read_text(encoding="utf-8")
+    files = {MODULE_MAP: json.dumps(modules), f"{TICKETS}/tickets.public-api.spec.ts": spec}
+    code, out, err = run(make_project(tmp_path / "project", APPLICATION_EXAMPLE | REST_OF_THE_APPLICATION_EXAMPLE | files), "pnpm", "run", "--silent", "check")
     assert code == 0, out + err
+
+
+def test_the_lines_on_two_modules_compile_and_keep_the_rules(tmp_path):
+    modules = json.loads((SAMPLE / MODULE_MAP).read_text(encoding="utf-8")) | {"tickets": []}
+    root = make_project(tmp_path / "project", APPLICATION_EXAMPLE | REST_OF_THE_APPLICATION_EXAMPLE | two_modules_one_change() | {MODULE_MAP: json.dumps(modules)})
+    for command in (["tsc", "--noEmit"], ["depcruise", "src", "--config", ".dependency-cruiser.cjs"], ["eslint", f"{TICKETS}/application"]):
+        code, out, err = run(root, f"node_modules/.bin/{command[0]}", *command[1:])
+        assert code == 0, out + err
 
 
 def test_the_tests_of_a_skill_installed_in_the_project_do_not_run(tmp_path):

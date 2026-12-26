@@ -52,7 +52,7 @@ Tests never call GitHub or a model provider.
 
 ## A new skill
 
-Every skill has a `## Reporting problems with this skill` section, so the problems found in real runs reach `skills-issues`. Use the text below. Put the skill's own work folder in place of `<work folder>`. A skill without a work folder keeps the list in the conversation instead.
+Every skill has a `## Reporting problems with this skill` section, so the problems found in real runs reach `skills-issues`. Use the text below. Put the skill's own work folder in place of `<work folder>`. A skill without a work folder keeps the list in the conversation instead. The architecture skills are read together, so they carry one short sentence in this section instead of the text below.
 
 ```markdown
 ## Reporting problems with this skill

@@ -1,13 +1,12 @@
-import cspell from "@cspell/eslint-plugin/configs";
 import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
 import house from "./scripts/house-rules.mjs";
 
 const DOMAIN = "src/{modules/*/domain/**/*,shared/*.value}.ts";
 const APPLICATION = "src/{modules/*/application/**/*,shared/*.ports}.ts";
-const USE_CASES = "src/modules/*/application/**/*.use-case.ts";
+const USE_CASES = "src/modules/*/application/**/*.{use-case,step}.ts";
 const VIEWS = "src/modules/*/application/**/*.view.ts";
-const TESTS = ["**/*.spec.ts", "test/**/*.ts"];
+const TESTS = ["**/*.{spec,examples}.ts", "test/**/*.ts"];
 
 const avoid = (selector, message) => ({ selector, message });
 
@@ -19,6 +18,7 @@ const wordsOverSymbols = [
   avoid("BinaryExpression > Identifier[name='undefined']", "Write isMissing(...) or isPresent(...)."),
   avoid("BinaryExpression > Literal[value='undefined']", "Write isMissing(...) or isPresent(...)."),
   avoid("BinaryExpression > Literal[raw=/^(true|false)$/]", "Write the condition itself, or not(...)."),
+  avoid("BinaryExpression[operator='in']", "Ask for a status, or isPresent(...) about a field that may be null: a row of the database has every field."),
   avoid("ConditionalExpression", "Write one if per branch instead of '? :'."),
   avoid("LogicalExpression[operator='??'], AssignmentExpression[operator='??=']", "Ask isMissing(...) and name the default."),
   avoid("ChainExpression", "Ask isMissing(...) first instead of '?.'."),
@@ -31,6 +31,8 @@ const wordsOverSymbols = [
 const coreStaysPure = [
   avoid("ClassDeclaration, ClassExpression", "Write a readonly type and functions that return a new value."),
   avoid(":matches(Program, ExportNamedDeclaration) > VariableDeclaration[kind!='const']", "Keep nothing between two calls: take the value as an argument and return the new one."),
+  avoid("TSPropertySignature[optional=true]:not(TSTypeAliasDeclaration[id.name=/Request$/] *), :function > :matches(Identifier, ObjectPattern).params[optional=true]", "Write '| null' instead of '?': with '?' nobody notices that it was forgotten. Only a type named ...Request may have one."),
+  avoid("ExportAllDeclaration, ExportNamedDeclaration:not([declaration])", "Export it where it is written, and import it from there: a second address is one more file to open."),
   avoid("ThrowStatement", "Return reject(...). Only the outer layers throw, when something is broken."),
   avoid("NewExpression[callee.name='Date'][arguments.length=0], CallExpression[callee.name='Date']", "Take the time from the clock port and pass it in."),
   avoid("MemberExpression[object.name='Date'][property.name='now']", "Take the time from the clock port and pass it in."),
@@ -59,7 +61,7 @@ const globalsTheCoreCannotTouch = ["fetch", "crypto", "process", "console", "per
 
 export default defineConfig(
   { ignores: ["node_modules/**", "*.config.*", ".dependency-cruiser.cjs", "scripts/**"] },
-  { files: ["src/**/*.ts", "test/**/*.ts"], languageOptions: { parser: tseslint.parser, parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } } },
+  { files: ["src/**/*.ts", "test/**/*.ts"], languageOptions: { parser: tseslint.parser, parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } }, rules: { "no-duplicate-imports": "error" } },
   {
     files: [DOMAIN, APPLICATION],
     ignores: TESTS,
@@ -81,15 +83,4 @@ export default defineConfig(
   { files: [DOMAIN], ignores: TESTS, rules: { "no-restricted-syntax": ["error", ...wordsOverSymbols, ...coreStaysPure, ...domainOnlyDecides] } },
   { files: [USE_CASES, VIEWS], ignores: TESTS, rules: { "house/only-plain-data-leaves": "error" } },
   { files: [USE_CASES], ignores: TESTS, rules: { "house/use-cases-export-one-function": "error", "@typescript-eslint/explicit-module-boundary-types": "error", "no-restricted-syntax": ["error", ...wordsOverSymbols, ...coreStaysPure, ...useCaseOnlyCoordinates] } },
-  {
-    ...cspell.recommended,
-    files: [DOMAIN, APPLICATION],
-    ignores: TESTS,
-    rules: {
-      "@cspell/spellchecker": ["error", {
-        autoFix: false, checkComments: false, checkStrings: false, checkStringTemplates: false, ignoreImports: true, ignoreImportProperties: true,
-        configFile: "./cspell.json",
-      }],
-    },
-  },
 );

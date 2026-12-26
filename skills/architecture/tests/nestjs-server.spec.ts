@@ -1,7 +1,7 @@
 // The template of arch-nestjs with a made-up module, run by test_nestjs.py.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { request as askOver, type IncomingMessage, type ServerResponse } from "node:http";
+import { Agent, request as askOver, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,9 +9,9 @@ import { connect } from "node:tls";
 import { Controller, Get, Logger, Post, Req, Res } from "@nestjs/common";
 import type { NestNodeApplication } from "@nestjs/platform-node";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createServer, forEachInTurn, runOnce, startJobs, stopOnSignal } from "#hosts/nestjs-server.host";
+import { createServer, runServer, startJobs, stopOnSignal } from "#hosts/nestjs-server.host";
 import { fromBody, fromPath, fromQuery, fromSignIn, listOf, number, optional, orNone, text, type RoutesOf } from "#shared/http";
-import { cookieIn, endpointsOf, Public, SignedInId } from "#shared/nestjs-responses";
+import { byCookie, cookieIn, endpointsOf, Public, SignedInId } from "#shared/nestjs-responses";
 import { accept, reject, type Result } from "#shared/result";
 
 type Note = { readonly writerId: string; readonly noteId: string; readonly words: string };
@@ -235,6 +235,13 @@ describe("who asks", () => {
     expect([undefined, "", "old-session=x", "session=", "sessions=x", "session"].map(tokenIn)).toEqual([null, null, null, null, null, null]);
   });
 
+  it("asks who has the token in the cookie, and nobody without one", async () => {
+    const personOf = vi.fn(async (token: string) => (token === "tok" ? "ann" : null));
+    const { signedInIdOf } = byCookie("session", personOf);
+    expect(await Promise.all(["session=tok", "session=old", "theme=dark", undefined].map((cookie) => signedInIdOf({ cookie })))).toEqual(["ann", null, null, null]);
+    expect(personOf).toHaveBeenCalledTimes(2);
+  });
+
   it("lets an ordinary controller see who asks and set a cookie", async () => {
     const answer = await (await asking())("POST /sign-out");
     expect(answer.body).toEqual({ writerId: "ann" });
@@ -365,6 +372,33 @@ describe("the settings of the server", () => {
   });
 });
 
+describe("a running server", () => {
+  const pause = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+
+  it("closes in order: the request in progress, the jobs, and last what they used", async () => {
+    const ended: string[] = [];
+    const write = async () => (await pause(120), ended.push("request"), accept({ noteId: "n1" }));
+    const count = { name: "count", everyMilliseconds: 1, run: async () => (await pause(200), void ended.push("job")) };
+    const { url, close } = await runServer(await serverWith({ module: notes({ write }) }), { jobs: [count], closeLast: async () => void ended.push("database") });
+    expect(url).toMatch(/^http:\/\/localhost:\d+$/);
+    const agent = new Agent({ keepAlive: true });
+    const status = new Promise((resolve) => askOver(`${url}/notes`, { agent, method: "POST", headers: { authorization: "ann" } }, (answer) => resolve(answer.resume().statusCode)).end('{"words":"a"}'));
+    await pause(50);
+    const before = Date.now();
+    await Promise.all([close(), close()]);
+    expect([await status, ended]).toEqual([201, ["request", "job", "database"]]);
+    expect(Date.now() - before).toBeLessThan(1_500);
+    await expect(fetch(`${url}/health`)).rejects.toThrow();
+  });
+
+  it("listens where it is told to, and needs neither jobs nor something to close", async () => {
+    const running = await runServer(await serverWith(), { host: "127.0.0.1" });
+    expect(running.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    expect((await fetch(`${running.url}/health`)).status).toBe(200);
+    await running.close();
+  });
+});
+
 describe("jobs", () => {
   const pause = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 
@@ -417,27 +451,6 @@ describe("jobs", () => {
     expect(logged).toEqual([expect.stringMatching(/stopped without waiting for: stuck/)]);
   });
 
-  it("run once each, also when one fails", async () => {
-    const ran: string[] = [];
-    await runOnce([{ name: "broken", everyMilliseconds: 1, run: async () => Promise.reject(new Error("no")) }, { name: "fine", everyMilliseconds: 1, run: async () => void ran.push("fine") }]);
-    expect(ran).toEqual(["fine"]);
-    expect(logged.join()).toContain("broken failed");
-  });
-
-  it("do the work for every item, one after another, and tell at the end what failed", async () => {
-    const done: number[] = [];
-    let atOnce = 0;
-    const work = async (item: number) => {
-      expect((atOnce += 1)).toBe(1);
-      await pause(1);
-      atOnce -= 1;
-      if (item === 1) throw new Error("item 1 is broken");
-      done.push(item);
-    };
-    await expect(forEachInTurn([1, 2, 3], work)).rejects.toThrow(/1 of 3 failed.*item 1 is broken/s);
-    expect(done).toEqual([2, 3]);
-    await forEachInTurn([], work);
-  });
 });
 
 describe("the end of the program", () => {

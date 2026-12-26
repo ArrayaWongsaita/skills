@@ -59,6 +59,33 @@ function healthCheck(isHealthy: () => Promise<void>): Type {
   return HealthController;
 }
 
+// --- From the first request to the last
+
+export type Running = { readonly url: string; close(): Promise<void> };
+
+type HowItRuns = {
+  /** Without it, a port that is free. */
+  readonly port?: number;
+  /** Without it, every address of the machine, as a container needs it. */
+  readonly host?: string;
+  readonly jobs?: readonly Job[];
+  /** Closes what requests and jobs use, such as the database. */
+  closeLast?(): Promise<void>;
+};
+
+/** Listens and starts the jobs. `close` takes no new request, finishes those in progress, then the jobs, and only then calls `closeLast`. */
+export async function runServer(server: NestNodeApplication, { port = 0, host, jobs = [], closeLast = async () => undefined }: HowItRuns): Promise<Running> {
+  await (host === undefined ? server.listen(port) : server.listen(port, host));
+  const running = startJobs(jobs);
+  let closing: Promise<void> | undefined;
+  async function closeAll(): Promise<void> {
+    await server.close();
+    await running.stop();
+    await closeLast();
+  }
+  return { url: (await server.getUrl()).replace("[::1]", "localhost"), close: () => (closing ??= closeAll()) };
+}
+
 // --- Work without a request
 
 export type Job = { readonly name: string; readonly everyMilliseconds: number; run(): Promise<void> };
@@ -85,24 +112,6 @@ export function startJobs(jobs: readonly Job[]) {
       if (busy.size > 0) new Logger("Jobs").error(`stopped without waiting for: ${[...busy].join(", ")}`);
     },
   };
-}
-
-/** For a job with a list, such as open sales: one that fails does not hold up the others, and is told at the end. */
-export async function forEachInTurn<Item>(items: readonly Item[], work: (item: Item) => Promise<unknown>): Promise<void> {
-  const failures: unknown[] = [];
-  for (const item of items) {
-    try {
-      await work(item);
-    } catch (error) {
-      failures.push(error);
-    }
-  }
-  if (failures.length > 0) throw new Error(`${failures.length} of ${items.length} failed, the first with: ${String(failures[0])}`, { cause: failures[0] });
-}
-
-/** One round of every job, for a platform where nothing runs between two requests. */
-export async function runOnce(jobs: readonly Job[]): Promise<void> {
-  await Promise.all(jobs.map(runOne));
 }
 
 async function runOne(job: Job): Promise<void> {

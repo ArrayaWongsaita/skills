@@ -1,5 +1,7 @@
-import { applyDecorators, Catch, Controller, createParamDecorator, Delete, Get, HttpException, Logger, Patch, Post, Put, UseInterceptors } from "@nestjs/common";
-import type { ArgumentsHost, CallHandler, CanActivate, ExceptionFilter, ExecutionContext, Type } from "@nestjs/common";
+import {
+  applyDecorators, Catch, Controller, createParamDecorator, Delete, Get, HttpException, Logger, Patch, Post, Put, UseInterceptors,
+  type ArgumentsHost, type CallHandler, type CanActivate, type ExceptionFilter, type ExecutionContext, type Type,
+} from "@nestjs/common";
 import { Reflector, type AbstractHttpAdapter } from "@nestjs/core";
 import { map } from "rxjs";
 import { answerTo, bodyIsNotJson, faultsOf, methodAndPath, notSignedIn, requestFrom, somethingBroke, type AnyRoute, type RoutesOf } from "#shared/http";
@@ -13,6 +15,16 @@ const signedInIds = new WeakMap<object, string>();
 /** Tells who a request belongs to, from its cookie or another header. null: nobody is signed in. */
 export type SignIn = { signedInIdOf(headers: Headers): Promise<string | null> };
 type Headers = Readonly<Record<string, string | string[] | undefined>>;
+
+/** The usual sign-in: a cookie carries the token of a session. */
+export function byCookie(name: string, personOf: (token: string) => Promise<string | null>): SignIn {
+  return {
+    async signedInIdOf(headers) {
+      const token = cookieIn(headers, name);
+      return token === null ? null : personOf(token);
+    },
+  };
+}
 
 /** The value as it was sent, or null when the cookie is missing or empty. */
 export function cookieIn(headers: Headers, name: string): string | null {

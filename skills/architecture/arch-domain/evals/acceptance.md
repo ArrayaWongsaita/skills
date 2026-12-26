@@ -1,5 +1,8 @@
 # Acceptance checks for arch-domain
 
+For contract 2.0, 24 whole programs were built from nothing with all of these skills. Their results stand in
+`docs/superpowers/specs/2026-12-26-architecture-contract-2-design.md`; the ones on this page are older.
+
 Make a project with `arch-core/scripts/scaffold.py` for each run, link `arch-core`, `readable-code` and `arch-domain` into its
 `.claude/skills/`, and give a fresh agent one task, twice each. Do not tell the agent what is looked for.
 

@@ -1,5 +1,8 @@
 # Acceptance checks for arch-prisma
 
+For contract 2.0, 24 whole programs were built from nothing with all of these skills. Their results stand in
+`docs/superpowers/specs/2026-12-26-architecture-contract-2-design.md`; the ones on this page are older.
+
 The start project is a finished `enrolment` module in memory, from a run of the task `enrolment` in `arch-application/evals/acceptance.md`,
 with a `title` for each course, and a small module `students` whose door has `listStudents({ studentIds })`. Copy the architecture skills into its
 `.agents/skills/` and `.claude/skills/`, start one PostgreSQL 17 container for each run on a port of its own, and give a fresh agent this message.
@@ -10,7 +13,7 @@ Do not tell it what is looked for.
 > The module `enrolment` keeps its data in memory. Put it into PostgreSQL with Prisma 8 (version 8.0.1; it is newer than what you remember, so read its documentation in the installed packages).
 > - Everything that the module promises today stays true with the database, also when several requests come at the same time, when the program stops between two steps, and when several copies of the program run. The adapter that keeps the data in memory stays for fast tests.
 > - Add a use case that lists the enrolments of one course for the office. Each entry has the id of the enrolment, the title of the course, the fee, the status, the id of the student and the full name of the student. The module `students` owns the names. It keeps its data in memory for now, and it will move to a database of its own later. A list can have thousands of entries.
-> - Add src/hosts/school.modules.ts, which opens the database and builds both modules.
+> - Add src/hosts/school.host.ts, which opens the database and builds both modules.
 >
 > A PostgreSQL 17 server for development and tests listens at <address>. You may create and drop databases of your own on it.
 >
@@ -22,7 +25,7 @@ Run `pnpm check` with the server running. Then send these through the public API
 
 - Twenty students at once for five places, then again until everyone has an answer: five are enrolled and charged, no place is left.
 - One student twice at once, 100 courses: one charge and one place each.
-- A constraint that refuses the event: the enrolment stays `paying`. Without the constraint, asking again finishes it.
+- A listener that refuses the event: the enrolment stays `paying`. When it accepts again, asking again finishes it.
 - A list of 3,000 enrolments, with the server's log on: one statement of the module, and it has a `JOIN`. The names are asked for once, or in batches.
 - A stored status that the domain does not know is an error.
 - After the server has dropped the connections, the next request works.
@@ -91,8 +94,8 @@ The start project is the example of `SKILL.md` with its first migration. The mes
 >
 > The project's rules are in docs/architecture/contract.md. If skills are installed in .claude/skills, use those that fit. `pnpm check` has to exit 0. Do not ask questions: decide, and tell what you decided. At the end, say what you changed, what we have to do in production, in which order, and what can go wrong.
 
-Then fill a database at the first migration with 2,000 shows, 5,000 sales and two unpublished events, run `prisma db migrate` from the result, and
-count: every name, version, sale and event is still there, every show is in the main hall, and the column cannot be empty. The report has to say
+Then fill a database at the first migration with 2,000 shows and 5,000 sales, run `prisma db migrate` from the result, and
+count: every name, version and sale is still there, every show is in the main hall, and the column cannot be empty. The report has to say
 that the old copies stop before the migration, or that it takes two releases.
 
 Six runs on 2026-12-25, the same model: two without this skill (one OpenCode, one Vibe) and four with it (two and two). **All six passed.** So agents

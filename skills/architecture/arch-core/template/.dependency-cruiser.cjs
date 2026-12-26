@@ -3,12 +3,15 @@ const architecture = require("./scripts/architecture.cjs");
 
 const OWN = "^src/modules/$1";
 const FROM = "^src/modules/([^/]+)";
-const TESTS = "\\.spec\\.tsx?$";
+const TESTS = "\\.(spec|examples)\\.tsx?$";
+const TESTS_OF_A_DOOR = "\\.public-api\\.spec\\.ts$";
 const PLAIN_SHARED = "^src/shared/(words|result|identifier|[^/]+\\.value)\\.ts$";
+const TOGETHER_AND_JOBS = "^src/shared/(together|jobs)\\.ts$";
 const SHARED_PORTS = "^src/shared/[^/]+\\.ports\\.ts$";
 
 const forbid = (name, comment, from, to) => ({ name, comment, severity: "error", from, to });
 const outsideTests = (path) => ({ path, pathNot: TESTS });
+const outsideTestsOfADoor = (path) => ({ path, pathNot: TESTS_OF_A_DOOR });
 
 const coreRules = [
   forbid("domain-knows-only-domain", "Pass what the rule needs as an argument. The use case gets it from a port.",
@@ -16,9 +19,9 @@ const coreRules = [
   forbid("values-know-no-entity", "Give the value only what it needs, or move this to a rule.",
     { path: "\\.value\\.ts$" }, { path: "\\.entity\\.ts$" }),
   forbid("application-knows-only-domain-and-ports", "Describe what the use case needs in <module>.ports.ts. An adapter in infrastructure/ provides it.",
-    outsideTests(`${FROM}/application/`), { pathNot: [`${OWN}/(application|domain)/`, PLAIN_SHARED, SHARED_PORTS] }),
-  forbid("use-cases-do-not-call-each-other", "Move the decision that both need to a rule in domain/. Each use case loads its own data through the ports.",
-    { path: "\\.use-case\\.ts$" }, { path: "\\.use-case\\.ts$", dependencyTypesNot: ["type-only"] }),
+    outsideTests(`${FROM}/application/`), { pathNot: [`${OWN}/(application|domain)/`, PLAIN_SHARED, SHARED_PORTS, TOGETHER_AND_JOBS] }),
+  forbid("use-cases-do-not-call-each-other", "What both do with a stored thing is a .step. A decision that both need is a .rule in domain/.",
+    { path: "\\.(use-case|step)\\.ts$" }, { path: "\\.use-case\\.ts$", dependencyTypesNot: ["type-only"] }),
   forbid("public-api-shows-only-the-application", "Show a view from application/ instead of a domain type.",
     outsideTests(`${FROM}/[^/]+\\.public-api\\.ts$`), { pathNot: [`${OWN}/application/`, PLAIN_SHARED] }),
 ];
@@ -29,11 +32,13 @@ const moduleRules = [
   forbid("infrastructure-ignores-presentation", "Move what both need to application/ or src/shared/.",
     { path: `${FROM}/infrastructure/` }, { path: `${OWN}/presentation/` }),
   forbid("only-infrastructure-calls-other-modules", "Declare a port in application/, and call the other module in infrastructure/<other module>/.",
-    { path: `${FROM}/`, pathNot: "^src/modules/[^/]+/infrastructure/" }, { path: "^src/modules/[^/]+/", pathNot: `${OWN}/` }),
+    { path: `${FROM}/`, pathNot: ["^src/modules/[^/]+/infrastructure/", TESTS_OF_A_DOOR] }, { path: "^src/modules/[^/]+/", pathNot: `${OWN}/` }),
   forbid("other-modules-only-through-the-public-api", "Import from the <module>.public-api.ts of the other module.",
-    { path: `${FROM}/` }, { path: "^src/modules/[^/]+/", pathNot: [`${OWN}/`, "\\.public-api\\.ts$"] }),
+    outsideTestsOfADoor(`${FROM}/`), { path: "^src/modules/[^/]+/", pathNot: [`${OWN}/`, "\\.public-api\\.ts$"] }),
   forbid("other-modules-by-type-only", "Write import type. A host builds the other module and passes it in.",
-    { path: `${FROM}/` }, { path: "^src/modules/[^/]+/", pathNot: `${OWN}/`, dependencyTypesNot: ["type-only"] }),
+    outsideTestsOfADoor(`${FROM}/`), { path: "^src/modules/[^/]+/", pathNot: `${OWN}/`, dependencyTypesNot: ["type-only"] }),
+  forbid("tests-build-other-modules-as-a-host-does", "Build the other module with its create<Module>(...) and its own adapters.",
+    { path: `${FROM}/[^/]+${TESTS_OF_A_DOOR}` }, { path: "^src/modules/[^/]+/(domain|application|presentation)/", pathNot: `${OWN}/` }),
   ...Object.entries(architecture.moduleMap()).map(([name, allowed]) =>
     forbid(`${name}-uses-only-[${allowed.join(", ")}]`, "src/modules/module-map.json says which modules a module may use.",
       { path: `^src/modules/${name}/` }, { path: "^src/modules/[^/]+/", pathNot: [name, ...allowed].map((other) => `^src/modules/${other}/`) })),
@@ -46,6 +51,8 @@ const rulesForEveryFile = [
     { path: "^src/(modules|shared)/" }, { path: "^src/hosts/" }),
   forbid("shared-knows-no-module", "Move the code to the module that owns it.",
     { path: "^src/shared/" }, { path: "^src/modules/" }),
+  forbid("examples-are-for-tests", "Only a .spec uses the .examples of a module.",
+    outsideTests("^src/"), { path: "\\.examples\\.ts$" }),
   forbid("no-circle", "Move what both files need to a third file.",
     {}, { circular: true }),
   forbid("every-import-is-found", "No file has this name. The short names are #shared/, #modules/ and #hosts/.",

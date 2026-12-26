@@ -1,23 +1,21 @@
 // The examples of arch-domain/SKILL.md, run in the sample project by test_template_checks.py.
 import { describe, expect, it } from "vitest";
-import { identifierFrom } from "#shared/identifier";
 import { isRejected, type Result } from "#shared/result";
 import { calendarDayFrom, dayOf } from "./calendar-day.value";
 import { guestListFrom } from "./guest-list.value";
-import { holdSeats, paymentOf, type HeldReservation, type PaymentReference, type ReservationId } from "./reservation.entity";
+import type { HeldReservation } from "./reservation.entity";
 import { seatCountFrom, seatsTogether, type SeatCount } from "./seat-count.value";
+import { seatsHeld } from "./seats-held.rule";
 
 const heldAt = new Date("2026-05-01T10:00:00Z");
-const minutesLater = (minutes: number) => new Date(heldAt.getTime() + minutes * 60_000);
-const payment = identifierFrom<"Payment">("payment-1") as PaymentReference;
 
 function valueOf<Value>(result: Result<Value, string>): Value {
   if (isRejected(result)) throw new Error(result.reason);
   return result.value;
 }
 
-function hold(seats: number, showId = "show-1"): Result<HeldReservation, string> {
-  return holdSeats("reservation-1" as ReservationId, { showId, seats }, heldAt);
+function hold(seats: number): Result<HeldReservation, string> {
+  return seatsHeld("reservation-1", { showId: "show-1", seats }, heldAt);
 }
 
 describe("seats", () => {
@@ -42,21 +40,6 @@ describe("a guest list", () => {
 
   it("takes a long list", () => {
     expect(valueOf(guestListFrom(Array.from({ length: 100_000 }, () => "Ann")))).toHaveLength(100_000);
-  });
-});
-
-describe("a reservation", () => {
-  it("refuses a show without an id", () => {
-    expect(hold(2, " ")).toMatchObject({ reason: "show-is-unknown" });
-  });
-
-  it("is paid until the hold runs out, and once", () => {
-    const held = valueOf(hold(2));
-    const paid = valueOf(paymentOf(held, { paidAt: minutesLater(15), payment }));
-    expect(paid).toMatchObject({ status: "paid", seats: 2, payment });
-    expect(paymentOf(held, { paidAt: new Date(minutesLater(15).getTime() + 1), payment })).toMatchObject({ reason: "hold-has-run-out", details: { holdMinutes: 15 } });
-    expect(paymentOf(paid, { paidAt: minutesLater(5), payment })).toMatchObject({ reason: "reservation-is-already-paid" });
-    expect(paymentOf({ ...held, status: "released", releasedAt: heldAt }, { paidAt: heldAt, payment })).toMatchObject({ reason: "reservation-is-released" });
   });
 });
 

@@ -1,20 +1,21 @@
 # Architecture contract
 
-Contract version: 1.1.0
+Contract version: 2.0.0
 
-The rules that every architecture skill relies on. `pnpm check` tests them as far as a tool can; Limits says what it does not see.
+The rules of this project. `pnpm check` tests them as far as a tool can; Limits says what it does not see.
+
+To go on with the project, this file and the code are enough: a new file looks like the nearest one of its kind. The skills explain what comes in for the first time.
 
 ## Layout
 
 ```
+README.md                           what the system does, how to start it, a line for each module
 architecture/
   stacks/<stack>.json               one registration file per connected stack
-  words.txt                         business words that the spell checker does not know
 src/
   hosts/
-    <system>.modules.ts             opens the stores and builds the modules
-    <stack>-<system>.host.ts        puts the modules on one stack
-  shared/                           words, result, identifier, http, and what several modules share
+    <stack>-<system>.host.ts        one function that opens the stores, builds the modules, says what follows from their events, and runs it all
+  shared/                           words, result, identifier, events, together, jobs, outside, http, and what several modules share
   modules/
     module-map.json                 which module may use which, without circles
     <module>/
@@ -25,12 +26,25 @@ src/
       presentation/
         http/                       what HTTP means for this module, for every HTTP stack
         <stack>/                    routes, controllers, pages or commands
-test/                               tests that run a whole host
+test/                               tests that run the whole program
 ```
 
 A module without business rules has no `domain/`. `module-map.json` lists every module with the modules it may use, such as `{ "catalog": [], "ordering": ["catalog"] }`.
 
 Inside a module, import with a relative path. Everywhere else use the short names from `tsconfig.json`: `#shared/…`, `#modules/…`, `#hosts/…`.
+
+## Where to look
+
+| To find out | Open |
+|---|---|
+| what a module can do, for people and for jobs | `<module>.public-api.ts` |
+| why something is refused, and every limit | the `.rule` that is named after the decision |
+| what happens first, and what after it | the `.use-case`, and the `.step` that it goes on with |
+| who may ask, and the status of a refusal | `presentation/http/<module>.http.ts` |
+| what is found and saved together | the `.adapter` of the store |
+| what follows in another module, and what runs by itself | `src/hosts/` |
+
+A new request brings a rule, a use case, a line in the door and a row among the routes.
 
 ## File kinds
 
@@ -38,15 +52,14 @@ Every file ends with its kind, and a folder accepts only the kinds in this table
 
 | Folder | Kinds |
 |---|---|
-| `domain/` | `.entity` `.value` `.rule` `.events` |
-| `application/` | `.use-case` `.ports` `.view` |
-| `infrastructure/<technology>/` | `.adapter`. The technology is `in-memory`, a connected stack, or the module it calls |
-| `infrastructure/` | `.contract`: the tests every store must pass, as a function that the test of each adapter calls |
-| `presentation/http/` | `.http` `.client` |
+| `domain/` | `.entity` what a thing is, `.value` a checked value, `.rule` one decision and named after it, `.events` what has happened and others may hear of, `.examples` one thing in each of its statuses, for the tests |
+| `application/` | `.use-case` the steps of one request, `.step` what two use cases do with a thing that is stored: the one of a request, and the one of the job that comes back to it, `.ports` what the module needs, `.view` what a caller sees |
+| `infrastructure/<technology>/` | `.adapter`. The technology is `in-memory`, a connected stack, the module it calls, or `external` for a service outside the program |
+| `presentation/http/` | `.http` the table of routes |
 | `presentation/<stack>/` | the kinds in the stack's registration file |
 | `<module>/` | `.public-api`, named after the module and the only file there |
-| `src/hosts/` | `.modules` `.host` |
-| `src/shared/` | `.value` `.ports` `.adapters`, and the files `words`, `result`, `identifier`, `http` and `<stack>-responses` |
+| `src/hosts/` | `.host`, and `.modules` for what two hosts build in the same way |
+| `src/shared/` | `.value` `.ports` `.adapters`, and the files `words`, `result`, `identifier`, `events`, `together`, `jobs`, `outside`, `http` and `<stack>-responses` |
 
 `.spec` may follow any kind, and vitest may keep its `__snapshots__/` beside a test. Files ending in `.tsx`, stylesheets and images belong only in the folders of a stack.
 
@@ -57,27 +70,44 @@ The core is `domain/` and `application/`, with two kinds of file from `src/share
 | Where | Rule |
 |---|---|
 | `domain/` | Imports only itself and, from `src/shared/`, `words`, `result`, `identifier`, `.value` and `.ports` files. A `.value` file imports no entity. Decides and never waits: no `async`, no changed value, every field and list `readonly` |
-| `application/` | Imports what the domain may import, the domain and its own files. No use case calls another use case |
-| A use case | One exported function `(request, needs)`, with its request type and its rejections in the same file. No operator and no number: they belong in the domain. Its return type is written out, is a promise, and holds no domain type |
+| `application/` | Imports what the domain may import, `together` and `jobs` from `src/shared/`, the domain and its own files. Nothing here calls a use case |
+| A use case, a step | One exported function: `(request, needs)` or, when nothing is asked, `(needs)` in a use case, and `(sale, needs)` in a step. Its types stand in the same file. No operator and no number: they belong in the domain. Its return type is written out, is a promise, and holds no domain type |
 | A view | Plain data: no domain type and no `Date` |
-| A port | What loads, saves or calls something returns a promise, so that a database or another server fits behind it. A clock and an id source answer at once |
+| A port | What loads, saves or calls something returns a promise, so that a database or another server fits behind it. A clock and an id source answer at once. A store is named after its thing, `SaleStore`: the plural is the name of a door |
 | The core | No class, and no value that is kept between two calls |
+| The core | No `?` on a field or a parameter, except in a type named `…Request`. What may be missing is `\| null`, so nobody leaves it out without knowing |
 | The core | No `throw`, clock, randomness, network, `process`, console or timer: ask for it through a port |
-| The core | No `!`, `!==`, comparison with `null`, `undefined`, `true` or `false`, comparison inside `not(...)`, `? :`, `??`, `?.`, mixed `&&` and `\|\|`, unnamed compound `if`, counting loop, or true/false parameter |
-| The core | Whole words in names, and no import renamed with `as`. At most 3 parameters and 2 levels of nesting |
+| The core | No `!`, `!==`, comparison with `null`, `undefined`, `true` or `false`, comparison inside `not(...)`, `in`, `? :`, `??`, `?.`, mixed `&&` and `\|\|`, unnamed compound `if`, counting loop, or true/false parameter |
+| The core | Whole words in names, no import renamed with `as`, and an export only where the thing is written. At most 3 parameters and 2 levels of nesting |
 | The core | A comment gives a reason and starts with `Why:`. A port may say in a `/** … */` comment what it guarantees. No comment switches a rule off |
 | The core | Only the file that declares a type casts to it |
-| Other modules | Only `infrastructure/` calls another module: by type, through its door, and only when `module-map.json` allows it |
+| The core | What only its own file uses is not exported, what only one use case does is no step, and nothing stays that only a test uses. No function stands twice in a module: a question that two rules ask stands in the file of the thing |
+| Other modules | Only `infrastructure/` calls another module: by type, through its door, and only when `module-map.json` allows it. The `.public-api.spec` of a module builds the ones that it uses for real, as a host does |
+| Two modules, one change | What belongs together is stored in one transaction, or nothing of it: `together` when the other module can refuse, an event for what follows. Neither calls anything outside of the program |
 | `presentation/` | Enters by the door of its own module |
 | `src/hosts/` | Builds modules through their doors, and never imports the core of a module |
-| Everywhere | Modules and shared files know no host, shared files know no module, and imports make no circle |
+| Everywhere | Modules and shared files know no host, shared files know no module, imports make no circle, and what comes from one file is one import |
 
 ## Results and words
 
 - An expected refusal is data: `accept(value)` or `reject("reason", details)`, checked with `isAccepted` and `isRejected`. Something broken is thrown, and only outside the core.
-- Conditions are words: `isMissing`, `isPresent`, `isBlank`, `isEmpty`, `not`.
-- `identifierFrom<"Customer">(text)` makes an identifier, or `null` from blank text.
+- Conditions are words: `isMissing`, `isPresent`, `isBlank`, `isEmpty`, `not`. Moments are compared as they are, `now >= sale.endsAt`, and moved with `timeAfter` and `timeBefore`.
+- `Identifier<"Customer">` is the type of an identifier. A plain text is one, `const id: CustomerId = "c-1"`, so there is no cast, no check and no function that makes one. Only the identifier of another kind does not compile.
+- An event says what happened, under a name of its own, and the module that hears it decides what follows. It is told once, in the transaction of the change, and nobody can refuse it. When something else happens that has the same effect there, it is a new kind of event, and never the old one with other values.
 - A module gives out plain data from `.view.ts` files, never a domain type. Plain data is what JSON can carry, so that the same door works over HTTP: a moment leaves as ISO text.
+
+## Tests
+
+Each thing is tested once, in the lowest place where it can go wrong:
+
+| What | Where |
+|---|---|
+| a rule: what it refuses, its limits, what it changes | the `.spec` beside its file in `domain/` |
+| the steps: many requests at once, a breakdown halfway, a job, an event | `<module>.public-api.spec.ts`, on the store that the program uses |
+| a query: each of its conditions, its order, nothing found | the `.spec` of its adapter, where a row stands for each condition that fails only that one |
+| a route: one accepted request, and who may not ask | the program as it runs, in `test/` |
+
+The spec of a rule is a table that can be held against the task: when, and what comes out. Every change brings its tests, and they stay; `pnpm check` reports a `.rule` without a `.spec`. At the end of a change, `pnpm faults HEAD` plants one fault after another in the changed lines and names those that no test notices; when the change is committed already, give it the commit before. What a lower place shows is not asked again in a higher one. Only a service outside the program is replaced, by one stand-in for all tests. The status of a refusal stands in the route table.
 
 ## Stacks
 
@@ -142,7 +172,7 @@ A reader never refuses. It gives a value that the domain has to refuse:
 
 A field from the path is always text. A field that has one of a few texts is a `string` in the request, and the domain says which ones are right.
 
-What a table cannot say, such as a cookie, a file or a request of another shape, is an ordinary route of the stack. Its statuses stand in the same file as `StatusByReason`, and it reads bodies with `fieldsOf`, `textFrom` and `numberFrom`. Status tables from contract 1.0 may stay. `<module>.client.ts` is the same door over HTTP.
+What a table cannot say, such as a cookie, a file or a request of another shape, is an ordinary route of the stack. Its statuses stand in the same file as `StatusByReason`, and it reads bodies with `fieldsOf`, `textFrom` and `numberFrom`.
 
 The code of a stack makes routes with `requestFrom` and `answerTo`, and does not start when `faultsOf` finds something.
 
@@ -150,12 +180,12 @@ The code of a stack makes routes with `requestFrom` and `answerTo`, and does not
 |---|---|
 | accepted, from a route table | 201 for `POST`, 200 for the others, 204 when there is nothing to say |
 | refused | the status from the table, with `reason` and its details |
-| not signed in | 401, `not-signed-in`; new in 1.1, a project that answers otherwise changes it when it takes over the route table |
+| not signed in | 401, `not-signed-in` |
 | a body that is not JSON | 400, `body-is-not-json` |
 | something broke | 500, `something-broke`, and nothing about the cause |
 
 ## Limits
 
-`pnpm check` reads names, imports and syntax, not meaning. It does not see a use case in the wrong module, a local list or a constant that is changed (`push`, `sort`, `set`), a type alias or `any` that hides a domain type, an entity returned where its view is expected (it leaves with all its fields), or a type guard that takes the place of a cast.
+`pnpm check` reads names, imports and syntax, not meaning. It does not see a shortened word in a name, a use case in the wrong module, a local list or a constant that is changed (`push`, `sort`, `set`), a type alias or `any` that hides a domain type, an entity returned where its view is expected (it leaves with all its fields), or a type guard that takes the place of a cast.
 
-Not solved by this contract: a crash between charging and saving, concurrent stock reservation, and a unit of work across aggregates. Say so when a design meets one, and choose a handling. The rules are the owner's house style; no experiment shows that this architecture is better than another.
+How two requests for the last piece, or a crash between charging and saving, are handled: see the skill `arch-application`.

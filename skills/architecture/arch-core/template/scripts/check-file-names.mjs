@@ -1,21 +1,20 @@
 // Every file in src/ ends with what it is and sits in a folder that accepts it. A connected stack adds its own folders.
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
 import architecture from "./architecture.cjs";
 
 const MODULE = "src/modules/<module>";
-const PLAIN_SHARED = ["words", "result", "identifier", "http"];
+const PLAIN_SHARED = ["words", "result", "identifier", "events", "together", "jobs", "outside", "http"];
 const NO_FOLDER = "no file belongs in this folder";
 const CODE = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"];
 
 function placesOf(modules, stacks) {
-  const technologies = ["in-memory", ...modules];
+  const technologies = ["in-memory", "external", ...modules];
   return [
-    { folder: `${MODULE}/domain`, kinds: ["entity", "value", "rule", "events"] },
-    { folder: `${MODULE}/application`, kinds: ["use-case", "ports", "view"] },
+    { folder: `${MODULE}/domain`, kinds: ["entity", "value", "rule", "events", "examples"] },
+    { folder: `${MODULE}/application`, kinds: ["use-case", "step", "ports", "view"] },
     ...technologies.map((technology) => ({ folder: `${MODULE}/infrastructure/${technology}`, kinds: ["adapter"] })),
-    { folder: `${MODULE}/infrastructure`, kinds: ["contract"] },
-    { folder: `${MODULE}/presentation/http`, kinds: ["http", "client"] },
+    { folder: `${MODULE}/presentation/http`, kinds: ["http"] },
     { folder: MODULE, kinds: ["public-api"] },
     { folder: "src/hosts", kinds: ["modules", "host"] },
     { folder: "src/shared", kinds: ["value", "ports", "adapters"], names: [...PLAIN_SHARED, ...stacks.map(({ name }) => `${name}-responses`)] },
@@ -27,6 +26,11 @@ function filesIn(folder) {
   return readdirSync(folder, { withFileTypes: true })
     .filter(({ name }) => !name.startsWith(".") && name !== "__snapshots__")
     .flatMap((entry) => (entry.isDirectory() ? filesIn(join(folder, entry.name)) : [join(folder, entry.name)]));
+}
+
+function problemWithTestsOf(rule) {
+  const spec = rule.replace(/\.ts$/, ".spec.ts");
+  return existsSync(spec) ? null : `write its tests beside it, in ${basename(spec)}`;
 }
 
 function problemWith(file, places, ownFolders) {
@@ -49,7 +53,8 @@ function problemWith(file, places, ownFolders) {
   const { kinds, names = [], ofStack } = place;
   const extension = ofStack ? "tsx?" : "ts";
   const isExpected = new RegExp(`(\\.(${kinds.join("|")})|/(${["-", ...names].join("|")}))(\\.spec)?\\.${extension}$`).test(file);
-  return isExpected ? null : `end the name with ${kinds.map((kind) => `.${kind}.ts`).join(" or ")}`;
+  if (!isExpected) return `end the name with ${kinds.map((kind) => `.${kind}.ts`).join(" or ")}`;
+  return file.endsWith(".rule.ts") ? problemWithTestsOf(file) : null;
 }
 
 try {

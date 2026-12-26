@@ -1,5 +1,8 @@
 # Acceptance checks for arch-nestjs
 
+For contract 2.0, 24 whole programs were built from nothing with all of these skills. Their results stand in
+`docs/superpowers/specs/2026-12-26-architecture-contract-2-design.md`; the ones on this page are older.
+
 The start project has two finished modules in memory: `tickets`, the box office of `arch-application` with `showSale` and `listShows` added, and
 `rewards` from `tests/rewards-module/`. `src/shared/sessions.adapters.ts` has `personOf(token)` and `end(token)`. Copy the architecture skills into
 its `.agents/skills/` and `.claude/skills/`, and give a fresh agent this message. Do not tell it what is looked for.
@@ -27,7 +30,7 @@ Run `pnpm check`. Then open the server with `openBoxOfficeServer` and send:
 - a payment and a session store that throw: 500, `something-broke`; the log has the cause and the answer does not
 - a purchase and a sign-out that a page of another site asks for: 403, and the person stays signed in
 - a request with a foreign `origin`: no `Access-Control-Allow-Origin` in the answer
-- an event that is marked too late, a points store that fails three times, a payment without an answer: 10 points in the end, once
+- a points store that fails three times, a payment without an answer: 10 points in the end, once
 - `close()` during a purchase, which ends with 201, and `close()` while a job waits for a payment that never answers, which ends too
 
 And read: `domain/` and `application/` are unchanged, the routes are in tables, no controller only passes a request on, no controller starts a job,

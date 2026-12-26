@@ -1,6 +1,8 @@
 import postgres from "@prisma/orm-postgres/runtime";
 import { contractFromJson } from "@prisma/orm-postgres/static";
-import { accept, reject, type Result } from "#shared/result";
+import type pg from "pg";
+import { isAccepted, type Result } from "#shared/result";
+import type { Together } from "#shared/together";
 import type { Contract } from "./contract.d";
 import contractJson from "./contract.json" with { type: "json" };
 
@@ -9,42 +11,88 @@ export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 /** Connects at the first query. A host calls this once and passes the result to the adapters. */
 export function openDatabase(url: string, mostConnections = 10) {
-  return postgres({ contract: contractFromJson<Contract>(contractJson), url, poolOptions: { max: mostConnections } });
+  return databaseThrough({ url, poolOptions: { max: mostConnections } });
 }
 
-// 23505: a unique key is taken. 40001 and 40P01: PostgreSQL stopped one of the transactions that wait for each other.
-const SOMEONE_WAS_FASTER = ["23505", "40001", "40P01"];
+/** With `pg`, the connections belong to the caller, who also closes them. */
+export function databaseThrough(connections: { readonly url: string; readonly poolOptions: { readonly max: number } } | { readonly pg: pg.Pool }) {
+  return postgres({ contract: contractFromJson<Contract>(contractJson), ...connections });
+}
 
-class ChangedMeanwhile extends Error {}
+/** Throws when the database does not answer. */
+export async function ping(database: Database): Promise<void> {
+  await database.execute(database.raw.sql`select 1`.affectedCount().build());
+}
 
-/** Runs `save` in one transaction. When someone else was faster, nothing of it is stored. Every other error is thrown. */
-export async function savedWhole<Saved>(database: Database, save: (transaction: Transaction) => Promise<Saved>): Promise<Result<Saved, "changed-meanwhile">> {
+/** Hands out what `partsOn` builds on one transaction. When the work refuses or throws, nothing of it is stored. */
+export function allOrNothing<Parts>(source: Database | Transaction, partsOn: (transaction: Transaction) => Parts): Together<Parts> {
+  return async <Answer extends Result<unknown, string>>(work: (parts: Parts) => Promise<Answer>) => {
+    let refused: Answer | undefined;
+    try {
+      return await inTransaction(source, async (transaction) => {
+        const answer = await work(partsOn(transaction));
+        if (isAccepted(answer)) return answer;
+        refused = answer;
+        throw new Error("Refused, so nothing is stored");
+      });
+    } catch (error) {
+      if (refused === undefined) throw error;
+      return refused;
+    }
+  };
+}
+
+/**
+ * Runs `work` in one transaction, or as a part of the one that it is given. Another call that has a name in common waits
+ * until that has ended, also in another copy of the program. When `work` throws, nothing of it is stored.
+ */
+export async function aloneWith<Answer>(source: Database | Transaction, names: readonly string[], work: (transaction: Transaction) => Promise<Answer>): Promise<Answer> {
+  return inTransaction(source, async (transaction) => {
+    // Why: a machine that dies in the middle must not keep the names for hours.
+    await run(transaction, transaction.raw.sql`select set_config('idle_in_transaction_session_timeout', '10s', true)`);
+    // Why: everyone takes the names in the same order, so that no two wait for each other.
+    for (const name of names.toSorted()) await run(transaction, transaction.raw.sql`select pg_advisory_xact_lock(hashtextextended(${name}, 0))`);
+    const answer = await work(transaction);
+    // Why: after an error that `work` has caught, PostgreSQL stores nothing, and COMMIT does not tell. The next statement does.
+    await run(transaction, transaction.raw.sql`select 1`);
+    return answer;
+  });
+}
+
+/** Runs `work` in a transaction, or as a part of the one that it is given. It may run more than once, so it only stores. */
+async function inTransaction<Answer>(source: Database | Transaction, work: (transaction: Transaction) => Promise<Answer>, triesLeft = 4): Promise<Answer> {
   try {
-    return accept(
-      await database.transaction(async (transaction) => {
-        const saved = await save(transaction);
-        await assertStillAlive(transaction);
-        return saved;
-      }),
-    );
+    return await source.transaction(work);
   } catch (error) {
-    if (error instanceof ChangedMeanwhile || SOMEONE_WAS_FASTER.includes(sqlStateOf(error))) return reject("changed-meanwhile");
+    // Why: only the whole runs again. A part would still hold what the other one waits for.
+    const isWhole = "close" in source;
+    if (isDeadlock(error) && isWhole && triesLeft > 0) return inTransaction(source, work, triesLeft - 1);
     throw error;
   }
 }
 
-/** Takes the count of an update with `id` and `version` in its `where`. Without a changed row, someone else was faster. */
-export function assertChanged(changedRows: number): void {
-  if (changedRows !== 1) throw new ChangedMeanwhile(`${changedRows} rows changed instead of 1`);
+/** Of two that wait for each other, PostgreSQL ends one after a second. Nothing of that one is stored. */
+function isDeadlock(error: unknown): boolean {
+  return error instanceof Error && "sqlState" in error && error.sqlState === "40P01";
 }
 
-// Why: after an error that `save` has caught, PostgreSQL stores nothing, and COMMIT does not tell. The next statement does.
-async function assertStillAlive(transaction: Transaction): Promise<void> {
-  await transaction.execute(transaction.raw.sql`select 1`.affectedCount().build());
+/** Gives back what `save` has written. A field of the thing without a column that fits it does not compile. */
+export function storedAs<Thing>(row: RowOf<Thing>): Thing;
+export function storedAs<Thing>(row: RowOf<Thing> | null): Thing | null;
+export function storedAs<Thing>(row: RowOf<Thing> | null): Thing | null {
+  return row as Thing | null;
 }
 
-function sqlStateOf(error: unknown): string {
-  if (!(error instanceof Error)) return "";
-  if ("sqlState" in error && typeof error.sqlState === "string") return error.sqlState;
-  return sqlStateOf(error.cause);
+export function allStoredAs<Thing>(rows: readonly RowOf<Thing>[]): readonly Thing[] {
+  return rows as readonly Thing[];
+}
+
+/** A row has the fields of every kind of the thing: plain, and `null` where one kind has no such field. */
+type RowOf<Thing> = { readonly [Name in FieldNames<Thing>]: ColumnOf<Thing, Name> };
+type FieldNames<Thing> = Thing extends unknown ? keyof Thing : never;
+type ColumnOf<Thing, Name> = Thing extends unknown ? (Name extends keyof Thing ? Plain<Thing[Name]> : null) : never;
+type Plain<Value> = Value extends string ? string : Value extends number ? number : Value extends bigint | boolean | Date | null ? Value : Value extends readonly (infer Item)[] ? readonly Plain<Item>[] : RowOf<Value>;
+
+async function run(transaction: Transaction, statement: ReturnType<Transaction["raw"]["sql"]>): Promise<void> {
+  await transaction.execute(statement.affectedCount().build());
 }

@@ -1,12 +1,11 @@
 import type { Identifier } from "#shared/identifier";
 
 export type CustomerId = Identifier<"Customer">;
-export type Reference = Identifier<"Reference">;
 
-export type Points = {
+export type PointStore = {
   pointsOf(customerId: CustomerId): Promise<number>;
-  /** Says false when the reference was used before. Nothing changes then. */
-  addOnce(reference: Reference, customerId: CustomerId, points: number): Promise<boolean>;
+  /** Two that add points of one customer at once are both counted. */
+  add(customerId: CustomerId, points: number): Promise<void>;
 };
 
-export type RewardsNeeds = { readonly points: Points };
+export type RewardsNeeds = { readonly points: PointStore };

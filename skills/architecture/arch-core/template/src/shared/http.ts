@@ -1,4 +1,4 @@
-import { accept, isAccepted, reject, type Accepted, type Details, type Rejected, type Result } from "#shared/result";
+import { isAccepted, type Accepted, type Rejected, type Result } from "#shared/result";
 
 export type StatusByReason<Reason extends string> = Readonly<Record<Reason, number>>;
 
@@ -14,31 +14,13 @@ export function fieldsOf(body: unknown): Readonly<Record<string, unknown>> {
   return (body ?? {}) as Record<string, unknown>;
 }
 
+/** A text with a NUL has no meaning, and PostgreSQL fails on it instead of refusing it. */
 export function textFrom(field: unknown): string {
-  return typeof field === "string" ? field : "";
+  return typeof field === "string" && !field.includes("\0") ? field : "";
 }
 
 export function numberFrom(field: unknown): number {
   return typeof field === "number" ? field : Number.NaN;
-}
-
-export async function askApi<Value, Reason extends string>(method: string, url: string, body?: unknown): Promise<Result<Value, Reason>> {
-  const response = await fetch(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
-  const text = await response.text();
-  const answer = jsonIn(text);
-  if (response.ok && (text === "" || answer !== undefined)) return accept(answer as Value);
-  const { reason, ...details } = fieldsOf(answer);
-  const isRefusal = response.status >= 400 && response.status < 500 && typeof reason === "string";
-  if (isRefusal) return reject(reason as Reason, details as Details);
-  throw new Error(`${method} ${url} answered ${response.status}: ${text.slice(0, 200)}`);
-}
-
-function jsonIn(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
 }
 
 // --- The route table of a module: `export const ticketsRoutes = { … } satisfies RoutesOf<Tickets>`
@@ -47,7 +29,7 @@ function jsonIn(text: string): unknown {
 export type AnyReader<Value = unknown> = { readonly inBody: (field: unknown) => Value; readonly inAddress: (given: unknown) => Value };
 /** `reads` is only for the compiler: an optional field that is forgotten, or read without `optional`, does not compile, also in a list. */
 export type Reader<Value> = AnyReader<Value> & { readonly reads?: EveryField<Value> };
-type EveryField<Value> = { readonly [Name in keyof Value]-?: [EveryField<Value[Name]>, undefined extends Value[Name] ? "may be missing" : "is there"] };
+type EveryField<Value> = Value extends string ? "text" : { readonly [Name in keyof Value]-?: [EveryField<Value[Name]>, undefined extends Value[Name] ? "may be missing" : "is there"] };
 type MissingAllowed<Value> = Reader<Value> & { readonly mayBeMissing: true };
 
 export const text: Reader<string> = { inBody: textFrom, inAddress: textFrom };

@@ -14,19 +14,26 @@ import scaffold
 from conftest import ARCH_DIR
 from test_prisma import SKILL as PRISMA_SKILL
 from test_prisma import emit, example as box_office_on_prisma, plan, replace, run, server, write  # noqa: F401 (server is a fixture)
-from test_template_checks import CONNECTED_MODULES
+from test_template_checks import REWARDS_MODULE
 
 SKILL = ARCH_DIR / "arch-nestjs"
 TESTS = Path(__file__).parent
 PACKAGES = TESTS / "nestjs-project"
 SERVER = "src/hosts/nestjs-server.host.ts"
+HOST = "src/hosts/nestjs-box-office.host.ts"
 RESPONSES = "src/shared/nestjs-responses.ts"
 
 
 def example():
-    """The code blocks of SKILL.md that start with a path."""
-    text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
-    return dict(re.findall(r"```typescript\n// (src/\S+)\n(.*?)```", text, re.DOTALL))
+    """The code blocks that start with a path, and the ordinary controller of the reference beside the tables of the host."""
+    text = "".join((SKILL / rel).read_text(encoding="utf-8") for rel in ("SKILL.md", "references/ordinary-controller.md"))
+    files = dict(re.findall(r"```typescript\n// ((?:src|test)/\S+)\n(.*?)```", text, re.DOTALL))
+    tables = 'endpointsOf("Rewards", rewards, rewardsRoutes)],\n'
+    providers, = re.findall(r"^providers: .*\n", text, re.MULTILINE)
+    assert files[HOST].count(tables) == 1
+    files[HOST] = 'import { ACCOUNTS, SignOutController } from "#modules/accounts/presentation/nestjs/sign-out.controller";\n' + files[HOST].replace(
+        tables, tables.replace("],", ", SignOutController],") + f"    {providers}")
+    return files
 
 
 def spec(name):
@@ -44,10 +51,10 @@ def make_project(root):
     return root
 
 
-def check(root, *tests, **env):
-    """`pnpm check` with only these tests: all of them when none is named."""
-    for command in (["tsc", "--noEmit"], ["depcruise", "src", "--config", ".dependency-cruiser.cjs"], ["eslint", "src"], ["vitest", "run", *tests]):
-        code, out = run(root, f"node_modules/.bin/{command[0]}", *command[1:], **env)
+def check(root):
+    """`pnpm check` without the tests."""
+    for command in (["tsc", "--noEmit"], ["depcruise", "src", "--config", ".dependency-cruiser.cjs"], ["eslint", "src"]):
+        code, out = run(root, f"node_modules/.bin/{command[0]}", *command[1:])
         assert code == 0, out
     code, out = run(root, "node", "scripts/check-file-names.mjs")
     assert code == 0, out
@@ -65,7 +72,7 @@ def box_office(tmp_path_factory):
     """The examples of arch-application, arch-prisma and arch-nestjs in one project, with what tests/nestjs-example/ adds."""
     root = make_project(tmp_path_factory.mktemp("box-office") / "project")
     scaffold.scaffold_stack(root, PRISMA_SKILL, skip_install=True)
-    write(root, box_office_on_prisma() | CONNECTED_MODULES | example() | spec("nestjs-box-office.spec.ts") | spec("nestjs-database.spec.ts"))
+    write(root, box_office_on_prisma() | REWARDS_MODULE | example() | spec("nestjs-program.spec.ts"))
     shutil.copytree(TESTS / "nestjs-example", root, dirs_exist_ok=True)
     emit(root)
     plan(root, "first")
@@ -80,6 +87,8 @@ def test_the_packages_of_these_tests_are_those_of_the_template():
 
 def test_the_template_passes_the_whole_check_and_answers_as_the_contract_says(server_project):
     check(server_project)
+    code, out = run(server_project, "node_modules/.bin/vitest", "run")
+    assert code == 0, out
 
 
 def test_the_skill_names_the_versions_that_these_tests_use():
@@ -90,23 +99,29 @@ def test_the_skill_names_the_versions_that_these_tests_use():
         assert f"{name}@{ours[name]}" in text
 
 
-def test_the_example_passes_the_check_and_its_stories(box_office):
-    check(box_office, "test/nestjs-box-office.spec.ts")
+def test_the_example_passes_the_check(box_office):
+    check(box_office)
 
 
-def test_the_example_works_on_postgresql_and_as_a_built_program(box_office, server):  # noqa: F811
+def test_the_example_works_on_postgresql_and_as_a_built_program(box_office, server, tmp_path):  # noqa: F811
     text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     build = json.loads("{" + re.search(r"```json\n(.*?)```", text, re.DOTALL).group(1) + "}")["build"].split()
-    code, out = run(box_office, f"node_modules/.bin/{build[0]}", *build[1:])
+    root = Path(shutil.copytree(box_office, tmp_path / "project", symlinks=True))
+    # The built program gets a card company that is slow enough to be stopped halfway.
+    cards = "src/modules/tickets/infrastructure/external/pretended-cards.adapter.ts"
+    asked = "    async charge({ reference }: { readonly reference: string }): Promise<Answer> {\n"
+    replace(root, cards, asked, asked + "      await new Promise((resolve) => setTimeout(resolve, 400));\n")
+    code, out = run(root, f"node_modules/.bin/{build[0]}", *build[1:])
     assert code == 0, out
-    code, out = run(box_office, "node_modules/.bin/vitest", "run", "test/nestjs-database.spec.ts", TEST_DATABASE_URL=server[1])
-    assert code == 0, out
+    shutil.copy(box_office / cards, root / cards)
+    code, out = run(root, "node_modules/.bin/vitest", "run", "test/", TEST_DATABASE_URL=server[1])
+    assert code == 0 and "Test Files  2 passed" in re.sub(r"\x1b\[[0-9;]*m", "", out), out
 
 
 @pytest.fixture(scope="session")
 def someone_elses(server_project, tmp_path_factory):
     root = Path(shutil.copytree(server_project, tmp_path_factory.mktemp("someone-elses") / "project", symlinks=True))
-    walk, = re.findall(r"```typescript\n(type Routes = .*?)```", (SKILL / "SKILL.md").read_text(encoding="utf-8"), re.DOTALL)
+    walk, = re.findall(r"```typescript\n(const rightBodies: .*?)```", (SKILL / "SKILL.md").read_text(encoding="utf-8"), re.DOTALL)
     file, = spec("nestjs-someone-elses.spec.ts").items()
     write(root, {file[0]: file[1] + walk})
     return root
@@ -121,11 +136,11 @@ def test_the_walk_over_the_routes_finds_a_hole(someone_elses, tmp_path, hole, fa
     assert (f"{failed} failed" in out if failed else code == 0) and f"{3 - failed} passed" in out, out
 
 
-def test_the_walk_does_not_compile_without_one_of_the_routes(someone_elses, tmp_path):
+def test_the_walk_fails_for_a_route_whose_right_body_is_missing(someone_elses, tmp_path):
     root = Path(shutil.copytree(someone_elses, tmp_path / "project", symlinks=True))
-    replace(root, "test/nestjs-someone-elses.spec.ts", ", cancelSale: {} };", " };")
-    code, out = run(root, "node_modules/.bin/tsc", "--noEmit")
-    assert code != 0 and "'cancelSale' is missing" in out, out
+    replace(root, "test/nestjs-someone-elses.spec.ts", '= { renameSale: { name: "Front row" } };', "= {};")
+    code, out = run(root, "node_modules/.bin/vitest", "run", "test/nestjs-someone-elses.spec.ts")
+    assert code != 0 and "1 failed" in out and "2 passed" in out, out
 
 
 # file, what is there, what replaces it
@@ -150,7 +165,8 @@ SAFEGUARDS = {
     "the end of the loop": (SERVER, "      stopping.abort();\n", ""),
     "the limit of stop": (SERVER, "await Promise.race([Promise.all(loops), wait(mostMilliseconds, allEnded.signal)]);", "await Promise.all(loops);"),
     "the name of a stuck job": (SERVER, "if (busy.size > 0)", "if (busy.size > 99)"),
-    "one of a list that fails": (SERVER, "      failures.push(error);", "      throw error;"),
+    "the order of the end": (SERVER, "    await running.stop();\n    await closeLast();\n", "    await closeLast();\n    await running.stop();\n"),
+    "one end for two calls": (SERVER, "(closing ??= closeAll())", "closeAll()"),
     "a job that fails goes on": (SERVER, "  } catch (error) {\n    new Logger(\"Jobs\")", "  } catch (error) {\n    if (error) throw error;\n    new Logger(\"Jobs\")"),
 }
 
