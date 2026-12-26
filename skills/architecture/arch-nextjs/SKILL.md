@@ -78,7 +78,9 @@ Imports go one way: `src/app/` > `src/features/` > `src/shared/`. A feature neve
 
 ```tsx
 <EquipmentDetails equipmentId={equipmentId}>
-  <BorrowSection equipmentId={equipmentId} />
+  <Suspense>
+    <BorrowSection equipmentId={equipmentId} />
+  </Suspense>
 </EquipmentDetails>
 ```
 
@@ -129,7 +131,7 @@ export default function MyLoansPage() {
 ```
 
 - **The page itself is not `async`.** So its title is there at once, before any data. `params` and `searchParams` are promises: `{params.then(({ equipmentId }) => <EquipmentDetails equipmentId={equipmentId} />)}` inside a `<Suspense>`. What stands in the address can be missing or there twice: read it with `textFrom` of `#shared/http`.
-- **Every part that waits has its own `<Suspense>`,** with a skeleton of its own shape.
+- **Every part that waits has its own `<Suspense>`,** with something of about its height, so that nothing jumps: `TableSkeleton`, or one `<Skeleton className="h-48 w-full" />` of `#shared/ui`.
 - **A section loads, a card shows.** `MyLoans` is an async component: it asks its query, says what happens without data, and hands plain values to components that know nothing about loading. Those are the ones that are used again.
 - **`"use client"` stands only where somebody clicks or types,** and as low as possible: `ExtendLoanForm`, and not the table around it. A plain link and `<details>` need none.
 - **A part that breaks** ends at `src/app/error.tsx`: the navigation stays, and one can try again. Do not catch errors in a component.
@@ -182,7 +184,7 @@ export async function findMyLoans() {
 
 - **Who may see it is asked in every query,** and never only in a layout or in `src/proxy.ts`: a layout does not run again when one goes from page to page, and neither knows which data a page shows. A query without that question says above it why everybody may see this. `pnpm check` finds one that has neither.
 - **An app with a page to sign in** sends everybody else there, from the host: `export const signedInOrSent = async () => (await signedInPersonId()) ?? redirect("/sign-in");`. The queries ask with it, so they have no `null`, and no section says "sign in first". An action goes on with `signedInAction`: it answers, and what was typed stays.
-- **An id that leads nowhere** ends in the query: `if (isRejected(shown)) notFound();`, and `return shown.value;` below it. The components then never see a refusal.
+- **An id that leads nowhere** ends in the query: `if (isRejected(shown)) notFound();`, and `return shown.value;` below it. The components then never see a refusal. The status stays 200, because the page is on its way already: Next.js marks it `noindex`.
 - **What everybody sees, and only this app changes, is kept:** `"use cache"` and `cacheTag("equipment")` in the query, `updateTag("equipment")` in every action that changes it. What belongs to one person, or changes elsewhere too, is asked each time.
 
 ## 7. Forms and actions

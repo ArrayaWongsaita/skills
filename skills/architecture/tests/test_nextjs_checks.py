@@ -23,6 +23,32 @@ def odd(shown, imports=""):
 PRICE_LIST = "\n".join(f'      <li key={{{n}}} className="row-{n}">{{names[{n}]}} costs {{prices[{n}]}} baht</li>' for n in range(8))
 PRICES = "export function {}({{ names, prices }}: {{ names: string[]; prices: number[] }}) {{\n  return (\n    <ul className=\"{}\">\n" + PRICE_LIST.replace("{", "{{").replace("}", "}}") + "\n    </ul>\n  );\n}}\n"
 
+# Pages are lists of sections, so two of them look alike: that is how they are meant.
+TWO_SECTIONS = """import {{ Suspense }} from "react";
+import {{ Days }} from "#features/loans/days";
+import {{ MyLoans }} from "#features/loans/my-loans";
+import {{ PageHeader }} from "#shared/blocks/page-header";
+import {{ TableSkeleton }} from "#shared/blocks/table-skeleton";
+
+export default function {name}({{ params }}: PageProps<"/{folder}/[{of}Id]">) {{
+  return (
+    <Suspense fallback={{<TableSkeleton rows={{2}} />}}>
+      {{params.then(({{ {of}Id }}) => (
+        <>
+          <PageHeader title={{{of}Id}} />
+          <Suspense fallback={{<TableSkeleton rows={{2}} />}}>
+            <{first} />
+          </Suspense>
+          <Suspense fallback={{<TableSkeleton />}}>
+            <{second} />
+          </Suspense>
+        </>
+      ))}}
+    </Suspense>
+  );
+}}
+"""
+
 # What is not wrong: file -> code. No tool says anything about these, or about a file of the example.
 ALLOWED = {
     "src/proxy.ts": 'import { NextResponse } from "next/server";\n\nexport const proxy = () => NextResponse.next();\n',
@@ -38,6 +64,8 @@ ALLOWED = {
     "src/app/api/days/route.ts": 'export { GET } from "../more/route";\n',
     "src/app/api/more/route.ts": 'export const GET = () => Response.json([]);\n',
     "src/app/days/page.tsx": 'import { Days } from "#features/loans/days";\nimport { PageHeader } from "#shared/blocks/page-header";\n\nexport default function DaysPage() {\n  return (\n    <>\n      <PageHeader title="Days" />\n      <Days />\n    </>\n  );\n}\n',
+    "src/app/people/[personId]/page.tsx": TWO_SECTIONS.format(name="PersonPage", folder="people", of="person", first="Days", second="MyLoans"),
+    "src/app/teams/[teamId]/page.tsx": TWO_SECTIONS.format(name="TeamPage", folder="teams", of="team", first="MyLoans", second="Days"),
 }
 
 
@@ -73,6 +101,7 @@ PARTS = {
         "2: findAll: ask who is signed in, or say above it why everybody may see this",
     ),
     "a second component with the same text": (f"{LOANS}/odd-twice.tsx", PRICES.format("OddPrices", "gap-2") + PRICES.format("OddCosts", "gap-4"), f"the same as OddPrices in {LOANS}/odd-twice.tsx. Make one of them"),
+    "a page with the text of a component": ("src/app/odd-prices/page.tsx", "export default " + PRICES.format("OddPricesPage", "gap-2").removeprefix("export "), f"the same as OddPrices in {LOANS}/odd-twice.tsx. Make one of them"),
     "a shared part without a line": (f"{BLOCKS}/odd.tsx", odd("<p>odd</p>"), " say in a comment /** … */ above Odd when to use it: `pnpm parts` shows it"),
     "a component that nobody uses": (f"{LOANS}/odd-lonely.tsx", odd("<p>odd</p>"), " no other file uses Odd: delete it, or only the word `export`"),
     "a component as an arrow function": (f"{LOANS}/odd-arrow.tsx", "export const OddArrow = () => <p>odd</p>;\n", "1: write it as `function OddArrow(…)`"),
@@ -214,15 +243,17 @@ def test_an_old_project_is_told_only_about_what_changed(tmp_path):
     """The project is a folder of a larger repository, as in a monorepo."""
     root = make_project(tmp_path / "repository/web", install=False)
     old, changed, new = (f"{LOANS}/{name}.tsx" for name in ("old", "changed", "new"))
-    write(root, {old: odd("<button>Go</button>"), changed: odd("<p>odd</p>")})
+    there, again = f"{BLOCKS}/prices.tsx", f"{LOANS}/again.tsx"
+    write(root, {old: odd("<button>Go</button>"), changed: odd("<p>odd</p>"), there: "/** Prices. */\n" + PRICES.format("Prices", "gap-2")})
     for command in (["init", "--quiet"], ["add", "."], ["-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "--quiet", "--message", "old"]):
         assert run(root.parent, "git", *command)[0] == 0
-    write(root, {changed: odd("<h1>Odd</h1>"), new: odd("<table />")})
+    write(root, {changed: odd("<h1>Odd</h1>"), new: odd("<table />"), again: PRICES.format("Again", "gap-2")})
 
-    def named(*options):
+    def said(*options):
         code, out = run(root, "node", "scripts/check-parts.mjs", *options)
         assert code == 1, out
-        return {line.split(":")[0] for line in out.splitlines()}
+        return {file: [line for line in out.splitlines() if line.startswith(f"{file}:")] for file in {line.split(":")[0] for line in out.splitlines()}}
 
-    assert named("--since", "HEAD") == {changed, new}
-    assert named() == {old, changed, new}
+    assert set(said("--since", "HEAD")) == {changed, new, again}
+    assert set(said()) == {old, changed, new, again}
+    assert f"the same as Prices in {there}. Make one of them" in " ".join(said("--since", "HEAD")[again])

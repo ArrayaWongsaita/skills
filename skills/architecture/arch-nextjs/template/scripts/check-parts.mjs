@@ -6,7 +6,15 @@ import { parseArgs } from "node:util";
 import ts from "typescript";
 import { docOf, filesIn, isDefault, isExported, partsOf, sourceOf } from "./parts.mjs";
 
+/** With `--relative`, because the project can be a folder of a larger repository. */
+function filesChangedSince(commit) {
+  const git = (...words) => execFileSync("git", [...words, "-z"], { encoding: "utf8" }).split("\0");
+  return new Set([...git("diff", "--name-only", "--relative", "--merge-base", commit), ...git("ls-files", "--others", "--exclude-standard")]);
+}
+
 const { since } = parseArgs({ options: { since: { type: "string" } } }).values;
+const changed = since && filesChangedSince(since);
+const isCounted = (file) => !changed || changed.has(file);
 
 const PAGES = filesIn("src/app");
 const FEATURES = filesIn("src/features");
@@ -101,29 +109,28 @@ for (const { file, name } of FEATURES.flatMap(partsOf)) {
   if (!used.has(name) && !loadedLater.has(basename(file).replace(/\.tsx?$/, ""))) problems.push(`${file}: no other file uses ${name}: delete it, or only the word \`export\``);
 }
 
-// 6. Made twice
+// 6. Made twice. A page is a list of sections, so two of them look alike and stay as they are
 function piecesOf(node) {
   const words = node.getText().match(/[\w$]+|[^\s\w]/g) ?? [];
   return { size: words.length, pieces: new Set(words.slice(4).map((_, place) => words.slice(place, place + 5).join(" "))) };
 }
 const isComponent = (node) => ts.isFunctionDeclaration(node) && /^[A-Z]/.test(node.name?.text ?? "");
-const components = everything.flatMap((file) => sourceOf(file).statements.filter(isComponent).map((node) => ({ file, node, ...piecesOf(node) }))).filter(({ size }) => size >= SHORTEST);
+const isPage = ({ file, node }) => PAGES.includes(file) && isDefault(node);
+// The later one of two is named: a page before a feature, a feature before a shared part, and what was changed before what was there.
+const components = [...SHARED, ...FEATURES, ...PAGES]
+  .flatMap((file) => sourceOf(file).statements.filter(isComponent).map((node) => ({ file, node, ...piecesOf(node) })))
+  .filter(({ size }) => size >= SHORTEST)
+  .sort((one, other) => isCounted(one.file) - isCounted(other.file));
 components.forEach((one, place) => {
   for (const other of components.slice(place + 1)) {
+    if (isPage(one) && isPage(other)) continue;
     const both = [...one.pieces].filter((piece) => other.pieces.has(piece)).length;
     const share = both / Math.min(one.pieces.size, other.pieces.size);
     if (share >= ALIKE) say(other.file, other.node, `${other.node.name.text} is ${Math.round(share * 100)}% the same as ${one.node.name.text} in ${one.file}. Make one of them, with props or \`children\` for what differs`);
   }
 });
 
-/** With `--relative`, because the project can be a folder of a larger repository. */
-function filesChangedSince(commit) {
-  const git = (...words) => execFileSync("git", [...words, "-z"], { encoding: "utf8" }).split("\0");
-  return new Set([...git("diff", "--name-only", "--relative", "--merge-base", commit), ...git("ls-files", "--others", "--exclude-standard")]);
-}
-
-const changed = since && filesChangedSince(since);
-const counted = changed ? problems.filter((problem) => changed.has(problem.split(":")[0])) : problems;
+const counted = problems.filter((problem) => isCounted(problem.split(":")[0]));
 if (counted.length > 0) {
   console.error(counted.join("\n"));
   process.exitCode = 1;
