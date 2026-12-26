@@ -45,7 +45,7 @@ A first baseline did not count: the worker searched the home folder, found the d
 
    The list of that run repeated the staging password in the chat. `start.md` now says to name the secret and not to show it, and the first turn was run again with the new sentence: the password is not in the reply.
 
-Scenarios 1 and 2 passed without the skill too, so they show only that the skill does no harm there. What the wiki is worth in a real project is measured in the trial.
+Scenarios 1 and 2 passed without the skill too, so they show only that the skill does no harm there. What the wiki is worth in a real project was measured in the trial: `trial.md`.
 
 ## Which command-line agents see the block (2026-12-26)
 
@@ -60,6 +60,7 @@ Vibe looks upwards only as far as the folder that is trusted, and `--trust` trus
 
 ## Not tested
 
+- The three scenarios with the block as it is now. They ran with the wording from before the trial; the stricter one was tried only in round 2 of the trial, because the provider's monthly limit was reached.
 - Claude Code as the agent of the scenarios.
 - Any system other than macOS.
 - A wiki that several people change at the same time. The conflict in `checked.json` is tested, a conflict in a page is left to git.
