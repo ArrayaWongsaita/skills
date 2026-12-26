@@ -1,6 +1,6 @@
 # An ordinary controller
 
-For what a route table cannot say: a cookie, a file, a stream, a redirect.
+For what a route table cannot say: a cookie, a file, a stream, a redirect or a webhook.
 
 ```typescript
 // src/modules/accounts/presentation/nestjs/sign-out.controller.ts
