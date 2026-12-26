@@ -23,7 +23,7 @@ Then answer:
 
 - **What makes two requests the same?** Something that is already in them, such as this buyer and this show, or an id that the caller makes and sends along. By it the next try finds what the first one left. When that was made with other data, such as another amount or quantity, refuse with a reason of its own: its answer would be wrong for this request. When a second request may just as well be a new one, such as sending the same amount again, say so in the report.
 - **What does the decision depend on?** The show for its seats, the student for a limit of three courses. Step 2 needs these names.
-- **Who comes back** when the caller does not? (step 4)
+- **Who comes back** when the caller does not, and until when? A booking that is still `paying` when its hour is over must not be charged any more. (step 4)
 
 ## 2. One decision, one change
 
@@ -49,7 +49,7 @@ A module with a database has no second store in memory: that one would repeat ev
 
 A payment service, an outside API and another module are all outside: they cannot be saved together with your own data, and another module can become a server of its own.
 
-1. **Save the intent.** A status such as `paying`, which already takes what is needed: the seat, the piece in stock.
+1. **Save the intent.** It is the thing itself with a status such as `paying`, and no second thing with a type and a table of its own. It already takes what is needed: the seat, the piece in stock.
 2. **Call,** with the id of the intent as the reference.
 3. **Save the outcome,** decided on what is stored by then. A job or a second request may have been faster: then nothing changes, and everyone gets the stored outcome. After a refusal the sale is `declined` and takes no seat any more.
 
