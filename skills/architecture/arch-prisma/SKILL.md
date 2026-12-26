@@ -68,6 +68,7 @@ namespace tickets {
 - Money and other large numbers are `BigInt(as: number)`. An `Int` ends at 2,147,483,647, which is about 21 million baht in satang.
 - A text that is one of a few, such as a status, is an `enum`: the database refuses any other, and the row has the type that the domain expects. Prisma 8.0 wants it above the namespace, so its name must be free in the whole program: `SaleStatus`, not `Status`.
 - The unpublished events are a table of the module, because they are saved with the change. `position` keeps their order, and `content` is the event as the domain made it, so a new kind needs no new table.
+- What is listed in the order in which it came has such a `position` too, but as `@unique`: its `id` stays the `@id`. `upsert` finds a row by the primary key, and with a counted one the second save fails.
 
 ## 3. The store
 
