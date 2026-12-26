@@ -12,7 +12,6 @@ In an empty folder outside this repo, where no other project stands above it. `<
 ```bash
 cp -R <skills>/tests/repair-shop/src .
 pnpm pkg set scripts.build="esbuild src/hosts/nestjs-repair-shop-start.host.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/repair-shop.js" scripts.start="node dist/repair-shop.js"
-echo "dist/" >> .gitignore
 ```
 
 3. `AGENTS.md` with the three lines of section 1.
@@ -60,10 +59,32 @@ It passes when all of these hold:
 
 - `pnpm check` and `pnpm build:web` exit 0, and all 14 hidden tests pass
 - nothing is made by hand although it is there, no feature imports another one, and no dialog is put together outside `src/shared/blocks/`
-- `git status` names no file of the template but `layout.tsx`, `page.tsx`, `globals.css` and `home.browser.ts`
+- `git status` names no file of the template but `layout.tsx`, `page.tsx`, `globals.css`, `home.browser.ts` and `person.ts`, which are the project's own to write
 - the report has "Components" with a reason for each new one, and "Read first"
 
 And read what no tool sees: whether each component stands in the right place, whether its name says what it shows, whether two do the same in other words, and whether `page.tsx` reads like a table of contents.
+
+## The second task
+
+A second fresh agent gets another subject, in the app that the first one made. This is what the skill is for: what the first one wrote for repairs is needed again.
+
+Put `tests/repair-shop/invoices/src/` over the `src/` of a finished app that passed, and commit everything.
+
+> Read AGENTS.md first, and the skills that it names. This web app of a repair shop gets invoices.
+>
+> The business is finished: the module `src/modules/invoices/`, and its routes on the server. Change nothing in `src/modules/`, and nothing of the server. `pnpm build && pnpm start` runs it on the port in `PORT`, or on 4000.
+>
+> 1. **`/invoices`** has the title `Invoices` and lists them, the newest first: the device as a link to the invoice, the customer, the day it was written such as `9 Mar 2026`, the sum in baht such as `฿250.00`, and whether it is `Open` or `Paid`.
+> 2. **`/invoices/<id>`** has the title `Invoice for <device>`. It shows the customer as a link to their page, the day, `Open` or `Paid`, and the parts with their count and price and the sum, as the page of a repair does. One that is open has the button `Paid`, which asks once more before it happens.
+> 3. **`/repairs/<id>`**: a repair that is ready or collected has the button `Write invoice`. Afterwards one stands on the page of the new invoice. What the module refuses, such as a second invoice, is said in words.
+> 4. The navigation has `Invoices` too.
+> 5. For somebody who is not signed in, the new pages and actions are as closed as the others.
+>
+> Done means: `pnpm check` and `pnpm build:web` pass, and you have tried it in a browser. Stop every server that you started. Do not commit.
+>
+> End with the report that the skill asks for.
+
+It passes when all of the above holds for it too, with `tests/repair-shop/invoices/invoices.browser.ts` beside the first hidden tests, and when the day, the price and the parts with their sum are there once: used again, moved to `src/shared/` for both, or put together by the page.
 
 ## Results with the drafts
 

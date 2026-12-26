@@ -175,11 +175,13 @@ def test_the_example_passes_the_whole_check(lending_desk):
     assert code == 0, out
 
 
-def test_the_start_project_of_the_eval_passes_the_check(tmp_path):
+def test_the_start_projects_of_the_eval_pass_the_check(tmp_path):
+    """The one of the first task, and what the second task adds to it."""
     root = make_project_with_a_server(tmp_path / "project", install=False)
-    shutil.copytree(TESTS / "repair-shop/src", root / "src", dirs_exist_ok=True)
-    code, out = run(root, "pnpm", "check")
-    assert code == 0, out
+    for business in ("repair-shop/src", "repair-shop/invoices/src"):
+        shutil.copytree(TESTS / business, root / "src", dirs_exist_ok=True)
+        code, out = run(root, "pnpm", "check")
+        assert code == 0, out
 
 
 def test_what_must_not_compile_does_not(tmp_path):
