@@ -33,6 +33,7 @@ NestJS 12 is newer than what you remember. Look in the `.d.ts` files of the inst
 The contract shows such a table under HTTP. Every module has one, `presentation/http/<module>.http.ts`.
 
 - **Leave out what only the program itself may ask,** such as `finishOpenSales`, `publishEvents` and `addPoints`. Without a row nobody can reach it.
+- **A route stands with the module that does the work,** whatever its address says: `POST /shows/:showId/closing` with the tickets, when it pays the sales back.
 - **Do not write a controller that passes a request on.** The table does that, with the sign-in, the reading and the statuses.
 - **The status** is the one thing in a table that no tool checks:
 
