@@ -9,7 +9,8 @@
     "names": "node scripts/check-file-names.mjs",
     "arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long",
     "lint": "eslint src",
-    "check": "pnpm run typecheck && pnpm run names && pnpm run arch && pnpm run lint && pnpm run test"
+    "leftovers": "node scripts/check-leftovers.mjs",
+    "check": "pnpm run typecheck && pnpm run names && pnpm run arch && pnpm run lint && pnpm run leftovers && pnpm run test"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

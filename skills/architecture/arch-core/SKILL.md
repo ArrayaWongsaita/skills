@@ -40,6 +40,7 @@ Commit what the script brought by itself, also for a stack, before you write a l
 | `names` | the kind at the end of each file name, the folder it is in, and what `module-map.json` and `architecture/stacks/` declare |
 | `arch` | which file imports which |
 | `lint` | how `domain/`, `application/` and the `.value` and `.ports` files of `src/shared/` are written |
+| `leftovers` | what nobody needs in `domain/` and `application/`: an export that no other file uses, and a function that stands twice in one module |
 | `test` | the tests |
 
 Run `pnpm check` after every change in `src/`. A message names the file and the rule, and most say what to do instead. When a message is wrong, leave the checkers and their configuration as they are and report it (see below).

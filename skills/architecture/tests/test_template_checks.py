@@ -693,6 +693,89 @@ def test_every_lint_rule_that_is_on_was_seen_to_fire(lint, file):
     assert [expected for expected in [*rules, *forbidden_code] if expected not in seen] == []
 
 
+# --- What nobody needs: file -> part of the message, or None when it stays without a message
+
+PARCELS = f"{ORDERING}/domain/parcel.rule.ts"
+CRATES = f"{ORDERING}/domain/crate.rule.ts"
+LEFT_OVER = {
+    PARCELS: """import type { Order } from "./order.entity";
+
+export const MOST_GRAMS = 9000;
+
+export type ParcelRejection = "parcel-is-too-heavy";
+export type OldRejection = "parcel-is-old";
+
+export function isTooHeavy(grams: number): boolean {
+  return grams > MOST_GRAMS;
+}
+
+export function gramsOf(pieces: number): number {
+  return pieces * 250 + 17;
+}
+
+export function boxesFor(pieces: number): number {
+  return Math.ceil(pieces / 12);
+}
+
+function isBig(grams: number): boolean {
+  return grams > 1000 && isTooHeavy(grams);
+}
+
+function isEmptyParcel(order: Order): boolean {
+  return Object.keys(order).length === 0;
+}
+
+export const parcelFits = (order: Order, grams: number): ParcelRejection | boolean => isBig(grams) || isEmptyParcel(order);
+""",
+    f"{ORDERING}/domain/parcel.rule.spec.ts": 'import { boxesFor, MOST_GRAMS } from "./parcel.rule";\n\nexport const tried = [boxesFor(1), MOST_GRAMS];\n',
+    CRATES: """import { isTooHeavy } from "./parcel.rule";
+
+type Crate = { readonly id: string };
+
+function isLarge(weight: number): boolean {
+  return weight > 1000 && isTooHeavy(weight);
+}
+
+function isEmptyCrate(crate: Crate): boolean {
+  return Object.keys(crate).length === 0;
+}
+
+export const crateFits = (crate: Crate, grams: number): boolean => isLarge(grams) || isEmptyCrate(crate);
+""",
+    f"{ORDERING}/domain/crate.rule.spec.ts": "",
+    f"{ORDERING}/application/pack.use-case.ts": 'import { crateFits } from "../domain/crate.rule";\nimport { parcelFits } from "#modules/ordering/domain/parcel.rule";\n\nexport const pack = [crateFits, parcelFits];\n',
+    f"{ORDERING}/infrastructure/in-memory/pack.adapter.ts": 'import { pack } from "../../application/pack.use-case";\n\nexport const packer = pack;\n',
+    "src/modules/billing/domain/bill.rule.ts": "export const MOST_BILLS = 3;\n",
+}
+
+
+@pytest.fixture(scope="session")
+def left_over(tmp_path_factory):
+    root = make_project(tmp_path_factory.mktemp("left") / "project", LEFT_OVER)
+    code, out, err = run(root, "node", "scripts/check-leftovers.mjs")
+    assert code == 1, out + err
+    return err.splitlines()
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        f'{PARCELS}: no other file uses "MOST_GRAMS": take its export away',
+        f'{PARCELS}: nothing uses "gramsOf": delete it',
+        f'{PARCELS}: nothing uses "OldRejection": delete it',
+        f'{PARCELS}: only a test uses "boxesFor": delete both',
+        f'{PARCELS}: "isBig" does the same as "isLarge" in crate.rule.ts: keep one of them, in the file of the thing that it asks about',
+    ],
+)
+def test_what_nobody_needs_is_reported(left_over, message):
+    assert message in left_over
+
+
+def test_nothing_that_is_needed_is_reported(left_over):
+    """Neither a type of the own file, nor the same text about another kind of thing, nor a module that has no door yet."""
+    assert len(left_over) == 5, left_over
+
+
 # --- Types, and the whole check
 
 

@@ -82,6 +82,7 @@ The core is `domain/` and `application/`, with two kinds of file from `src/share
 | The core | Whole words in names, and no import renamed with `as`. At most 3 parameters and 2 levels of nesting |
 | The core | A comment gives a reason and starts with `Why:`. A port may say in a `/** … */` comment what it guarantees. No comment switches a rule off |
 | The core | Only the file that declares a type casts to it |
+| The core | What only its own file uses is not exported, nothing stays that only a test uses, and no function stands twice in a module: a question that two rules ask stands in the file of the thing |
 | Other modules | Only `infrastructure/` calls another module: by type, through its door, and only when `module-map.json` allows it |
 | `presentation/` | Enters by the door of its own module |
 | `src/hosts/` | Builds modules through their doors, and never imports the core of a module |
