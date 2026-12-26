@@ -400,6 +400,9 @@ IN_A_RULE = {
         "export type Shop = { open(isLate: boolean): void };",
         "export type Shop = { (isLate: boolean): void };",
     ],
+    "a row of the database has every field": [
+        'export type Sale = { readonly id: string } | { readonly id: string; readonly toldAt: Date };\n\nexport function isTold(sale: Sale): boolean {\n  return "toldAt" in sale;\n}',
+    ],
     "strict-boolean-expressions": [
         'export function label(name: string): string {\n  if (name) return name;\n  return "guest";\n}',
         'export function label(paidAt: Date | null): string {\n  if (paidAt) return "paid";\n  return "open";\n}',

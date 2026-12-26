@@ -77,7 +77,7 @@ The core is `domain/` and `application/`, with two kinds of file from `src/share
 | The core | No class, and no value that is kept between two calls |
 | The core | No `?` on a field or a parameter, except in a type named `…Request`. What may be missing is `\| null`, so nobody leaves it out without knowing |
 | The core | No `throw`, clock, randomness, network, `process`, console or timer: ask for it through a port |
-| The core | No `!`, `!==`, comparison with `null`, `undefined`, `true` or `false`, comparison inside `not(...)`, `? :`, `??`, `?.`, mixed `&&` and `\|\|`, unnamed compound `if`, counting loop, or true/false parameter |
+| The core | No `!`, `!==`, comparison with `null`, `undefined`, `true` or `false`, comparison inside `not(...)`, `in`, `? :`, `??`, `?.`, mixed `&&` and `\|\|`, unnamed compound `if`, counting loop, or true/false parameter |
 | The core | Whole words in names, and no import renamed with `as`. At most 3 parameters and 2 levels of nesting |
 | The core | A comment gives a reason and starts with `Why:`. A port may say in a `/** … */` comment what it guarantees. No comment switches a rule off |
 | The core | Only the file that declares a type casts to it |

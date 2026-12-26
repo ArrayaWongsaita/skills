@@ -311,7 +311,7 @@ A sale without an answer holds its seat until someone asks again, and the buyer 
 
 What time ends by itself, such as a copy that is kept until noon, needs a job too, but no request may depend on it: every decision first brings what it found up to date (`arch-domain`, section 3). The job is for the case that nobody asks, so that the next one in line hears of it. It is one use case, which lists what is due and calls `change` for each with a decision that does only this: `await forEachInTurn(await copies.keptUntil(now), (copy) => copies.change(copy, (found) => keepEnded(found, now)))`. A list that shows such a thing gives what the port found to the same function, and counts afterwards. Otherwise it says that a copy is left, and the next request is refused.
 
-A moment that somebody has to hear of, such as a loan that becomes late or a visit that is over, goes the same way. The job lists what has reached it and was not told yet, and the decision marks the thing as told, in a field such as `toldAt` and not in a status of its own, and brings the event, in one change. So it is told once, however often the job runs and on however many copies of the program.
+A moment that somebody has to hear of, such as a loan that becomes late or a visit that is over, goes the same way. The job lists what has reached it and was not told yet, and the decision marks the thing as told, in a field `toldAt: Date | null` and not in a status of its own, and brings the event, in one change. So it is told once, however often the job runs and on however many copies of the program.
 
 ## 5. An event is part of the change
 

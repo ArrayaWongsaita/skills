@@ -18,6 +18,7 @@ const wordsOverSymbols = [
   avoid("BinaryExpression > Identifier[name='undefined']", "Write isMissing(...) or isPresent(...)."),
   avoid("BinaryExpression > Literal[value='undefined']", "Write isMissing(...) or isPresent(...)."),
   avoid("BinaryExpression > Literal[raw=/^(true|false)$/]", "Write the condition itself, or not(...)."),
+  avoid("BinaryExpression[operator='in']", "Ask for a status, or isPresent(...) about a field that may be null: a row of the database has every field."),
   avoid("ConditionalExpression", "Write one if per branch instead of '? :'."),
   avoid("LogicalExpression[operator='??'], AssignmentExpression[operator='??=']", "Ask isMissing(...) and name the default."),
   avoid("ChainExpression", "Ask isMissing(...) first instead of '?.'."),
