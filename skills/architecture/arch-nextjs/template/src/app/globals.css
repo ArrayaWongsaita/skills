@@ -126,4 +126,8 @@
   html {
     @apply font-sans;
     }
+  /* A link looks like one without a class. What shadcn makes of a link, such as a button, looks as it does there. */
+  a:not([data-slot]) {
+    @apply underline underline-offset-4;
+    }
 }

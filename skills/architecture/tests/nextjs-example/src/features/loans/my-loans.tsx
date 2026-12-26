@@ -37,7 +37,7 @@ export async function MyLoans() {
         {loans.map(({ loanId, equipmentId, equipmentName, from, until, purpose, status }) => (
           <TableRow key={loanId}>
             <TableCell>
-              <Link className="underline underline-offset-4" href={`/equipment/${equipmentId}`}>
+              <Link href={`/equipment/${equipmentId}`}>
                 {equipmentName}
               </Link>
             </TableCell>

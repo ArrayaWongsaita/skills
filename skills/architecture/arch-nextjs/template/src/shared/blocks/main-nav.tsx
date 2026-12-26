@@ -6,7 +6,7 @@ export function MainNav({ links }: { links: readonly { readonly href: Route; rea
   return (
     <nav className="flex flex-wrap gap-6 border-b px-6 py-3 text-sm">
       {links.map(({ href, label }) => (
-        <Link key={href} href={href} className="text-muted-foreground hover:text-foreground">
+        <Link key={href} href={href} className="text-muted-foreground no-underline hover:text-foreground">
           {label}
         </Link>
       ))}

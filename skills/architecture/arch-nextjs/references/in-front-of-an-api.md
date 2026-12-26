@@ -104,5 +104,6 @@ export const signedInAction = actionFor(signedInToken);
 
 - **When others change the data too,** such as a second app, do not keep it, or only for as long as an old answer does no harm: `cacheLife("minutes")` beside `cacheTag`.
 - **`pnpm browser` needs the other program,** and `next build` too, when a page without parameters shows a list that is kept. Start it first.
+- **Parts of a page that ask the same** send one request, and the next page asks again. So every part asks for what it needs itself.
 - **A request that takes longer than 10 seconds** is an error, so that no page waits for ever. `mostMilliseconds` beside `address` changes that.
 - The browser never talks to the other program: the token stays on the server.

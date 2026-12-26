@@ -24,7 +24,7 @@ export async function EquipmentTable({ words, kind }: { words: string; kind: str
         {found.map(({ equipmentId, name, kind: kindOfIt, dailyFeeSatang, status }) => (
           <TableRow key={equipmentId}>
             <TableCell>
-              <Link className="underline underline-offset-4" href={`/equipment/${equipmentId}`}>
+              <Link href={`/equipment/${equipmentId}`}>
                 {name}
               </Link>
             </TableCell>

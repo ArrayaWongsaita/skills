@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import type { z } from "zod";
 import { fieldsOf, methodAndPath, type AnyRoute, type RoutesOf } from "#shared/http";
 import { accept, reject, type Details, type Result } from "#shared/result";
@@ -107,11 +108,19 @@ function urlOf({ address }: Where, path: string, ids: Fields): URL {
   return new URL(address.replace(/\/$/, "") + filled);
 }
 
-async function send(route: string, url: URL, { method, headers, body }: Sent, { mostMilliseconds = 10_000 }: Where): Promise<Answer> {
+function send(route: string, url: URL, { method, headers, body }: Sent, { mostMilliseconds = 10_000 }: Where): Promise<Answer> {
+  const type: Texts = body ? { "content-type": "application/json" } : {};
+  const request = JSON.stringify({ method, headers: { accept: "application/json", ...headers, ...type }, body: body && JSON.stringify(body) });
+  return (method === "GET" ? askOnce : ask)(route, url.href, request, mostMilliseconds);
+}
+
+// Why: two parts of a page that ask the same share one request. Next.js does this for every `fetch`, but not for one with a `signal`.
+const askOnce = cache(ask);
+
+async function ask(route: string, url: string, request: string, mostMilliseconds: number): Promise<Answer> {
   const limit = AbortSignal.timeout(mostMilliseconds);
   try {
-    const type: Texts = body ? { "content-type": "application/json" } : {};
-    const answer = await fetch(url, { method, headers: { accept: "application/json", ...headers, ...type }, body: body && JSON.stringify(body), signal: limit });
+    const answer = await fetch(url, { ...JSON.parse(request), signal: limit });
     return { status: answer.status, isOk: answer.ok, ...meaningOf(await answer.text()) };
   } catch (error) {
     throw limit.aborted ? new Error(`"${route}" gave no answer within ${mostMilliseconds} ms`) : error;

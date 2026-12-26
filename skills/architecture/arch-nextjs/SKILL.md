@@ -70,9 +70,12 @@ Ask one question: **does it still mean something without the words of the busine
 | Answer | Place | Example |
 |---|---|---|
 | yes, and shadcn has it | `src/shared/ui/`, with `pnpm exec shadcn add <name>` | `Button`, `Table` |
-| yes | `src/shared/blocks/`, or `src/shared/form/` for a field | `EmptyState`, `Money`, `TextField` |
+| yes | `src/shared/blocks/`, or `src/shared/form/` for a field | `EmptyState`, `Money`, `Day`, `TextField` |
 | no | `src/features/<subject>/` | `BorrowForm`, `LoanStatus` |
 | only this one page needs it | beside its `page.tsx` | `order-side-menu.tsx` |
+
+- **How a day or a price is written is a component too:** with `<Day value={from} />` it looks the same everywhere. A function that two features need, such as one that makes satang of what was typed, stands in `src/shared/<name>.value.ts`.
+- **What is new gets a file of its own.** One that came with a skill, such as `src/shared/words.ts` or a block, is not brought up to date any more once it was changed.
 
 Imports go one way: `src/app/` > `src/features/` > `src/shared/`. A feature never imports another feature. When a page shows both, the page puts them together:
 
@@ -85,6 +88,8 @@ Imports go one way: `src/app/` > `src/features/` > `src/shared/`. A feature neve
 ```
 
 `children` load after the part that they stand in, and only when it shows them: that is right for what makes no sense without it. What can stand alone goes beside it, in a `<Suspense>` of its own, and both load at the same time.
+
+A part that has to know something about the subject of another feature, such as whether a repair is ready, asks for it in the queries of its own feature. In front of another program, the same request is sent once for a page.
 
 A feature has these files, and a reviewer finds each by its name:
 
@@ -113,10 +118,13 @@ Split a component when a part has data, a state or a second user of its own. Its
 
 ```tsx
 // src/app/loans/page.tsx
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { MyLoans } from "#features/loans/my-loans";
 import { PageHeader } from "#shared/blocks/page-header";
 import { TableSkeleton } from "#shared/blocks/table-skeleton";
+
+export const metadata: Metadata = { title: "My loans" };
 
 export default function MyLoansPage() {
   return (
@@ -131,6 +139,7 @@ export default function MyLoansPage() {
 ```
 
 - **The page itself is not `async`.** So its title is there at once, before any data. `params` and `searchParams` are promises: `{params.then(({ equipmentId }) => <EquipmentDetails equipmentId={equipmentId} />)}` inside a `<Suspense>`. What stands in the address can be missing or there twice: read it with `textFrom` of `#shared/http`.
+- **`metadata` is the title of the tab.** Where it comes from data, such as a name, write `generateMetadata`, and ask the same query as the section.
 - **Every part that waits has its own `<Suspense>`,** with something of about its height, so that nothing jumps: `TableSkeleton`, or one `<Skeleton className="h-48 w-full" />` of `#shared/ui`.
 - **A section loads, a card shows.** `MyLoans` is an async component: it asks its query, says what happens without data, and hands plain values to components that know nothing about loading. Those are the ones that are used again.
 - **`"use client"` stands only where somebody clicks or types,** and as low as possible: `ExtendLoanForm`, and not the table around it. A plain link and `<details>` need none.

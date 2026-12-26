@@ -9,8 +9,12 @@ import shlex
 import shutil
 import socket
 import subprocess
+import threading
 import time
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.request import urlopen
 
 import pytest
 
@@ -69,6 +73,17 @@ def wait_for(port):
     pytest.fail(f"nothing listens on {port}")
 
 
+@contextmanager
+def running(root, *command, port, **env):
+    program = subprocess.Popen(command, cwd=root, env={**ENV, **env}, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+    try:
+        wait_for(port)
+        yield
+    finally:
+        program.terminate()
+        program.wait(timeout=30)
+
+
 def make_project(root, install=True):
     """What a user has after scaffold.py and the commands that connect Next.js. Only `next build` does not follow a link to another node_modules."""
     if not (PACKAGES / "node_modules").is_dir():
@@ -110,6 +125,17 @@ def new_project(tmp_path_factory):
 def lending_desk(tmp_path_factory):
     root = make_lending_desk(tmp_path_factory.mktemp("lending-desk") / "project")
     write(root, ours("test", "nextjs-form.spec.ts", "nextjs-door.spec.ts", "nextjs-api.spec.ts", "nextjs-other-program.ts") | dict(blocks(API_REFERENCE)[1:2]))
+    return root
+
+
+@pytest.fixture(scope="session")
+def desk_before_a_server(tmp_path_factory):
+    """The business is in another program. Only the host changes."""
+    root = make_lending_desk(tmp_path_factory.mktemp("before-a-server") / "project")
+    write(root, dict(blocks(API_REFERENCE)[:1]))
+    for script in ("build", "build:web"):
+        code, out = run(root, "pnpm", script)
+        assert code == 0, out
     return root
 
 
@@ -199,18 +225,33 @@ def test_a_person_can_use_the_example(lending_desk, chrome, tmp_path):
     assert code == 0 and "skipped" not in out, out
 
 
-def test_a_person_can_use_the_example_in_front_of_a_server(chrome, tmp_path):
-    """Only the host changes. The store that breaks is now in the server."""
-    root = make_lending_desk(tmp_path / "project")
-    write(root, dict(blocks(API_REFERENCE)[:1]))
-    code, out = run(root, "pnpm", "build")
-    assert code == 0, out
+def test_a_person_can_use_the_example_in_front_of_a_server(desk_before_a_server, chrome, tmp_path):
+    """The store that breaks is now in the server."""
     port, breaks = free_port(), str(tmp_path / "breaks")
-    server = subprocess.Popen(["pnpm", "start"], cwd=root, env={**ENV, "PORT": str(port), "LENDING_BREAKS": breaks}, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
-    try:
-        wait_for(port)
-        code, out = run(root, "pnpm", "browser", API_ADDRESS=f"http://127.0.0.1:{port}", LENDING_BREAKS=breaks)
+    with running(desk_before_a_server, "pnpm", "start", port=port, PORT=str(port), LENDING_BREAKS=breaks):
+        code, out = run(desk_before_a_server, "pnpm", "exec", "playwright", "test", API_ADDRESS=f"http://127.0.0.1:{port}", LENDING_BREAKS=breaks)
         assert code == 0 and "skipped" not in out, out
-    finally:
-        server.terminate()
-        server.wait(timeout=30)
+
+
+def test_parts_of_a_page_that_ask_the_same_send_one_request(desk_before_a_server):
+    """Next.js does this for a `fetch`, but not for one with a time limit. The next page asks again."""
+    asked = []
+
+    class NothingThere(BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.path)
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"[]")
+
+        def log_message(self, *_):
+            pass
+
+    port = free_port()
+    with ThreadingHTTPServer(("127.0.0.1", 0), NothingThere) as api:
+        threading.Thread(target=api.serve_forever, daemon=True).start()
+        with running(desk_before_a_server, "node_modules/.bin/next", "start", "-p", str(port), port=port, API_ADDRESS=f"http://127.0.0.1:{api.server_port}"):
+            pages = [urlopen(f"http://127.0.0.1:{port}/lab").read().decode() for _ in range(2)]
+        api.shutdown()
+    assert [page.count("<p>0 pieces</p>") for page in pages] == [2, 2]
+    assert asked == ["/equipment?words=&kind="] * 2
