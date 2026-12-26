@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { createEquipment } from "#modules/equipment/equipment.public-api";
+import { createEquipment, type EquipmentNeeds } from "#modules/equipment/equipment.public-api";
 import { inMemoryEquipment } from "#modules/equipment/infrastructure/in-memory/equipment.adapter";
 import { equipmentOfTheCatalog } from "#modules/loans/infrastructure/equipment/lent-equipment.adapter";
 import { inMemoryLoans } from "#modules/loans/infrastructure/in-memory/loans.adapter";
@@ -17,12 +17,15 @@ const pause = () => new Promise<void>((resolve) => setTimeout(resolve, Number(pr
 
 export type LendingStores = ReturnType<typeof openLendingStores>;
 export type LendingModules = ReturnType<typeof createLendingModules>;
+type Ids = EquipmentNeeds["ids"] & LoansNeeds["ids"];
+
+const randomIds: Ids = { nextEquipmentId: () => randomUUID(), nextLoanId: () => randomUUID() };
 
 export function openLendingStores() {
   return { equipment: inMemoryEquipment(EQUIPMENT_AT_THE_START, pause), loans: breakingForTheUnlucky(inMemoryLoans(pause)) };
 }
 
-export function createLendingModules(stores: LendingStores, ids = { nextEquipmentId: () => randomUUID(), nextLoanId: () => randomUUID() }) {
+export function createLendingModules(stores: LendingStores, ids: Ids = randomIds) {
   const equipment = createEquipment({ equipment: stores.equipment, ids });
   const calendar = { today: () => new Date().toISOString().slice(0, 10) };
   return { equipment, loans: createLoans({ loans: stores.loans, equipment: equipmentOfTheCatalog(equipment), ids, calendar }) };

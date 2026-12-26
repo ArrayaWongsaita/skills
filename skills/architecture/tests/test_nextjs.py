@@ -4,17 +4,22 @@ The tests in a browser use the Chrome that is installed, and are skipped without
 """
 
 import json
+import re
 import shutil
 import socket
+import subprocess
+import time
 from pathlib import Path
 
 import pytest
 
 import scaffold
 from conftest import ARCH_DIR
-from test_prisma import replace, run, write
+from test_prisma import ENV, replace, run, write
 
 SKILL = ARCH_DIR / "arch-nextjs"
+NESTJS_SKILL = ARCH_DIR / "arch-nestjs"
+API_REFERENCE = "references/in-front-of-an-api.md"
 TESTS = Path(__file__).parent
 PACKAGES = TESTS / "nextjs-project"
 EXAMPLE = TESTS / "nextjs-example"
@@ -27,8 +32,22 @@ def free_port():
         return probe.getsockname()[1]
 
 
-def ours(name, folder):
-    return {f"{folder}/{name}": (TESTS / name).read_text(encoding="utf-8")}
+def ours(folder, *names):
+    return {f"{folder}/{name}": (TESTS / name).read_text(encoding="utf-8") for name in names}
+
+
+def blocks(rel):
+    """The code blocks of a document that start with a path, in their order."""
+    return re.findall(r"```tsx?\n// (src/\S+)\n(.*?)```", (SKILL / rel).read_text(encoding="utf-8"), re.DOTALL)
+
+
+def wait_for(port):
+    for _ in range(100):
+        with socket.socket() as probe:
+            if probe.connect_ex(("127.0.0.1", port)) == 0:
+                return
+        time.sleep(0.1)
+    pytest.fail(f"nothing listens on {port}")
 
 
 def make_project(root, install=True):
@@ -50,6 +69,13 @@ def make_project(root, install=True):
     return root
 
 
+def make_lending_desk(root, install=True):
+    """The example. It is connected to arch-nestjs too, because its modules also run behind a server."""
+    make_project(root, install)
+    scaffold.scaffold_stack(root, NESTJS_SKILL, skip_install=True)
+    return Path(shutil.copytree(EXAMPLE, root, dirs_exist_ok=True))
+
+
 @pytest.fixture(scope="session")
 def new_project(tmp_path_factory):
     root = make_project(tmp_path_factory.mktemp("nextjs") / "project")
@@ -59,9 +85,8 @@ def new_project(tmp_path_factory):
 
 @pytest.fixture(scope="session")
 def lending_desk(tmp_path_factory):
-    root = make_project(tmp_path_factory.mktemp("lending-desk") / "project")
-    shutil.copytree(EXAMPLE, root, dirs_exist_ok=True)
-    write(root, ours("nextjs-form.spec.ts", "test"))
+    root = make_lending_desk(tmp_path_factory.mktemp("lending-desk") / "project")
+    write(root, ours("test", "nextjs-form.spec.ts", "nextjs-door.spec.ts", "nextjs-api.spec.ts", "nextjs-other-program.ts") | dict(blocks(API_REFERENCE)[1:2]))
     return root
 
 
@@ -100,9 +125,10 @@ def test_the_example_passes_the_whole_check(lending_desk):
 
 
 def test_what_must_not_compile_does_not(tmp_path):
-    root = make_project(tmp_path / "project")
-    shutil.copytree(EXAMPLE, root, dirs_exist_ok=True)
-    write(root, ours("nextjs-must-not-compile.tsx", "src/features/loans"))
+    """And the two files for an API of its own do, beside the host of the example."""
+    root = make_lending_desk(tmp_path / "project", install=False)
+    _, api, (_, host_of_an_api) = blocks(API_REFERENCE)
+    write(root, ours("src/features/loans", "nextjs-must-not-compile.tsx") | dict([api]) | {"src/hosts/nextjs-loans-api.host.ts": host_of_an_api})
     code, out = run(root, "pnpm", "exec", "next", "typegen")
     assert code == 0, out
     assert run(root, "node_modules/.bin/tsc", "--noEmit") == (0, "")
@@ -111,3 +137,20 @@ def test_what_must_not_compile_does_not(tmp_path):
 def test_a_person_can_use_the_example(lending_desk, chrome, tmp_path):
     code, out = run(lending_desk, "pnpm", "browser", LENDING_BREAKS=str(tmp_path / "breaks"))
     assert code == 0 and "skipped" not in out, out
+
+
+def test_a_person_can_use_the_example_in_front_of_a_server(chrome, tmp_path):
+    """Only the host changes. The store that breaks is now in the server."""
+    root = make_lending_desk(tmp_path / "project")
+    write(root, dict(blocks(API_REFERENCE)[:1]))
+    code, out = run(root, "pnpm", "build")
+    assert code == 0, out
+    port, breaks = free_port(), str(tmp_path / "breaks")
+    server = subprocess.Popen(["pnpm", "start"], cwd=root, env={**ENV, "PORT": str(port), "LENDING_BREAKS": breaks}, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+    try:
+        wait_for(port)
+        code, out = run(root, "pnpm", "browser", API_ADDRESS=f"http://127.0.0.1:{port}", LENDING_BREAKS=breaks)
+        assert code == 0 and "skipped" not in out, out
+    finally:
+        server.terminate()
+        server.wait(timeout=30)

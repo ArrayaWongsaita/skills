@@ -1,7 +1,10 @@
+import { z } from "zod";
 import { signedInAction, type LoansModule } from "#hosts/nextjs-lending.host";
+import { loansRoutes } from "#modules/loans/presentation/http/loans.http";
 import type { RefusalWords } from "#shared/form/form-answer";
 import { TextField } from "#shared/form/text-field";
 import { useActionForm } from "#shared/form/use-action-form";
+import { apiAt, doorOverHttp } from "#shared/nextjs-responses";
 import { borrowEquipment } from "./loans.actions";
 import { borrowSchema, giveBackSchema, type BorrowFields } from "./loans.schema";
 
@@ -36,3 +39,15 @@ export const atAFieldThatTheRowsDoNotHave: RefusalWords<GiveBack, Rows> = {
 
 // @ts-expect-error the schema has no "until"
 export const wantsWhatTheSchemaLacks = signedInAction(giveBackSchema, async ({ until }) => void until);
+
+const where = { address: "http://localhost:4000", headers: async () => ({}) };
+const ask = apiAt(where);
+
+// @ts-expect-error `path` is missing
+export const askWithoutThePath = () => ask("GET /loans/:loanId", { gives: z.string() });
+
+// @ts-expect-error the address has "loanId"
+export const askWithAnotherName = () => ask("GET /loans/:loanId", { gives: z.string(), path: { loan: "l-1" } });
+
+// @ts-expect-error the table has no row for it
+export const askWithoutARow = doorOverHttp<LoansModule>()({ listLoans: loansRoutes.listLoans }, where).borrowEquipment;

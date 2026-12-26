@@ -5,12 +5,11 @@ All faults of one tool are planted in one copy of the example, each in a file of
 
 import json
 import re
-import shutil
 from pathlib import Path
 
 import pytest
 
-from test_nextjs import EXAMPLE, make_project
+from test_nextjs import EXAMPLE, make_lending_desk, make_project
 from test_prisma import run, write
 
 LOANS = "src/features/loans"
@@ -43,8 +42,7 @@ ALLOWED = {
 
 
 def plant(tmp_path_factory, name, faults):
-    root = make_project(tmp_path_factory.mktemp(name) / "project", install=False)
-    shutil.copytree(EXAMPLE, root, dirs_exist_ok=True)
+    root = make_lending_desk(tmp_path_factory.mktemp(name) / "project", install=False)
     write(root, {file: code for file, code, _ in faults.values()} | ALLOWED)
     return root
 
@@ -192,8 +190,7 @@ def test_only_a_file_with_a_wrong_name_is_reported(tmp_path_factory):
 
 @pytest.fixture(scope="session")
 def example(tmp_path_factory):
-    root = make_project(tmp_path_factory.mktemp("list") / "project", install=False)
-    return Path(shutil.copytree(EXAMPLE, root, dirs_exist_ok=True))
+    return make_lending_desk(tmp_path_factory.mktemp("list") / "project", install=False)
 
 
 def test_the_list_shows_what_a_part_takes_and_when_to_use_it(example):
