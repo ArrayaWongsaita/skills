@@ -305,6 +305,8 @@ export function createTickets(needs: TicketsNeeds) {
 
 A sale without an answer holds its seat until someone asks again, and the buyer may never do that. So a job of the host calls `finishOpenSales`, which goes on with every sale that the store lists as unfinished; one that fails does not hold up the others. It calls `finishSale` and never `buySeat`: when the sale was declined a moment ago, that would start a new one and charge a buyer who did not ask.
 
+**Until when** is said by the rule of the outcome. An hour that is over is of no use to anybody as `paid`: the rule takes `now`, ends the booking as `cancelled`, and what was charged goes back like any other refund.
+
 **What the answer does not need, only the job does.** A buyer who gives a seat back is owed the money: the request saves that and answers, and only the job pays it back. Tried in the request as well, a breakdown there answers 500 for something that is stored.
 
 What time ends by itself, such as a copy that is kept until noon, needs a job too, so that the next one in line hears of it when nobody asks. No request depends on that job: every decision first brings what it found up to date (`arch-domain`, section 3), and so does every list that shows such a thing, before it counts. Otherwise it says that a copy is left, and the next request is refused.
