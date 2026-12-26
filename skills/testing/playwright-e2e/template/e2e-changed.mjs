@@ -12,13 +12,14 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, sep } from "node:path";
+import { dirname, extname, join, relative, sep } from "node:path";
 
 const here = import.meta.dirname;
 const project = folderWithPackage(here);
 const slashes = (path) => path.split(sep).join("/");
 const own = ["areas.json", "e2e-changed.mjs"].map((name) => slashes(relative(project, join(here, name))));
 const mapName = own[0];
+const CODE = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
 
 class Stop extends Error {}
 
@@ -79,9 +80,22 @@ function git(...args) {
   return run.stdout;
 }
 
-function changedFiles() {
-  const names = git("diff", "--name-only", "-z", "--no-renames", "HEAD") + git("ls-files", "--others", "--exclude-standard", "-z");
-  return names.split("\0").filter((name) => name && !own.includes(name)).sort();
+/** The commit to compare with. */
+function startOf(since) {
+  const commit = (ref) => spawnSync("git", ["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`], { cwd: project, encoding: "utf8" }).stdout?.trim();
+  git("rev-parse", "--git-dir");
+  if (!commit("HEAD")) throw new Stop("git has no commit yet to compare with. Name the areas instead");
+  if (!since) return commit("HEAD");
+  if (!commit(since)) throw new Stop(`git knows no commit ${since}`);
+  return git("merge-base", commit(since), "HEAD").trim();
+}
+
+/** What changed since a commit, new files included, as paths from the project: `../` for the rest of the repository. */
+function changedFiles(start) {
+  const top = git("rev-parse", "--show-toplevel").replace(/\r?\n$/, "");
+  const names = git("-C", top, "diff", "--name-only", "-z", "--no-renames", start) + git("-C", top, "ls-files", "--others", "--exclude-standard", "-z");
+  return [...new Set(names.split("\0").filter(Boolean).map((name) => slashes(relative(project, join(top, name)))))]
+    .filter((path) => !own.includes(path)).sort();
 }
 
 function playwright(args, options) {
@@ -94,7 +108,7 @@ function playwright(args, options) {
   return spawnSync(process.execPath, [cli, "test", ...args], { cwd: project, encoding: "utf8", maxBuffer: 2 ** 28, ...options });
 }
 
-/** The tests as Playwright lists them: `line` for --test-list, `file`, `tags` and `project`. */
+/** The tests as Playwright lists them: `line` for --test-list, `file` from the project, `tags` and `project`. */
 function listTests(args) {
   const { PLAYWRIGHT_JSON_OUTPUT_NAME, PLAYWRIGHT_JSON_OUTPUT_FILE, PLAYWRIGHT_JSON_OUTPUT_DIR, ...env } = process.env;
   const run = playwright([...args, "--list", "--reporter=json"], { env });
@@ -106,18 +120,19 @@ function listTests(args) {
   }
   if (report.errors.length) throw new Stop(`Playwright cannot read the tests:\n${report.errors.map((error) => error.message).join("\n")}`);
   const tests = [];
+  const fromProject = (path) => slashes(relative(project, path));
   const walk = (suite, titles) => {
     for (const spec of suite.specs ?? []) {
       for (const { projectName } of spec.tests) {
         const line = [...(projectName ? [`[${projectName}]`] : []), spec.file, ...titles, spec.title].join(" › ");
-        tests.push({ line, file: spec.file, name: [spec.file, ...titles, spec.title].join(" › "), project: projectName,
+        tests.push({ line, file: fromProject(join(report.config.rootDir, spec.file)), name: [spec.file, ...titles, spec.title].join(" › "), project: projectName,
                      tags: spec.tags.map((tag) => `@${tag.replace(/^@/, "")}`) });
       }
     }
     for (const inner of suite.suites ?? []) walk(inner, [...titles, inner.title]);
   };
   for (const file of report.suites) walk(file, []);
-  return tests;
+  return { tests, folders: report.config.projects.map(({ testDir }) => fromProject(testDir)) };
 }
 
 function runTests(chosen, args) {
@@ -132,46 +147,84 @@ function runTests(chosen, args) {
   }
 }
 
+const say = (text) => console.error(text);
+
+/** Sorts the changed files: `tags` of the areas they are in, `rest` for those that are in none and not ignored. */
+function sortByArea(paths, map) {
+  const tags = new Set(), rest = [];
+  for (const path of paths) {
+    if (map.ignore.some((pattern) => fits(path, pattern))) continue;
+    const hit = Object.keys(map.areas).filter((tag) => map.areas[tag].some((pattern) => fits(path, pattern)));
+    if (hit.length) say(`${path}: ${hit.join(" ")}`);
+    else rest.push(path);
+    hit.forEach((tag) => tags.add(tag));
+  }
+  return { tags, rest };
+}
+
+/** The lines of the tests that changed test code is for. Whatever else is in `paths` belongs to no area. */
+function testsOfTestCode(paths, tests, folders, start, listAgain) {
+  const lines = new Set(), helpers = [], unknown = [];
+  for (const path of paths) {
+    const ofSpec = tests.filter(({ file }) => path === file || path.startsWith(`${file}-snapshots/`));
+    if (ofSpec.length) {
+      say(`${path}: its own tests`);
+      ofSpec.forEach((test) => lines.add(test.line));
+    } else if (!folders.some((folder) => path.startsWith(`${folder}/`)) || !CODE.includes(extname(path))) unknown.push(path);
+    else if (!existsSync(join(project, path))) say(`${path}: deleted, no test is left to run for it`);
+    else helpers.push(path);
+  }
+  if (helpers.length) {
+    const found = listAgain([`--only-changed=${start}`]);
+    if (found.length) say(`${helpers.join(", ")}: the tests that import them`);
+    else unknown.push(...helpers);
+    found.forEach((test) => lines.add(test.line));
+  }
+  if (unknown.length) {
+    throw new Stop(`These files belong to no area, so nothing was run:\n  ${unknown.join("\n  ")}\n`
+      + `Add each to the area whose tests would notice a fault in it, or to "ignore", in ${mapName}.`);
+  }
+  return lines;
+}
+
 function main() {
-  const say = (text) => console.error(text);
   const options = readArguments(process.argv.slice(2));
   const map = readMap();
   const config = options.config ? [`--config=${options.config}`] : [];
   const known = Object.keys(map.areas);
-
-  const tags = new Set(options.areas);
   const nameless = options.areas.filter((tag) => !known.includes(tag));
   if (nameless.length) throw new Stop(`no area ${nameless.join(", ")} in ${mapName}. It has ${known.join(", ")}`);
-  if (!options.areas.length) {
-    const unknown = [];
-    for (const path of changedFiles()) {
-      if (map.ignore.some((pattern) => fits(path, pattern))) continue;
-      const hit = known.filter((tag) => map.areas[tag].some((pattern) => fits(path, pattern)));
-      if (hit.length) say(`${path}: ${hit.join(" ")}`);
-      else unknown.push(path);
-      hit.forEach((tag) => tags.add(tag));
+
+  let tags = new Set(options.areas), rest = [], start;
+  if (!tags.size) {
+    start = startOf(options.since);
+    const paths = changedFiles(start);
+    if (!paths.length) {
+      throw new Stop(options.since ? `Nothing changed since ${options.since}, so nothing was run.`
+        : "Nothing is uncommitted, so nothing was run. For work that is committed: --since <branch or commit>.");
     }
-    if (unknown.length) {
-      throw new Stop(`These files belong to no area, so nothing was run:\n  ${unknown.join("\n  ")}\n`
-        + `Add each to the area whose tests would notice a fault in it, or to "ignore", in ${mapName}.`);
-    }
-    if (!tags.size) {
+    ({ tags, rest } = sortByArea(paths, map));
+    if (!tags.size && !rest.length) {
       say("Nothing to run: every changed file is ignored.");
       return 0;
     }
   }
 
-  const tests = listTests(config).filter((test) => !map.setupProjects.includes(test.project));
+  const prepares = (test) => map.setupProjects.includes(test.project);
+  const listed = listTests(config);
+  const tests = listed.tests.filter((test) => !prepares(test));
   const without = tests.filter((test) => !test.tags.some((tag) => known.includes(tag)));
   if (without.length) {
     throw new Stop(`These tests have no tag of an area, so they would never be chosen:\n  ${[...new Set(without.map((test) => test.name))].join("\n  ")}\n`
       + `Give each a tag of ${known.join(", ")}, or name its project under "setupProjects" in ${mapName} when it only prepares.`);
   }
+  const lines = testsOfTestCode(rest, tests, listed.folders, start, (args) => listTests([...config, ...args]).tests.filter((test) => !prepares(test)));
   const empty = [...tags].filter((tag) => !tests.some((test) => test.tags.includes(tag)));
   if (empty.length) throw new Stop(`No test has the tag ${empty.join(", ")}, so nothing guards that area. Nothing was run.`);
 
-  const chosen = tests.filter((test) => test.tags.some((tag) => tags.has(tag)));
-  say(`Running ${chosen.length} of ${tests.length} tests: ${[...tags].join(" ")}`);
+  const chosen = tests.filter((test) => lines.has(test.line) || test.tags.some((tag) => tags.has(tag)));
+  if (!chosen.length) return 0;
+  say(`Running ${chosen.length} of ${tests.length} tests.`);
   return runTests(chosen, [...config, ...options.forRun]);
 }
 
