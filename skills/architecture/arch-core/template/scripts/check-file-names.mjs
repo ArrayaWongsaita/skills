@@ -1,57 +1,77 @@
-// Each folder holds exactly one kind of file, and every file name ends with that kind.
-// Fails with a list of offenders. A folder not listed here is also an offender.
-import { readdirSync, statSync } from "node:fs";
-import { join, relative, dirname } from "node:path";
+// Every file in src/ ends with what it is and sits in a folder that accepts it. A connected stack adds its own folders.
+import { existsSync, readdirSync } from "node:fs";
+import { basename, dirname, extname, join } from "node:path";
+import architecture from "./architecture.cjs";
 
-const MODULE = "src/modules/[^/]+";
-const FOLDERS = [
-  [`${MODULE}/domain/entities`, "entity"],
-  [`${MODULE}/domain/value-objects`, "vo"],
-  [`${MODULE}/domain/rules`, "rule"],
-  [`${MODULE}/domain/rejections`, "rejection"],
-  [`${MODULE}/domain/events`, "event"],
-  [`${MODULE}/domain/repositories`, "repository"],
-  [`${MODULE}/application/use-cases`, "use-case"],
-  [`${MODULE}/application/commands`, "command"],
-  [`${MODULE}/application/queries`, "query"],
-  [`${MODULE}/application/ports`, "port"],
-  [`${MODULE}/infrastructure/repositories`, "repository"],
-  [`${MODULE}/infrastructure/mappers`, "mapper"],
-  [`${MODULE}/infrastructure/adapters`, "adapter"],
-  [`${MODULE}/infrastructure/fakes`, "fake"],
-  [`${MODULE}/presentation/http/requests`, "request"],
-  [`${MODULE}/presentation/http/responses`, "response"],
-  [`${MODULE}/presentation/http/mappers`, "mapper"],
-  [`${MODULE}/presentation/express/routers`, "router"],
-  [`${MODULE}/presentation/nest/controllers`, "controller"],
-  [`${MODULE}/presentation/nest/modules`, "nest-module"],
-  [`${MODULE}/presentation/cli/runners`, "cli"],
-  [`${MODULE}/composition`, "composition"],
-  [`${MODULE}`, "public-api"],
-  ["src/shared/predicates", "predicate"],
-  ["src/shared/results", "type"],
-  ["src/shared/events", "type"],
-  ["src/shared/value-objects", "vo"],
-  ["src/shared/ports", "port"],
-  ["src/shared/adapters", "adapter"],
-  ["src/shared/fakes", "fake"],
-  ["src/hosts/[^/]+", "host"],
-];
+const MODULE = "src/modules/<module>";
+const PLAIN_SHARED = ["words", "result", "identifier", "events", "together", "jobs", "outside", "http"];
+const NO_FOLDER = "no file belongs in this folder";
+const CODE = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"];
 
-const walk = (dir) => readdirSync(dir).flatMap((name) => {
-  const path = join(dir, name);
-  return statSync(path).isDirectory() ? walk(path) : [path];
-});
-
-const offenders = [];
-for (const file of walk("src")) {
-  const folder = dirname(file);
-  const rule = FOLDERS.find(([pattern]) => new RegExp(`^${pattern}$`).test(folder));
-  if (!rule) { offenders.push(`${file}  (no folder rule: put it in a folder that names its kind)`); continue; }
-  const [, kind] = rule;
-  if (!new RegExp(`\\.${kind}(\\.spec|\\.contract)?\\.ts$`).test(file)) {
-    offenders.push(`${relative(".", file)}  (${relative(".", folder)}/ holds only *.${kind}.ts)`);
-  }
+function placesOf(modules, stacks) {
+  const technologies = ["in-memory", "external", ...modules];
+  return [
+    { folder: `${MODULE}/domain`, kinds: ["entity", "value", "rule", "events", "examples"] },
+    { folder: `${MODULE}/application`, kinds: ["use-case", "step", "ports", "view"] },
+    ...technologies.map((technology) => ({ folder: `${MODULE}/infrastructure/${technology}`, kinds: ["adapter"] })),
+    { folder: `${MODULE}/presentation/http`, kinds: ["http"] },
+    { folder: MODULE, kinds: ["public-api"] },
+    { folder: "src/hosts", kinds: ["modules", "host"] },
+    { folder: "src/shared", kinds: ["value", "ports", "adapters"], names: [...PLAIN_SHARED, ...stacks.map(({ name }) => `${name}-responses`)] },
+    ...stacks.map(({ name, layer, kinds }) => ({ folder: `${MODULE}/${layer}/${name}`, kinds, ofStack: name })),
+  ];
 }
-if (offenders.length > 0) { console.error(offenders.join("\n")); process.exit(1); }
-console.log("file names ok");
+
+function filesIn(folder) {
+  return readdirSync(folder, { withFileTypes: true })
+    .filter(({ name }) => !name.startsWith(".") && name !== "__snapshots__")
+    .flatMap((entry) => (entry.isDirectory() ? filesIn(join(folder, entry.name)) : [join(folder, entry.name)]));
+}
+
+function problemWithTestsOf(rule) {
+  const spec = rule.replace(/\.ts$/, ".spec.ts");
+  return existsSync(spec) ? null : `write its tests beside it, in ${basename(spec)}`;
+}
+
+function problemWith(file, places, ownFolders) {
+  if (file === "src/modules/module-map.json") return null;
+  const isAsset = !CODE.includes(extname(file));
+  const ownFolder = ownFolders.find(([folder]) => file.startsWith(`${folder}/`));
+  if (ownFolder) {
+    const [folder, names] = ownFolder;
+    const isExpected = new RegExp(`(^|\\.)(${names.join("|")})\\.tsx?$`).test(basename(file));
+    return isAsset || isExpected ? null : `code files in ${folder}/ are named ${names.join(", ")}`;
+  }
+  const folder = dirname(file).replace(/^src\/modules\/[^/]+/, MODULE);
+  const place = places.find((one) => one.folder === folder);
+  if (!place) return NO_FOLDER;
+  if (folder === MODULE) {
+    const door = `${file.split("/")[2]}.public-api`;
+    return [`${door}.ts`, `${door}.spec.ts`].includes(basename(file)) ? null : `only ${door}.ts belongs in this folder`;
+  }
+  if (place.ofStack && isAsset) return null;
+  const { kinds, names = [], ofStack } = place;
+  const extension = ofStack ? "tsx?" : "ts";
+  const isExpected = new RegExp(`(\\.(${kinds.join("|")})|/(${["-", ...names].join("|")}))(\\.spec)?\\.${extension}$`).test(file);
+  if (!isExpected) return `end the name with ${kinds.map((kind) => `.${kind}.ts`).join(" or ")}`;
+  return file.endsWith(".rule.ts") ? problemWithTestsOf(file) : null;
+}
+
+try {
+  const stacks = architecture.stacks();
+  const places = placesOf(Object.keys(architecture.moduleMap()), stacks);
+  const ownFolders = stacks.flatMap((stack) => Object.entries(stack.ownFolders));
+  const problems = filesIn("src").flatMap((file) => {
+    const problem = problemWith(file, places, ownFolders);
+    return problem ? [`${file}: ${problem}`] : [];
+  });
+  if (problems.some((problem) => problem.endsWith(NO_FOLDER))) {
+    const folders = [...places.map(({ folder }) => folder), ...ownFolders.map(([folder]) => folder)];
+    problems.push(`Files belong in ${folders.join(", ")}. A new stack registers itself in architecture/stacks/.`);
+  }
+  if (problems.length > 0) throw new Error(problems.join("\n"));
+  console.log("file names ok");
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}

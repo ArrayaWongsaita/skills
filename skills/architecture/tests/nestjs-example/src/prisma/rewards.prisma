@@ -1,0 +1,8 @@
+// use prisma-8
+
+namespace rewards {
+  model Account {
+    customerId String @id
+    points     Int
+  }
+}

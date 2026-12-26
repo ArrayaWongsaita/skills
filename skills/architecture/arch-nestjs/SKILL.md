@@ -1,0 +1,214 @@
+---
+name: arch-nestjs
+description: Use when an architecture project gets a NestJS server, when that server needs what its route tables and its host do not show yet, such as a cookie, a file, a webhook, a sign-in or a web app on another address, or when it does not stop cleanly.
+---
+
+# NestJS
+
+NestJS gets the modules finished and only puts them on HTTP. No file in `domain/` or `application/` knows it, and there are no NestJS services, DTO classes, pipes or feature modules. A reviewer reads one table for each module: who may ask, where each value comes from, and what is refused with which status.
+
+The contract, `docs/architecture/contract.md`, explains the table under HTTP. `arch-application` covers what the modules promise, and how the event of one reaches another.
+
+## 1. Connect
+
+```bash
+python3 <arch-core>/scripts/scaffold.py <project> --from arch-nestjs
+pnpm add @nestjs/common@12.7.6 @nestjs/core@12.7.6 @nestjs/platform-node@12.7.6 reflect-metadata@0.2.2 rxjs@7.8.2
+pnpm add -D esbuild@0.28.2
+```
+
+Two files come with it. Use them as they are; a change there changes every route:
+
+| File | Gives |
+|---|---|
+| `src/shared/nestjs-responses.ts` | `endpointsOf` (a table becomes a controller), `byCookie`, `cookieIn`, `Public`, `SignedInId` |
+| `src/hosts/nestjs-server.host.ts` | `createServer`, `runServer`, `stopOnSignal` |
+
+NestJS 12 is newer than what you remember. Look in the `.d.ts` files of the installed packages before you use something that is not on this page.
+
+## 2. A route is a row in a table
+
+The contract shows such a table under HTTP. Every module has one, `presentation/http/<module>.http.ts`.
+
+- **Leave out what only the program itself may ask,** such as `finishOpenSales` and `addPoints`. Without a row nobody can reach it.
+- **A route stands with the module that does the work,** whatever its address says: `POST /shows/:showId/closing` with the tickets, when it pays the sales back.
+- **Do not write a controller that passes a request on.** The table does that, with the sign-in, the reading and the statuses.
+- **The status** is the one thing in a table that no tool checks:
+
+| Status | When |
+|---|---|
+| 404 | it is not there, or it belongs to someone else |
+| 409 | not possible as things are now, or nobody knows yet: ask again later |
+| 422 | the value itself can never be right |
+| 403, 402 | this person may not, or the payment was refused |
+
+Not 408: a browser may send such a request again by itself.
+
+## 3. The program
+
+One function builds everything and runs it. The start file calls it, and so does every test of the whole, so what is tested is what runs:
+
+```typescript
+// src/hosts/nestjs-box-office.host.ts
+import { randomUUID } from "node:crypto";
+import { createAccounts } from "#modules/accounts/accounts.public-api";
+import { prismaSessions } from "#modules/accounts/infrastructure/prisma/sessions.adapter";
+import { prismaPoints } from "#modules/rewards/infrastructure/prisma/points.adapter";
+import { rewardsRoutes } from "#modules/rewards/presentation/http/rewards.http";
+import { createRewards } from "#modules/rewards/rewards.public-api";
+import { cardPayments, type CardService } from "#modules/tickets/infrastructure/external/payments.adapter";
+import { prismaSales } from "#modules/tickets/infrastructure/prisma/sales.adapter";
+import { ticketsRoutes } from "#modules/tickets/presentation/http/tickets.http";
+import { createTickets } from "#modules/tickets/tickets.public-api";
+import { byCookie, endpointsOf } from "#shared/nestjs-responses";
+import { openDatabase, ping, type Database, type Transaction } from "../prisma/database";
+import { createServer, runServer, type Running } from "./nestjs-server.host";
+
+type BoxOfficeParts = {
+  readonly databaseUrl: string;
+  readonly cards: CardService;
+  readonly port?: number;
+  readonly jobsEveryMilliseconds?: number;
+};
+
+export async function runBoxOffice({ databaseUrl, cards, port, jobsEveryMilliseconds: everyMilliseconds = 1_000 }: BoxOfficeParts): Promise<Running> {
+  const database = openDatabase(databaseUrl);
+  const accounts = createAccounts({ sessions: prismaSessions(database) });
+  const rewardsOn = (source: Database | Transaction) => createRewards({ points: prismaPoints(source) });
+  const rewards = rewardsOn(database);
+  const sales = prismaSales(database, (transaction) => ({
+    "seat-sold": [({ buyerId }) => rewardsOn(transaction).addPoints({ customerId: buyerId })],
+  }));
+  const tickets = createTickets({ sales, payments: cardPayments(cards), ids: { nextSaleId: randomUUID } });
+  const server = await createServer({
+    controllers: [endpointsOf("Tickets", tickets, ticketsRoutes), endpointsOf("Rewards", rewards, rewardsRoutes)],
+    signIn: byCookie("session", (token) => accounts.personOf(token)),
+    isHealthy: () => ping(database),
+  });
+  const jobs = [{ name: "finish open sales", everyMilliseconds, run: () => tickets.finishOpenSales() }];
+  return runServer(server, { port, jobs, closeLast: () => database.close() });
+}
+```
+
+**Jobs** are what has to happen without a request. One starts again some time after its last run has ended, and one that throws is logged and runs again. Several copies of the program can all run them: a step asks again with the same reference, so it is only double work.
+
+`createServer` already does all of this. Do not write it a second time in a controller, a guard or a filter:
+
+- Every route is closed (401) unless its row says `openTo: "everyone"`. Who asks never comes from the request itself.
+- A body that is not JSON is 400. What breaks is 500: the log gets the cause, the caller does not. Leave the logger on, and never catch an error without logging it. The log prints every field of an error, so an adapter never throws one that carries a password or the headers of a request.
+- A wrong table, or two routes with one address, stops the start.
+- `GET /health` asks `isHealthy`, which throws when the system cannot work. With a database it runs the smallest query.
+- A change that a page of another site asks for is refused (403).
+
+**A cookie, a file, a stream, a redirect or a webhook** is more than a table can say: read `references/ordinary-controller.md` first.
+
+## 4. Whose thing it is
+
+The guard knows who asks. Whether it is theirs is a rule of the module, so each function that takes an id also takes who asks, and answers about someone else's thing as if it did not exist. One test walks over every closed route with an id, also over the next one that is added:
+
+```typescript
+const rightBodies: Readonly<Record<string, object>> = { renameSale: { name: "Front row" } };
+const withAnId = Object.entries(ticketsRoutes).filter(([, row]) => row.route.includes("/:") && !("openTo" in row));
+
+it.each(withAnId)("%s answers about the sale of someone else as if it did not exist", async (name, { route }) => {
+  const askAs = (who: string, id: string) => ask(who, route.replace(/:\w+/, id), rightBodies[name]);
+  const saleId = await saleOf("ann");
+  const before = await ask("ann", `GET /sales/${saleId}`);
+  expect(await askAs("ben", saleId)).toEqual(await askAs("ben", "no-such-sale"));
+  expect(await ask("ann", `GET /sales/${saleId}`)).toEqual(before);
+  expect((await askAs("ann", saleId)).status).toBeLessThan(300);
+});
+```
+
+The last line matters: when ann's own request is refused, such as for a missing body, the one of ben proves nothing. Write a test of its own for a route with two ids, and for an id that comes from the body.
+
+## 5. Start, stop, build
+
+```typescript
+// src/hosts/nestjs-box-office-start.host.ts
+import { pretendedCards } from "#modules/tickets/infrastructure/external/pretended-cards.adapter";
+import { runBoxOffice } from "./nestjs-box-office.host";
+import { stopOnSignal } from "./nestjs-server.host";
+
+const { DATABASE_URL = "", PORT = "3000" } = process.env;
+
+console.warn("Pretended: the card company. It accepts every charge, and no money moves.");
+const running = await runBoxOffice({ databaseUrl: DATABASE_URL, cards: pretendedCards(), port: Number(PORT) });
+stopOnSignal(running.close);
+```
+
+It reads the environment and builds nothing. A stand-in warns when the program starts, and stands in the report; otherwise it reaches real users, and nobody has noticed.
+
+- **`close`** takes no new request, finishes those in progress and the jobs, and then closes the database. A job that is stuck gets 10 seconds, stands in the log and is left behind. `stopOnSignal` ends the program after 20 seconds with exit code 1, whatever still hangs, so the platform has to wait longer than that before it kills it. A stream that stays open has to end itself.
+- **Build:** Node cannot run these sources directly. Put into `package.json`, and add `dist/` to `.gitignore`:
+
+```json
+"build": "esbuild src/hosts/nestjs-box-office-start.host.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/box-office.js",
+"start": "node dist/box-office.js"
+```
+
+## 6. Sign-in, web apps and TLS
+
+- **Sign-in is a random token in a cookie** (`HttpOnly`, `Secure`, `SameSite=Lax`), and the server stores only its hash. Not a JWT: it stays valid after a sign-out, and its usual signatures (ES256, EdDSA, RS256) do not hold against a quantum computer.
+- **A web app on another address, or TLS that ends in this program:** read `references/web-app-and-tls.md` first. Never turn on CORS for every address.
+
+## 7. Tests and the report
+
+```typescript
+// test/nestjs-box-office.spec.ts
+import { Logger } from "@nestjs/common";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { runBoxOffice } from "#hosts/nestjs-box-office.host";
+import type { Running } from "#hosts/nestjs-server.host";
+import { pretendedCards } from "#modules/tickets/infrastructure/external/pretended-cards.adapter";
+import { freshDatabase } from "../src/prisma/test-database";
+
+const fresh = freshDatabase();
+let boxOffice: Running;
+
+beforeEach(async () => {
+  Logger.overrideLogger(false);
+  boxOffice = await runBoxOffice({ databaseUrl: fresh.url, cards: pretendedCards(), jobsEveryMilliseconds: 20 });
+});
+afterEach(() => boxOffice.close());
+
+async function ask(who: string, route: string, body?: object) {
+  const [method = "", path = ""] = route.split(" ");
+  const answer = await fetch(`${boxOffice.url}${path}`, { method, headers: { cookie: `session=token-of-${who}` }, body: JSON.stringify(body) });
+  return { status: answer.status, body: await answer.json() };
+}
+
+it("sells a seat to the person who asks, and brings the points with it", async () => {
+  await fresh.database.orm.tickets.Show.create({ id: "opera", title: "Opera", seats: 5, priceSatang: 5000 });
+  expect(await ask("ann", "POST /sales", { showId: "opera" })).toMatchObject({ status: 201, body: { showId: "opera" } });
+  expect(await ask("ann", "GET /points")).toEqual({ status: 200, body: { points: 10 } });
+});
+```
+
+A whole program shows what no lower test can:
+
+- each route once, accepted, with its status and its whole answer
+- the walk of section 4
+- one event, from the request that causes it to the answer of the module that hears it
+- one refusal through each `together`, because only the host builds its parts: the status, and nothing kept in the first module
+- one job: `expect.poll` asks until it has been by, once for each thing that it changes
+
+What the domain refuses, what `createServer` does and what the table says is not tested here again.
+
+End the report with this part, next to those of the other skills:
+
+```
+Who can reach the server
+- open to everyone: <routes>
+- web apps that are trusted: <addresses, and where they are set>
+- pretended: <what has only a stand-in, and where the real one goes in>
+```
+
+## When not to
+
+- An existing NestJS project that does not follow the contract stays as it is. Say what it would take, and ask.
+- WebSockets, GraphQL and message brokers are not covered here, nor a platform where nothing runs between two requests, such as Vercel: the jobs need a program that is always on.
+
+## Reporting problems with this skill
+
+When a script, a check or a rule here is wrong or does not fit, note at once what happened and where. At the end, offer once to report the notes with the `report-skill-issue` skill, or list them in your report when it is not installed.

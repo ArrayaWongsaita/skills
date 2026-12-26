@@ -1,0 +1,12 @@
+// use prisma-8
+
+// Each module has a file of its own beside this one, <module>.prisma, with its tables in `namespace <module> { … }`.
+// After a change there: `pnpm exec prisma contract emit`, then
+// `pnpm exec prisma migration plan --name <what-changes> --from <the newest folder in migrations/app>` (the very first one without `--from`).
+// The rows that exist need a value for a new column: say which one in its migration.ts, run that file with `node`, because
+// Prisma runs only the ops.json that this writes, and test the migration on such rows.
+
+capabilities {
+  +postgres17
+  +postgresDriver
+}

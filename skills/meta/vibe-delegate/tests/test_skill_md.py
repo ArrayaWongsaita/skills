@@ -41,6 +41,11 @@ def test_the_skill_names_the_default_model_and_thinking(skill_md):
     assert "deepseek-v4-1-flash-1017" in skill_md and "`max`" in skill_md
 
 
+def test_the_skill_says_the_default_is_an_older_release_and_which_workers_run_the_newer_one(skill_md):
+    line = next(line for line in skill_md.splitlines() if "DeepSeek-V4.1-Flash-1214" in line)
+    assert "Invalid model" in line and "`opencode-delegate`" in line and "`cmd-delegate`" in line
+
+
 def test_the_skill_says_vibe_picks_the_session_id_and_resume_takes_no_model(skill_md):
     assert "session=<id>" in skill_md and "--resume" in skill_md
     assert "--model only applies to a new session" in skill_md

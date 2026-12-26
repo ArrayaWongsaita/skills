@@ -1,0 +1,24 @@
+{
+  "name": "architecture-prisma-tests",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "dependencies": {
+    "@prisma/orm-postgres": "8.0.1",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/pg": "8.23.1",
+    "dependency-cruiser": "^18.9.0",
+    "eslint": "^10.17.0",
+    "prisma": "8.0.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "contract": "2.0.0",
+  "sections": ["File kinds", "Rules", "Stacks", "Limits"],
+  "skills": [
+    { "skill": "arch-application", "heading": "2. One decision, one change" },
+    { "skill": "arch-application", "heading": "3. Two modules, one change" }
+  ]
+}

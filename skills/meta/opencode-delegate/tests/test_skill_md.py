@@ -84,6 +84,11 @@ def test_the_skill_names_the_default_model(skill_md):
     assert "opencode-go/deepseek-v4.1-flash#max" in skill_md
 
 
+def test_the_skill_says_the_default_id_follows_the_latest_release(skill_md):
+    line = next(line for line in skill_md.splitlines() if "The script's default is" in line)
+    assert "DeepSeek-V4.1-Flash-1214" in line and "no date" in line
+
+
 def row(skill_md: str, needle: str) -> str:
     return next(line for line in skill_md.splitlines() if line.startswith("|") and needle in line)
 

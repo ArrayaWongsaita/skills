@@ -1,6 +1,6 @@
 # Architecture skill family: design
 
-Status: draft for the owner's approval. Nothing is built yet.
+Status: `arch-core` and `readable-code` are built, the rest is not. `2026-12-25-architecture-contract-1-design.md` replaces the parts that its first lines name.
 
 ## Intent
 

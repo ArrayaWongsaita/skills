@@ -1,0 +1,5 @@
+{
+  "contract": "2.0.0",
+  "sections": ["File kinds", "Rules", "Stacks", "HTTP"],
+  "skills": [{ "skill": "arch-application", "heading": "3. Two modules, one change" }]
+}

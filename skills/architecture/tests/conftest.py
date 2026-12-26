@@ -5,9 +5,8 @@ import pytest
 
 ARCH_DIR = Path(__file__).resolve().parents[1]
 SCRIPTS = ARCH_DIR / "scripts"
-READABLE_SCRIPTS = ARCH_DIR / "readable-code" / "scripts"
 CORE_SCRIPTS = ARCH_DIR / "arch-core" / "scripts"
-for folder in (SCRIPTS, READABLE_SCRIPTS, CORE_SCRIPTS):
+for folder in (SCRIPTS, CORE_SCRIPTS):
     if str(folder) not in sys.path:
         sys.path.insert(0, str(folder))
 

@@ -9,6 +9,7 @@ Each skill lives in `skills/<category>/<name>/`:
 - `references/`: the briefs and contracts that `SKILL.md` links to.
 - `scripts/`: stdlib Python, 3.11 or later. Each script puts its own folder on `sys.path`.
 - `tests/`: pytest. `conftest.py` puts `scripts/` on `sys.path`.
+- `template/` (project-wiki): `wiki.py` and the block for `AGENTS.md`. `setup.py` puts them into a project and always replaces the project's copies, so no older version is recorded here.
 - `evals/acceptance.md`: the acceptance checks.
 - `skills/architecture/`: the architecture skill family. `arch-core/template/contract.md` is the versioned contract, `contract-versions.json` records each version, a skill that relies on the contract or on another skill carries `reviewed-against.json`, and `scripts/` and `tests/` check them.
 
@@ -27,10 +28,14 @@ uv run --no-project --python 3.12 --with pytest pytest skills/meta/report-skill-
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/opencode-delegate/tests -q
 # vibe-delegate
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/vibe-delegate/tests -q
+# cmd-delegate
+uv run --no-project --python 3.12 --with pytest pytest skills/meta/cmd-delegate/tests -q
 # foreman
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/foreman/tests -q
-# architecture (pnpm): run the pnpm line first; the template checks need its node_modules
-pnpm --dir skills/architecture/arch-core/template install --frozen-lockfile
+# project-wiki
+uv run --no-project --python 3.12 --with pytest pytest skills/meta/project-wiki/tests -q
+# architecture (pnpm): run the pnpm lines first; the checks need all three node_modules. The PostgreSQL tests need Docker, and are skipped without it
+pnpm --dir skills/architecture/arch-core/template install --frozen-lockfile && pnpm --dir skills/architecture/tests/prisma-project install --frozen-lockfile && pnpm --dir skills/architecture/tests/nestjs-project install --frozen-lockfile
 uv run --no-project --python 3.12 --with pytest pytest skills/architecture/tests -q
 ```
 
@@ -43,7 +48,7 @@ Tests never call GitHub or a model provider.
 
 ## A new skill
 
-Every skill has a `## Reporting problems with this skill` section, so the problems found in real runs reach `skills-issues`. Use the text below. Put the skill's own work folder in place of `<work folder>`. A skill without a work folder keeps the list in the conversation instead.
+Every skill has a `## Reporting problems with this skill` section, so the problems found in real runs reach `skills-issues`. Use the text below. Put the skill's own work folder in place of `<work folder>`. A skill without a work folder keeps the list in the conversation instead. The architecture skills are read together, so they carry one short sentence in this section instead of the text below.
 
 ```markdown
 ## Reporting problems with this skill
@@ -61,8 +66,8 @@ Each subagent brief asks for a `Skill problem: <what got in the way, and where>`
 
 ## Changing the architecture contract or a skill others rely on
 
-1. Edit `skills/architecture/arch-core/template/contract.md` and bump its `Contract version:` line: MAJOR for a breaking change of layout, suffix list or dependency rule, MINOR for an addition.
-2. Run `python3 skills/architecture/scripts/record_contract_versions.py --note "<why>"` and `python3 skills/architecture/arch-core/scripts/record_template_versions.py`, and commit both JSON files (`contract-versions.json`, `arch-core/template-versions.json`) with the change. The same second command is needed after any change to a file in `arch-core/template/`.
+1. Edit `skills/architecture/arch-core/template/contract.md` and bump its `Contract version:` line: MAJOR for a breaking change of layout, file kinds or rules, MINOR for an addition.
+2. Run `python3 skills/architecture/scripts/record_contract_versions.py --note "<why>"` and `python3 skills/architecture/arch-core/scripts/record_template_versions.py`, and commit both JSON files (`contract-versions.json`, `arch-core/template-versions.json`) with the change. The same second command is needed after any change to a file in `arch-core/template/`. For the template of a stack skill, add the skill's name: `python3 skills/architecture/arch-core/scripts/record_template_versions.py arch-prisma`.
 3. Run `python3 skills/architecture/scripts/impact.py contract`, review every skill it lists, then set the `contract` value in that skill's `reviewed-against.json` to the new version.
 4. Before you rename or remove a heading or file that another skill links, run `python3 skills/architecture/scripts/impact.py <skill-name>`.
 
