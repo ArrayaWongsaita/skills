@@ -1,6 +1,6 @@
 # project-wiki: design
 
-Status: approved by the owner on 2026-12-26.
+Status: approved by the owner on 2026-12-26. What changed after that is in "Changed after the approval".
 
 ## Intent
 
@@ -11,7 +11,7 @@ The reader is a coding agent, not a person. A person can still read and edit eve
 ## Goals
 
 - An agent that is about to change a file finds the page about it with one command, and reads only that page.
-- Reading and checking the wiki needs no installed skill: plain Markdown and one Python file in the project.
+- Reading and checking the wiki needs no installed skill: plain Markdown and one Python file in the project. Python itself has to be there.
 - A page whose code changed after it was last checked is named by the script. Nobody has to remember it.
 - Rules for every task are in `AGENTS.md`, where every agent sees them, and not only in one agent's private notes.
 
@@ -86,20 +86,22 @@ checked: 2026-12-26
 - **Language:** the language of the repository's documents.
 - **Existing documents** (decision records, a glossary, the architecture contract) are linked, never copied.
 
-The block in `AGENTS.md` (its wording was made stricter after the first round of the trial, see `evals/trial.md` of the skill):
+The block in `AGENTS.md` (its wording was made stricter after the first round of the trial and after the scenarios, see "Changed after the approval"):
 
 ```markdown
 <!-- BEGIN:project-wiki (written by the project-wiki skill; edit outside this block) -->
+
 ## Project wiki
 
-`wiki/` keeps what the code cannot tell you: rules, decisions with their reasons, and what went wrong before.
+`wiki/` keeps what the code cannot tell you: rules, decisions with their reasons, and what went wrong.
 
 - **Before you change code,** run `python3 wiki/wiki.py for <files you will touch>` once and read the pages it names. For any other question, start at `wiki/index.md`.
-- **When a page and the code disagree:** under Rules the page is right. Under every other heading the code is right, and the page needs a fix.
+- **When a page and the code disagree:** under Rules the page is right. Under every other heading the code is right: fix the page.
 - **Before you finish,** run `python3 wiki/wiki.py check`. Compare each page it lists with the code, correct what is no longer true, and run `python3 wiki/wiki.py checked <page>`.
 - **Add a line only** for what the next agent would get wrong after reading the code: a rule from the user, a decision and its reason, an attempt that failed. Most tasks add nothing.
-- **Never in the wiki:** work status, secrets, what the code or a document already says, or a reason nobody gave you: write "reason not known" instead.
-- Project knowledge goes here, not in your private memory: other agents cannot read that.
+- **Never in the wiki:** work status, such as what was left for later (say that in your reply), secrets, what the code or a document already says, or a reason nobody gave you: write "reason not known" instead.
+- Put project knowledge here, not in your private memory.
+
 <!-- END:project-wiki -->
 ```
 
@@ -111,14 +113,14 @@ What the user says in the conversation wins over both the page and the code; the
 
 | Command | Does |
 |---|---|
-| `for <path>...` | Names the pages that cover any of the paths, with their summary, and marks those to recheck |
+| `for <path>...` | Names the pages that cover any of the paths, with their summary, and marks those to recheck. Says which paths no page covers, and names the pages about other files in the same folder |
 | `check [page]...` | Lists every problem, one per line |
 | `checked <page>...` | After the comparison: writes the date, the fingerprints and `index.md`. Refuses a page with a format problem, a secret or a missing covered path |
 | `index` | Writes `index.md` again |
 
 `check` reports: `recheck` (a covered file or folder changed, or the page was never recorded as checked), `gone` (a covered path is missing), `old` (no `covers`, and checked more than 90 days ago), `link` (a relative link is broken), `format`, `index` (it does not match the pages), `secret` (a known token shape, the patterns of `report-skill-issue`).
 
-Exit codes: 0 nothing to do, 1 something to look at, 2 wrong use. `for` exits 0 whenever it can answer. A fingerprint is a hash of the content. A folder's covers the files in it, without generated folders such as `node_modules` and `dist`. `recheck` means "compare before you trust it", not "wrong".
+Exit codes: 0 nothing to do, 1 something to look at, 2 wrong use. `for` exits 0 whenever it can answer. A fingerprint is a hash of the content. A folder's covers the files in it, without hidden files, `node_modules` and whatever a `.gitignore` names; the script reads those files itself, because git may be missing where an agent runs. `recheck` means "compare before you trust it", not "wrong".
 
 ## The skill
 
@@ -132,11 +134,11 @@ Exit codes: 0 nothing to do, 1 something to look at, 2 wrong use. `for` exits 0 
 
 With fewer than three pages to write, only the rules go in `AGENTS.md` and no wiki is made, unless the user asks for one.
 
-`setup.py <project> [--name wiki] [--local]` copies `wiki.py`, writes or replaces the block, and prints a JSON report. It never changes text outside the block. It stops when a folder with that name is there and is not ours. It reports when a `CLAUDE.md` without `@AGENTS.md` hides the block from Claude Code; the agent then offers to add the import. Running it again brings both up to date, under the name chosen before.
+`setup.py <project> [--name wiki] [--local]` copies `wiki.py`, writes or replaces the block, and prints a JSON report. It never changes text outside the block. It stops when a folder with that name is there and is not ours, and when `AGENTS.md` leads out of the project. It reports when a `CLAUDE.md` without `@AGENTS.md` hides the block from Claude Code, and which line in which file mends that; the agent then offers to add it. Running it again brings both up to date, under the name chosen before.
 
-`--local` keeps the wiki out of git through `info/exclude`, and also `AGENTS.md` when that is not tracked. When it is tracked, the block is left out and the agent asks what to do. A local wiki does not follow into a new worktree or clone; the skill says so.
+`--local` keeps the wiki out of git with a `.gitignore` in its own folder that holds `*`, and also `AGENTS.md`, through `info/exclude`, when that is not tracked. When git would show the change all the same, the block is left out and the agent asks what to do. A local wiki does not follow into a new worktree or clone; the skill says so.
 
-**Record.** The block tells every agent how. When the main agent hands work to a cheaper worker, it names the pages from `for` and adds to the message: do not edit the wiki, and end the reply with one `Wiki:` line for each thing worth keeping. The main agent checks each line against the code, writes the page, and runs `check`, because the worker's change may have made a page wrong.
+**Record.** The block tells every agent how. When the main agent hands work to a cheaper worker, it adds to the message what `for` printed, and: do not edit the wiki, and end the reply with one `Wiki:` line for each thing worth keeping. The main agent checks each line against the code, writes the page, and runs `check`, because the worker's change may have made a page wrong.
 
 **Check.** On request, or after a merge: run `check`, compare each listed page with the code, fix it, then `checked`.
 
@@ -148,6 +150,7 @@ With fewer than three pages to write, only the rules go in `AGENTS.md` and no wi
 - A change makes a sentence on a page wrong. The agent has to fix the page, not only mark it as checked.
 - A task ends with work left over. No status lands in the wiki.
 - A project has private notes and documents. The list comes before the first write.
+- A decision with its reason comes up during a task. It lands on the page. (Added after the trial, where no task had anything to record.)
 
 **Trial,** on a copy of a real project where workers write code. The worker is OpenCode with DeepSeek V4.1 Flash. Its message holds only the task, so it has to find the page through the block.
 
@@ -176,6 +179,15 @@ Shown to the owner one by one and approved with the design:
 - The limits: 400 words a page, 90 days for a page without `covers`, three pages before a wiki is made. None of them is measured.
 - What `--local` does.
 - The versions, the tasks and the pass marks of the trial, and shrinking the skill when it fails.
+
+## Changed after the approval
+
+From the trial, the review of the finished branch and the scenarios:
+- The block asks for fewer lines and for no made-up reasons, and names what was left for later as work status: agents wrote down that a migration was still missing.
+- `--local` hides the wiki with a `.gitignore` in its own folder. A line in `info/exclude` failed for a folder with brackets in its name, after the wiki's folder was renamed, and when the project became a repository only later; and npm does not read it.
+- A covered folder is read by the project's `.gitignore`. With a fixed list of generated folders, a build could ask for a new check, and a folder named `build` that people wrote was never looked at.
+- `for` says which paths no page covers and names the pages beside them. `covers` names some files of a part, and a new file is not among them.
+- `index.md` is a list and not a table, and `wiki.py` asks linters and formatters to pass it by, so that a formatter does not undo what the script wrote.
 
 ## Left to the builder
 
