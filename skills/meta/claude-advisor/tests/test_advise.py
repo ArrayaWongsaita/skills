@@ -426,3 +426,10 @@ def test_many_new_files_do_not_flood_the_input(world):
 def test_a_foreman_is_told_not_to_stop_the_job(world):
     world.fails("API Error: 529")
     assert "foreman" in world.ask("stuck").stdout
+
+
+def test_a_nearly_used_plan_limit_reaches_the_report(world):
+    warning = {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed_warning", "utilization": 0.79}}
+    world.reply.write_text(json.dumps(warning) + "\n" + world.reply.read_text(encoding="utf-8"), encoding="utf-8")
+    assert "Tell the user: a limit of the Claude plan" in world.ask("plan").stdout
+    assert "a limit of the Claude plan is nearly used up (79% used)" in world.run("--summary").stdout

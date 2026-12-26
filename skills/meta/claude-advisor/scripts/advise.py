@@ -252,9 +252,9 @@ class Consult:
             print(advice)
         self.add("call", point=point, tier=tier, model=answer.model or model, effort=effort, verdict=answer.verdict,
                  status=answer.status, cause=answer.cause, follow_up=follow_up, tree=tree, tokens=answer.tokens,
-                 cost=answer.cost, seconds=round(answer.seconds, 1), advice=path)
+                 cost=answer.cost, seconds=round(answer.seconds, 1), advice=path, note=answer.note)
         if answer.note:
-            print(f"Note: {answer.note}")
+            print(f"{'Tell the user' if answer.status == 'done' else 'Note'}: {answer.note}")
         fields = [f"status={answer.status}", f"exit={answer.exit}"]
         fields += [f"cause={answer.cause}"] if answer.cause else []
         fields += [f"point={point}", f"tier={tier}"]
@@ -281,6 +281,9 @@ class Consult:
                 print(f"- {record['point']}: skipped, a small edit after a go")
             elif record["kind"] == "call":
                 print(f"- {record['point']}: not reviewed ({record.get('cause') or record['status']})")
+        notes = [r["note"] for r in rules.calls(self.log) if r.get("note")]
+        if notes:
+            print(f"- {notes[-1]}")
         start = next((r for r in self.log if r["kind"] == "on"), None)
         done = rules.calls(self.log, "done")
         if not start or not start["tree"]:
