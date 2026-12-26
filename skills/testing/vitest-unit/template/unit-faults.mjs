@@ -55,16 +55,22 @@ function faultsIn(file, start, ts) {
 /** In a process of its own: runs the tests that use `files`, with the fault when there is one, and writes down what came out. */
 async function runOne(path) {
   const { files, fault, answer } = JSON.parse(readFileSync(path, "utf8"));
-  const { startVitest } = await import("vitest/node");
+  const { createVitest } = await import("vitest/node");
   let isPlanted = false;
-  const plugin = { name: "planted-fault", enforce: "pre", load(id) {
-    if (!fault || id.split("?")[0] !== resolve(fault.file).replaceAll("\\", "/")) return;
-    isPlanted = true;
-    return fault.text;
-  } };
   const options = { watch: false, related: files.map((file) => resolve(file)), passWithNoTests: true, reporters: [{}], bail: fault ? 1 : 0,
                     fsModuleCache: false, coverage: { enabled: false } };
-  const vitest = await startVitest("test", [], options, { plugins: [plugin] }, { stdout: nowhere(), stderr: nowhere() });
+  const vitest = await createVitest("test", options, {}, { stdout: nowhere(), stderr: nowhere() });
+  // Where the code is loaded, and not as a plugin: before Vitest 5, the projects of a configuration do not take one over.
+  const places = fault ? new Set(vitest.projects.flatMap((project) => Object.values(project.vite.environments))) : [];
+  for (const { pluginContainer } of places) {
+    const load = pluginContainer.load.bind(pluginContainer);
+    pluginContainer.load = async (id, ...more) => {
+      if (id.split("?")[0] !== resolve(fault.file).replaceAll("\\", "/")) return load(id, ...more);
+      isPlanted = true;
+      return { code: fault.text };
+    };
+  }
+  await vitest.start();
   const failing = vitest.state.getTestModules().filter((module) => !["passed", "skipped"].includes(module.state())).map((module) => relative(".", module.moduleId));
   if (vitest.state.getUnhandledErrors().length) failing.push("an error outside of the tests");
   writeFileSync(answer, JSON.stringify({ isPlanted, failing }));
@@ -147,8 +153,8 @@ async function main() {
     }));
     const told = (numbers) => numbers.sort((a, b) => a - b).map((number) => `  ${faults[number].told}`).join("\n");
     if (lost.length) {
-      throw new Stop(`${lost.length} faults did not reach the tests, so this says nothing about them. A plugin or a cache of the project hands out other code, `
-        + `or its Vitest projects do not take over plugins (\`extends: true\`):\n${told(lost)}`);
+      throw new Stop(`${lost.length} faults did not reach the tests, so this says nothing about them. The tests get their code `
+        + `in a way of their own, such as a browser or \`server.deps.external\`:\n${told(lost)}`);
     }
     if (late.length) console.log(`Stopped after ${seconds} seconds, which counts as noticed:\n${told(late)}`);
     console.log(unnoticed.length ? `No test notices these ${unnoticed.length} of ${faults.length}:\n${told(unnoticed)}` : "The tests notice every one");

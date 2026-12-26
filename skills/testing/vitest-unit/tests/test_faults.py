@@ -1,6 +1,8 @@
 import subprocess
 import time
 
+import pytest
+
 RULE = """export function price(total: number, member: boolean, days: number): number {
   if (days < 3) return 0;
   if (total >= 100 && member) return total - 10;
@@ -72,10 +74,17 @@ def test_an_endless_loop_is_stopped_and_counts_as_noticed(project):
 
 def test_faults_that_do_not_reach_the_tests_are_no_result(project):
     with_rule(project)
-    project.write("vitest.config.ts", 'export default { plugins: [{ name: "own", enforce: "pre", load: { order: "pre", handler: (id: string) => '
-                  'id.endsWith("price.ts") ? "export const price = () => 1;" : undefined } }] };\n')
+    project.write("vitest.config.ts", "export default { test: { server: { deps: { external: [/price\\.ts$/] } } } };\n")
     result = run(project)
     assert result.returncode == 2 and "did not reach" in result.stdout, result.stdout
+
+
+@pytest.mark.parametrize("extends", ["", "extends: true, "])
+def test_a_configuration_with_projects(project, extends):
+    with_rule(project)
+    project.write("vitest.config.ts", 'export default { test: { projects: [{ %stest: { name: "a", include: ["src/**/*.test.ts"] } }] } };\n' % extends)
+    result = run(project)
+    assert result.returncode == 0 and "price.ts:2 with <=" in result.stdout, result.stdout
 
 
 def test_tests_that_fail_already_stop_it(project):
