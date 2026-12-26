@@ -51,7 +51,7 @@ A payment service, an outside API and another module are all outside: they canno
 
 1. **Save the intent.** It is the thing itself with a status such as `paying`, and no second thing with a type and a table of its own. It already takes what is needed: the seat, the piece in stock.
 2. **Call,** with the id of the intent as the reference.
-3. **Save the outcome,** decided on what is stored by then. A job or a second request may have been faster: then nothing changes, and everyone gets the stored outcome. After a refusal the sale is `declined` and takes no seat any more.
+3. **Save the outcome,** decided on what is stored by then. A job or a second request may have been faster: then nothing changes, and everyone gets the stored outcome. After a refusal the sale is `declined` and takes no seat any more. It is not deleted: the same request may be under way a second time, get what the first one was refused, and pay for something that is gone.
 
 Never call first and save afterwards. When there are several outside steps, each has its own status. A call that only reads needs no intent.
 
