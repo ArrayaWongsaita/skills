@@ -51,6 +51,9 @@ function problemWithStep(file) {
   return users.length === 1 ? [`${file}: only ${basename(users[0])} uses this step: write it there`] : [];
 }
 
+/** The constants of a file, each with its value: the same text with another limit is no copy. */
+const constantsIn = (file) => new Map(sources.get(file).statements.filter(ts.isVariableStatement).flatMap(({ declarationList }) => declarationList.declarations.map((one) => [one.name.text, one.getText()])));
+
 const firstWith = new Map();
 
 function problemWithCopy(file, node) {
@@ -58,7 +61,8 @@ function problemWithCopy(file, node) {
   const parameters = node.parameters.flatMap(({ name }) => name.elements?.map((one) => one.name.text) ?? [name.text]);
   const body = parameters.reduce((text, name, index) => text.replace(new RegExp(`(?<![.\\w])${name}\\b(?!:)`, "g"), () => `#${index}`), node.body.getText().replace(/\s+/g, " "));
   if (body.length < SHORTEST_COPY) return [];
-  const key = [moduleOf(file), ...node.parameters.map(({ type }) => type?.getText()), body].join(" ");
+  const constants = constantsIn(file);
+  const key = [moduleOf(file), ...node.parameters.map(({ type }) => type?.getText()), body.replace(/(?<![.\w])\w+/g, (word) => constants.get(word) ?? word)].join(" ");
   const first = firstWith.get(key);
   if (first) return [`${file}: "${node.name.text}" does the same as "${first.name}" in ${basename(first.file)}: keep one of them, in the file of the thing that it asks about`];
   firstWith.set(key, { file, name: node.name.text });

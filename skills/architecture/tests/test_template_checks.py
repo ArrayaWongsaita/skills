@@ -764,7 +764,13 @@ function isEmptyParcel(order: Order): boolean {
   return Object.keys(order).length === 0;
 }
 
-export const parcelFits = (order: Order, grams: number): ParcelRejection | boolean => isBig(grams) || isEmptyParcel(order);
+const MOST_LETTERS = 40;
+
+function fitsOnParcel(text: string): boolean {
+  return text.length > 0 && text.length <= MOST_LETTERS;
+}
+
+export const parcelFits = (order: Order, grams: number, text: string): ParcelRejection | boolean => isBig(grams) || isEmptyParcel(order) || fitsOnParcel(text);
 """,
     f"{ORDERING}/domain/parcel.rule.spec.ts": 'import { boxesFor, MOST_GRAMS } from "./parcel.rule";\n\nexport const tried = [boxesFor(1), MOST_GRAMS];\n',
     CRATES: """import { isTooHeavy } from "./parcel.rule";
@@ -779,7 +785,13 @@ function isEmptyCrate(crate: Crate): boolean {
   return Object.keys(crate).length === 0;
 }
 
-export const crateFits = (crate: Crate, grams: number): boolean => isLarge(grams) || isEmptyCrate(crate);
+const MOST_LETTERS = 100;
+
+function fitsOnCrate(text: string): boolean {
+  return text.length > 0 && text.length <= MOST_LETTERS;
+}
+
+export const crateFits = (crate: Crate, grams: number, text: string): boolean => isLarge(grams) || isEmptyCrate(crate) || fitsOnCrate(text);
 """,
     f"{ORDERING}/domain/crate.rule.spec.ts": "",
     f"{ORDERING}/application/pack.use-case.ts": 'import { crateFits } from "../domain/crate.rule";\nimport { parcelFits } from "#modules/ordering/domain/parcel.rule";\n\nexport const pack = [crateFits, parcelFits];\n',
@@ -817,7 +829,7 @@ def test_what_nobody_needs_is_reported(left_over, message):
 
 
 def test_nothing_that_is_needed_is_reported(left_over):
-    """Neither a type of the own file, nor the same text about another kind of thing, nor a step of two use cases, nor a module that has no door yet."""
+    """Neither a type of the own file, nor the same text about another kind of thing or with another limit, nor a step of two use cases, nor a module that has no door yet."""
     assert len(left_over) == 6, left_over
 
 
