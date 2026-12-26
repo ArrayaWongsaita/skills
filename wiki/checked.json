@@ -1,0 +1,20 @@
+{
+  "architecture": {
+    "skills/architecture/arch-application/SKILL.md": "ae2be1a3dcd1b267",
+    "skills/architecture/arch-core/SKILL.md": "8fb999a0dd62d4cf",
+    "skills/architecture/arch-core/template/contract.md": "c86c59ee555e9cef",
+    "skills/architecture/arch-domain/SKILL.md": "ab1b9d137e31fbb5",
+    "skills/architecture/arch-nestjs/SKILL.md": "9b62c8649da81056",
+    "skills/architecture/arch-prisma/SKILL.md": "839c9dfbe9fd0f31"
+  },
+  "delegates": {
+    "skills/meta/cmd-delegate/scripts/cmd_turn.py": "5b96eb52e8889865",
+    "skills/meta/opencode-delegate/scripts/opencode_turn.py": "c25e0885c1580dbc",
+    "skills/meta/vibe-delegate/scripts/vibe_turn.py": "ca4d19346e49e63a"
+  },
+  "project-wiki": {
+    "skills/meta/project-wiki/scripts/setup.py": "7afdf826a378af9a",
+    "skills/meta/project-wiki/template/agents-block.md": "0e38572fa4acd1d3",
+    "skills/meta/project-wiki/template/wiki.py": "ea5204cc193edc9c"
+  }
+}

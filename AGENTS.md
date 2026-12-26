@@ -13,7 +13,7 @@ Each skill lives in `skills/<category>/<name>/`:
 - `evals/acceptance.md`: the acceptance checks.
 - `skills/architecture/`: the architecture skill family. `arch-core/template/contract.md` is the versioned contract, `contract-versions.json` records each version, a skill that relies on the contract or on another skill carries `reviewed-against.json`, and `scripts/` and `tests/` check them.
 
-Designs and implementation plans are in `docs/superpowers/specs/` and `docs/superpowers/plans/`.
+Designs and implementation plans are in `docs/superpowers/specs/` and `docs/superpowers/plans/`. Each one records what was decided on its date, and later ones reverse parts of it without a note in the old file: where a document and a skill disagree, the skill is right. The teaching skills that some of them describe (`course-research`, `slide-design`, `react-slides`, `part-slides`, `course-builder`) are gone.
 
 Skills are installed from GitHub with `npx skills`, which copies each one into `~/.agents/skills/<name>` and links `~/.claude/skills/<name>` to that copy (`~/.agents/.skill-lock.json` records the source and the install date). A change in a checkout of this repo reaches an agent only after it is merged into `main` on GitHub and the installed copy is updated (`npx skills update`, or install the skill again). Test a change against a checkout, not against the installed copy, which can be older than `main`.
 
@@ -45,6 +45,8 @@ Tests never call GitHub or a model provider.
 
 - **Language:** code, comments, docs, commit messages and issues are in English.
 - **Commits:** use Conventional Commits with the skill as the scope, such as `fix(foreman): …` or `feat(report-skill-issue): …`. Make one commit per change.
+- **JavaScript:** templates, scripts and docs use `pnpm`, not `npm`.
+- **Runs against a real model:** they use up the owner's plan. Say how many runs you want and ask before the first one.
 
 ## A new skill
 
@@ -120,3 +122,18 @@ The `report-skill-issue` skill files these issues. Each one names the skill, the
 - Write a minimal, made-up reproduction instead.
 - Describe the problem in your own words.
 - Refer to the issue only by its number.
+
+<!-- BEGIN:project-wiki (written by the project-wiki skill; edit outside this block) -->
+
+## Project wiki
+
+`wiki/` keeps what the code cannot tell you: rules, decisions with their reasons, and what went wrong.
+
+- **Before you change code,** run `python3 wiki/wiki.py for <files you will touch>` once and read the pages it names. For any other question, start at `wiki/index.md`.
+- **When a page and the code disagree:** under Rules the page is right. Under every other heading the code is right: fix the page.
+- **Before you finish,** run `python3 wiki/wiki.py check`. Compare each page it lists with the code, correct what is no longer true, and run `python3 wiki/wiki.py checked <page>`.
+- **Add a line only** for what the next agent would get wrong after reading the code: a rule from the user, a decision and its reason, an attempt that failed. Most tasks add nothing.
+- **Never in the wiki:** work status, such as what was left for later (say that in your reply), secrets, what the code or a document already says, or a reason nobody gave you: write "reason not known" instead.
+- Put project knowledge here, not in your private memory.
+
+<!-- END:project-wiki -->
