@@ -82,7 +82,7 @@ def _find_session(args: argparse.Namespace) -> tuple[Session, dict | None]:
     """The session, and where the work stood at `--on` when only a word in the history connects the two."""
     session_id = os.environ.get("OPENCODE_SESSION_ID", "")
     try:
-        if session_id and not os.environ.get("VIBE_SESSION"):
+        if session_id and not os.environ.get("VIBE_SESSION") and not find_session.cmd_session_id(os.environ):
             return read_opencode.read(session_id, args.opencode), None
         return find_session.find(os.environ, Path.cwd(), args.records)
     except HistoryError as error:
@@ -98,11 +98,12 @@ def _where_it_stands() -> dict:
 
 
 def _turn_on_unseen(args: argparse.Namespace, config: Config) -> None:
-    """`--on` where the program does not name its session: print the word that will find it."""
+    """`--on` before the history shows the session or the user's whole message: keep the start for the next call."""
     limit = config.max_calls
     if args.limit is not None:
         limit = limit + int(args.limit) if args.limit.startswith("+") else int(args.limit)
-    marker = find_session.remember(args.records, Path.cwd(), {**_where_it_stands(), "limit": limit})
+    marker = find_session.remember(args.records, Path.cwd(), {**_where_it_stands(), "limit": limit},
+                                   find_session.cmd_session_id(os.environ))
     print(f"advisor on, 0/{limit} used ({marker})\n{NEXT}")
 
 
@@ -354,6 +355,9 @@ def _run(args: argparse.Namespace) -> int:
         print("limit is now 0: the advisor is off")
         return 0
     if not rules.turned_on(consult.session):
+        if args.on and find_session.cmd_session_id(os.environ):
+            _turn_on_unseen(args, config)  # the note of a turn is cut; the next call sees the whole message
+            return 0
         raise Refused("not-turned-on")
     if args.point and not question:
         raise Refused("no-question")

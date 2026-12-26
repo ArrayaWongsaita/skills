@@ -193,3 +193,56 @@ def test_an_agent_inside_another_agent_gets_no_session(places):
 def test_no_history_at_all(places):
     with pytest.raises(HistoryError):
         find(places)
+
+
+# Command Code names its session in the path of its scratch folder
+
+
+def pad(session_id):
+    return {"COMMANDCODE_SCRATCHPAD": f"/tmp/commandcode-501/-project/{session_id}/scratchpad"}
+
+
+def write_turns(home, session_id, *turns):
+    """The turns Command Code notes when they start: (time, first 120 characters of the user's message)."""
+    folder = home / ".commandcode" / "projects" / "slug"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{session_id}.checkpoints.jsonl").write_text(
+        "".join(json.dumps({"id": "c", "turnNumber": n, "createdAt": at, "prompt": prompt}) + "\n"
+                for n, (at, prompt) in enumerate(turns, start=1)))
+
+
+def test_cmd_finds_its_own_session_while_a_worker_writes(places):
+    project, home, _ = places
+    write_cmd(home, project, "lead", cmd_line("user", text("/claude-advisor go")), age=60)
+    write_cmd(home, project, "worker", cmd_line("user", text("do unit 1")))
+    assert find(places, **pad("lead"))[0].id == "lead"
+    assert find(places, **pad("worker"))[0].id == "worker"
+
+
+def test_cmd_first_step_has_only_the_noted_turn(places):
+    _, home, _ = places
+    write_turns(home, "s1", ("2026-12-27T01:00:00.000Z", "/claude-advisor go"))
+    session, _ = find(places, **pad("s1"))
+    assert session.id == "s1" and [(s.kind, s.text, s.at) for s in session.steps] == [
+        ("user", "/claude-advisor go", 1_798_333_200_000)]
+
+
+def test_cmd_message_keeps_the_time_its_turn_began(places):
+    """Saved later than it was written, it would look like a second message and allow a second raise."""
+    project, home, _ = places
+    write_turns(home, "s1", ("2026-12-27T01:00:00.000Z", "one"), ("2026-12-27T01:10:00.000Z", "add 5"))
+    path = write_cmd(home, project, "s1", cmd_line("user", text("one, the whole text"), at="2026-12-27T01:00:09.000Z"),
+                     cmd_line("user", text("typed later"), source="followup", at="2026-12-27T01:05:00.000Z"))
+    start = 1_798_333_200_000
+    assert [(s.text, s.at - start) for s in read_cmd(path).steps] == [
+        ("one, the whole text", 0), ("typed later", 300_000), ("add 5", 600_000)]
+
+
+def test_cmd_and_opencode_together_mean_a_worker(places):
+    with pytest.raises(HistoryError, match="another agent"):
+        find(places, OPENCODE_SESSION_ID="ses_1", **pad("s1"))
+
+
+def test_a_named_cmd_session_that_is_not_saved(places):
+    with pytest.raises(HistoryError):
+        find(places, **pad("gone"))

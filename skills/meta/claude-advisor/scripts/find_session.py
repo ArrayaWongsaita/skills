@@ -1,11 +1,13 @@
 """Find the session this command runs in, for programs that do not name it.
 
 `--on` prints a random word. The program saves that output in its own history, so the session that holds the
-word is the one the user turned the advisor on in.
+word is the one the user turned the advisor on in. Command Code does name its session, in the path of its
+scratch folder, so there the word is only needed when that folder is switched off.
 """
 from __future__ import annotations
 
 import json
+import re
 import secrets
 from collections.abc import Mapping
 from pathlib import Path
@@ -21,13 +23,23 @@ def _log(records_root: Path) -> Path:
     return records_root / "markers.jsonl"
 
 
-def remember(records_root: Path, project: Path, start: dict) -> str:
+def remember(records_root: Path, project: Path, start: dict, session_id: str = "") -> str:
     """Keep where the work stood, under a new word, and return the word."""
     marker = f"advisor-{secrets.token_hex(8)}"
     records_root.mkdir(parents=True, exist_ok=True)
     with open(_log(records_root), "a", encoding="utf-8") as file:
-        file.write(json.dumps({"marker": marker, "project": str(project), "start": start}, ensure_ascii=False) + "\n")
+        file.write(json.dumps({"marker": marker, "project": str(project), "session": session_id, "start": start}, ensure_ascii=False) + "\n")
     return marker
+
+
+def cmd_session_id(environ: Mapping[str, str]) -> str:
+    """Command Code gives its commands `COMMANDCODE_SCRATCHPAD=<base>/<project>/<session id>/scratchpad`."""
+    folder = Path(environ.get("COMMANDCODE_SCRATCHPAD") or "")
+    return folder.parent.name if folder.name == "scratchpad" and re.fullmatch(r"[\w-]+", folder.parent.name) else ""
+
+
+def _markers(records_root: Path) -> list[dict]:
+    return list(read_cmd.json_lines(_log(records_root))) if _log(records_root).exists() else []
 
 
 def _related(folder: str, project: Path) -> bool:
@@ -57,19 +69,28 @@ def _newest(reader, home: Path, project: Path) -> Path | None:
     return None
 
 
-def find(environ: Mapping[str, str], project: Path, records_root: Path) -> tuple[Session, dict]:
-    """The newest session of this project, and the start kept under the word it holds."""
-    in_vibe = bool(environ.get("VIBE_SESSION"))
-    if in_vibe and environ.get("OPENCODE_SESSION_ID"):
+def find(environ: Mapping[str, str], project: Path, records_root: Path) -> tuple[Session, dict | None]:
+    """The session, and where the work stood when it was turned on, if that was kept outside its records."""
+    in_vibe, in_cmd = bool(environ.get("VIBE_SESSION")), cmd_session_id(environ)
+    if sum(map(bool, (in_vibe, in_cmd, environ.get("OPENCODE_SESSION_ID")))) > 1:
         raise HistoryError("this agent was started by another agent")
     home = Path(environ.get("HOME") or Path.home())
+    if in_cmd:
+        path = read_cmd.named(home, in_cmd)
+        if path is None:
+            raise HistoryError(f"session {in_cmd} is not saved")
+        try:
+            kept = [r["start"] for r in _markers(records_root) if r.get("session") == in_cmd]
+            return read_cmd.read(path), kept[-1] if kept else None
+        except OSError as error:
+            raise HistoryError(str(error)) from error
     reader = read_vibe if in_vibe else read_cmd
     path = _newest(reader, Path(environ.get("VIBE_HOME") or home / ".vibe") if in_vibe else home, project)
     if path is None:
         raise HistoryError(f"no saved session for this project; {TURN_ON}")
     try:
         session = reader.read(path)
-        markers = list(read_cmd.json_lines(_log(records_root))) if _log(records_root).exists() else []
+        markers = _markers(records_root)
     except OSError as error:
         raise HistoryError(str(error)) from error
     printed = (path.read_text(encoding="utf-8", errors="replace") if path.is_file()

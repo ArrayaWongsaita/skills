@@ -23,7 +23,7 @@ Do this first, before anything else, in the project's folder:
 python3 <skill>/scripts/advise.py --on
 ```
 
-If the user named a number of consults, add `--limit <number>`. Then tell the user in one line what it printed, such as "advisor on, 0/5 used". Outside OpenCode it also prints a word like `advisor-1f…`: that is how the script finds this session, so do not hide the output. If it prints a `cause=`, tell the user that instead.
+If the user named a number of consults, add `--limit <number>`. Then tell the user in one line what it printed, such as "advisor on, 0/5 used". Sometimes it also prints a word like `advisor-1f…`: that is how the script finds this session, so do not hide the output. If it prints a `cause=`, tell the user that instead.
 
 ## 2. Ask at three points
 

@@ -1,4 +1,8 @@
-"""Read a Command Code session from the file it saves under `~/.commandcode/projects/`."""
+"""Read a Command Code session from the files it saves under `~/.commandcode/projects/`.
+
+`<id>.jsonl` gets a step only after its tools have run, so in the first step of a turn the user's message is
+not there yet. `<id>.checkpoints.jsonl` notes each turn when it starts, with the first 120 characters of the message.
+"""
 from __future__ import annotations
 
 import json
@@ -41,12 +45,29 @@ def files(home: Path) -> list[Path]:
             if not path.name.endswith(SIDECARS)]
 
 
+def named(home: Path, session_id: str) -> Path | None:
+    """The session with this id. Before its first step is saved there is only the note of the turn."""
+    for suffix in (".jsonl", ".checkpoints.jsonl"):
+        for path in (home / ".commandcode" / "projects").glob(f"*/{session_id}{suffix}"):
+            return path.with_name(f"{session_id}.jsonl")
+    return None
+
+
+def _turns(path: Path) -> list[tuple[int, str]]:
+    """When each turn started, and how its message begins."""
+    notes = path.with_name(f"{path.stem}.checkpoints.jsonl")
+    if not notes.exists():
+        return []
+    return sorted((_time(note.get("createdAt")), str(note.get("prompt") or "")) for note in json_lines(notes))
+
+
 def folder_of(path: Path) -> str:
     return str(next(json_lines(path), {}).get("cwd") or "")
 
 
 def read(path: Path) -> Session:
-    records = list(json_lines(path))
+    records = list(json_lines(path)) if path.exists() else []
+    turns = _turns(path)
     messages = [(r, r["message"]) for r in records if r.get("type") == "message" and isinstance(r.get("message"), dict)]
     results = {}
     for _, message in messages:
@@ -59,6 +80,11 @@ def read(path: Path) -> Session:
         at, content = _time(record.get("timestamp")), message.get("content") or []
         if message.get("role") == "user":
             if (message.get("meta") or {}).get("source") != "tool" and _text(content):
+                # The file has the time of saving. With it, one message would look like two: noted, then saved.
+                begun = [turn for turn in turns if turn[0] <= at]
+                if begun:
+                    at = begun[-1][0]
+                    turns = turns[len(begun):]
                 steps.append(Step("user", at=at, text=_text(content)))
             continue
         for part in content if isinstance(content, list) else [{"type": "text", "text": content}]:
@@ -68,6 +94,7 @@ def read(path: Path) -> Session:
                 steps.append(Step("call", at=at, name=str(part.get("name", "")),
                                   input=json.dumps(part.get("input") or {}, ensure_ascii=False),
                                   output=results.get(part.get("id"), "")))
-    if not records:
+    steps += [Step("user", at=at, text=text) for at, text in turns if text]
+    if not records and not steps:
         raise HistoryError(f"nothing to read in {path.name}")
-    return Session(id=str(records[0].get("id") or path.stem), steps=tuple(steps), started_by_agent=False)
+    return Session(id=str((records[0].get("id") if records else "") or path.stem), steps=tuple(steps), started_by_agent=False)

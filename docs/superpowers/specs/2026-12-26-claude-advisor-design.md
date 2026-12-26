@@ -96,7 +96,7 @@ Only finding the session's history differs from program to program. The script h
 |---|---|---|
 | OpenCode | `OPENCODE_SESSION_ID`, then `opencode session export` | Tested with DeepSeek V4.1 Flash and one real consult |
 | Vibe | A marker (below), in `~/.vibe/logs/session/unified/` | Tested with a stand-in model. It stops a shell command after 300 seconds at most, so Claude gets 280. In `vibe -p` the user's `/claude-advisor` is plain text and the skill tool refuses a hidden skill, so the message must name the path of `SKILL.md` |
-| Command Code | A marker, in `~/.commandcode/projects/` | Tested with DeepSeek V4.1 Flash and a stand-in for `claude` |
+| Command Code | The session id in the path `COMMANDCODE_SCRATCHPAD`, then `~/.commandcode/projects/`. A step is saved only after its tools have run, so the user's newest message comes from `<id>.checkpoints.jsonl`, which has its first 120 characters. With `disableScratchpad` set, a marker | Tested with DeepSeek V4.1 Flash and a stand-in for `claude` |
 | Claude Code | `CLAUDE_CODE_SESSION_ID` or a marker, in `~/.claude/projects/` | Not built |
 
 - **The marker:** `--on` prints a random word. The program saves that output in its own history, so at the next call the script takes the newest session of this project, and only if it holds the word: an older session that was turned on must not unlock a new one.

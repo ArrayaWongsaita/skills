@@ -433,3 +433,74 @@ def test_a_nearly_used_plan_limit_reaches_the_report(world):
     world.reply.write_text(json.dumps(warning) + "\n" + world.reply.read_text(encoding="utf-8"), encoding="utf-8")
     assert "Tell the user: a limit of the Claude plan" in world.ask("plan").stdout
     assert "a limit of the Claude plan is nearly used up (79% used)" in world.run("--summary").stdout
+
+
+def cmd_session(world, session_id="s1"):
+    """Command Code in the middle of a turn: the history ends at the last finished step."""
+    from test_find_session import pad
+    env = {k: v for k, v in os.environ.items() if k not in ("OPENCODE_SESSION_ID", "VIBE_SESSION")}
+    env.update(HOME=str(world.root / "home"), **pad(session_id))
+
+    def run(*more, question=""):
+        return subprocess.run(
+            [sys.executable, str(SKILL / "scripts" / "advise.py"), *more, "--config", "none", "--records",
+             str(world.root / "records"), "--claude", str(world.claude)],
+            input=question, capture_output=True, text=True, encoding="utf-8", cwd=world.project, env=env)
+
+    return run
+
+
+def stamp(seconds=0):
+    from datetime import datetime, timedelta, timezone
+    return (datetime.now(timezone.utc) + timedelta(seconds=seconds)).isoformat().replace("+00:00", "Z")
+
+
+def test_cmd_add_5_works_in_the_first_step_of_the_turn_and_only_once(world):
+    from test_find_session import cmd_line, text, write_cmd, write_turns
+    home, run = world.root / "home", cmd_session(world)
+    first, second = (stamp(-60), "/claude-advisor go"), None
+    write_turns(home, "s1", first)
+    assert "advisor on, 0/5 used" in run("--on").stdout
+    said = cmd_line("user", text("/claude-advisor go"), at=stamp(-50))
+    write_cmd(home, world.project, "s1", said)
+    assert "calls=1/5" in run("--point", "plan", question="x").stdout
+    assert "raise-needs-user" in run("--limit", "+5").stdout
+    second = (stamp(), "add 5")
+    write_turns(home, "s1", first, second)
+    assert "raise-needs-user" not in run("--limit", "+5").stdout
+    write_cmd(home, world.project, "s1", said, cmd_line("user", text("add 5"), at=stamp(1)))
+    assert "raise-needs-user" in run("--limit", "+5").stdout
+
+
+def test_cmd_new_session_does_not_take_over_the_old_one(world):
+    from test_find_session import cmd_line, text, write_cmd, write_turns
+    home = world.root / "home"
+    write_cmd(home, world.project, "s1", cmd_line("user", text("/claude-advisor OLDWISH")))
+    cmd_session(world)("--on")
+    cmd_session(world)("--point", "plan", question="x")
+    write_turns(home, "s2", (stamp(), "/claude-advisor NEWWISH"))
+    run = cmd_session(world, "s2")
+    assert "0/5 used" in run("--on").stdout
+    run("--point", "plan", question="y")
+    assert "NEWWISH" in world.asked[1] and "OLDWISH" not in world.asked[1]
+
+
+def test_cmd_name_far_into_a_long_message(world):
+    """The noted turn is cut at 120 characters, so the name is seen only once the step is saved."""
+    from test_find_session import cmd_line, text, write_cmd, write_turns
+    home, run = world.root / "home", cmd_session(world)
+    long = "Build the shop. " * 10 + "Use claude-advisor."
+    write_turns(home, "s1", (stamp(-60), long[:120]))
+    assert "advisor on" in run("--on", "--limit", "7").stdout
+    world.write("b.ts", "NEWFILE\n")
+    write_cmd(home, world.project, "s1", cmd_line("user", text(long), at=stamp(-50)))
+    asked = run("--point", "done", question="x").stdout
+    assert "calls=1/7" in asked and "+NEWFILE" in world.asked[0]
+
+
+def test_cmd_without_the_name_is_not_turned_on(world):
+    from test_find_session import cmd_line, text, write_cmd
+    write_cmd(world.root / "home", world.project, "s1", cmd_line("user", text("build it")))
+    run = cmd_session(world)
+    run("--on")
+    assert "cause=not-turned-on" in run("--point", "plan", question="x").stdout and world.asked == []
