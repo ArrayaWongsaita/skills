@@ -20,7 +20,7 @@ function LinksFromHere({ name, choices }: ChoiceLinksProps) {
     search.delete(name);
     if (choice) search.set(name, choice);
     return (
-      <MarkedLink key={choice} href={{ pathname, search: search.toString() }} isHere={choice === chosen}>
+      <MarkedLink key={choice} href={{ pathname, search: search.toString() }} isHere={choice === chosen} scroll={false}>
         {words}
       </MarkedLink>
     );

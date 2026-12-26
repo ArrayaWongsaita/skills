@@ -15,3 +15,15 @@ test("a choice stands in the address and is marked, and the rest of the address 
   await page.goBack();
   await expect(chosen).toHaveText("The newest first");
 });
+
+test("a choice in the middle of a page leaves the page where it is", async ({ page }) => {
+  const { link, text } = whatIsSeen(page);
+  await page.setViewportSize({ width: 900, height: 260 });
+  await page.goto("/lab");
+  await expect(link("The newest first")).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 120));
+
+  await link("The newest first").click();
+  await expect(text("order: newest")).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBe(120);
+});
