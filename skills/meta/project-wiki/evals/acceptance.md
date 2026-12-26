@@ -8,14 +8,14 @@ uv run --no-project --python 3.12 --with pytest pytest skills/meta/project-wiki/
 
 | # | Check | Tested in |
 |---|---|---|
-| 1 | A page in the wrong form is named with the reason: header, fields, summary, `covers`, date, headings, length (also in Thai, which has no spaces), file name, a page in a subfolder | `test_wiki_pages.py` |
-| 2 | A broken relative link and a secret are named; the `secret` line gives only its kind; the patterns are those of `report-skill-issue` | `test_wiki_pages.py` |
+| 1 | A page in the wrong form is named with the reason: header, fields, summary, `covers`, date, headings, length (also in Thai, which has no spaces), file name, a page in a subfolder; one that cannot be read stops nothing else | `test_wiki_pages.py` |
+| 2 | A broken relative link and a secret are named; a secret is never printed or copied into `index.md`, only its kind; the patterns are those of `report-skill-issue` | `test_wiki_pages.py` |
 | 3 | `index.md` has one line per page, and `check` says when it does not match | `test_wiki_pages.py` |
 | 4 | A page is named after a covered file or folder changed, and until it is checked again; other line endings, what a `.gitignore` names, `node_modules` and dot files are not a change. A covered folder holds the files that `git ls-files` would list, and all of its files when git would list none | `test_wiki_check.py` |
 | 5 | A page without `covers` is named after 90 days | `test_wiki_check.py` |
 | 6 | `for` names the pages of a file or folder, from a subfolder too, for an absolute path and for a file that is not there yet. It says which paths no page covers, and names the pages about other files in the same folder | `test_wiki_check.py` |
 | 7 | `checked` changes only the date line, refuses a page with a problem and then writes nothing at all | `test_wiki_check.py` |
-| 8 | A merge conflict in `checked.json` stops nothing: every page has to be checked again | `test_wiki_check.py` |
+| 8 | A merge conflict in `checked.json` stops nothing: every page has to be checked again, and after either side was taken only the pages that do not fit it | `test_wiki_check.py` |
 | 9 | The script runs without git, with Python 3.9 and in any locale | `test_wiki_check.py` |
 | 10 | `setup.py` creates or updates the script and the block, and a second run changes nothing; text outside the block stays byte for byte; what it cannot do safely it refuses before it writes, such as an `AGENTS.md` that leads out of the project; a lost `wiki.py` comes back | `test_setup.py` |
 | 11 | It names the file that hides `AGENTS.md` from Claude Code, and the line and the file that mend it | `test_setup.py` |
@@ -70,8 +70,6 @@ Vibe looks upwards only as far as the folder that is trusted, and `--trust` trus
 ## Known limits
 
 - On macOS, a path in `covers` with other upper and lower case than the file's passes `check`, but `for` does not find the page.
-- A page that is a broken link, a folder named like a page, or an `index.md` that is not UTF-8 stops every command with a traceback.
-- `check` prints a header line that it cannot read, a broken link and a summary as they are, also when a key is in them; `index` copies the summary.
 - A `checked` date in the future counts as fresh.
 - npm does not read `info/exclude`: a package without a list of its files packs an `AGENTS.md` that only `--local` keeps out of git. The wiki is not packed.
 - The word limit knows that Thai has no spaces between words, but not that Chinese or Lao have none.

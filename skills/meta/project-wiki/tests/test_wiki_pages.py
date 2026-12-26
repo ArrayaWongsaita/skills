@@ -1,4 +1,5 @@
 import importlib.util
+import os
 
 import pytest
 
@@ -132,6 +133,65 @@ def test_a_secret_is_named_by_its_kind_and_never_printed(project):
 def test_a_secret_in_the_header_is_named_too(project):
     project.page("payment", summary="Payments, key AKIA" + "A" * 16)
     assert lines(project.run("check"), "secret") == ["secret  wiki/payment.md  aws-access-key-id"]
+
+
+KEY = "AKIA" + "A" * 16
+PEM = "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkq\n-----END PRIVATE KEY-----"
+
+
+@pytest.mark.parametrize("text", [
+    f"---\nsummary: Payments {KEY}\ncovers: [src/pay.ts]\n---\n## Rules\n- x\n",
+    f"---\nsummary: Payments\n{KEY}\n---\n## Rules\n- x\n",
+    f"---\nsummary: Payments\n{PEM}\n---\n## Rules\n- x\n",
+    f"---\nsummary: Payments\ncovers: [src/{KEY}.ts]\nchecked: {KEY}\n---\n## Rules\n- x\n",
+    f"---\nsummary: Payments\n---\n## {KEY}\n- [x](https/{KEY})\n",
+])
+def test_no_command_prints_or_copies_a_secret(project, text):
+    project.write("wiki/payment.md", text)
+    results = [project.run(*args) for args in (["check"], ["index"], ["for", "src/pay.ts"], ["checked", "payment"])]
+    shown = "".join(result.stdout + result.stderr for result in results) + (project.root / "wiki/index.md").read_text(encoding="utf-8")
+    assert KEY not in shown and "MIIEvQ" not in shown
+    assert len(lines(results[0], "secret")) == 1
+    assert (project.root / "wiki/payment.md").read_text(encoding="utf-8") == text
+
+
+def unreadable(project, kind: str) -> None:
+    path = project.root / "wiki/broken.md"
+    if kind == "link":
+        path.symlink_to("nowhere.md")
+    elif kind == "folder":
+        path.mkdir()
+    else:
+        path.write_text("x")
+        path.chmod(0)
+
+
+@pytest.mark.parametrize("kind", ["link", "folder", pytest.param("closed", marks=pytest.mark.skipif(os.geteuid() == 0, reason="root may read everything"))])
+def test_a_page_that_cannot_be_read_is_named_and_stops_nothing_else(project, kind):
+    project.page("payment")
+    unreadable(project, kind)
+    assert project.run("checked", "payment").stdout == "ok: 1 page\n"
+    assert project.run("for", "src/pay.ts").stdout == "wiki/payment.md  Payments\n"
+    result = project.run("check")
+    assert (lines(result, "format"), result.returncode, result.stderr) == (["format  wiki/broken.md  cannot be read"], 1, "")
+    assert project.run("checked", "broken").returncode == 1
+
+
+def test_an_index_that_is_not_utf_8_is_written_again(project):
+    project.page("payment")
+    project.run("checked", "payment")
+    (project.root / "wiki/index.md").write_bytes(b"caf\xe9\n")
+    assert len(lines(project.run("check"), "index")) == 1
+    project.run("index")
+    assert project.run("check").stdout == "ok: 1 page\n"
+
+
+def test_what_the_system_refuses_is_said_without_a_traceback(project):
+    project.page("payment")
+    (project.root / "wiki/index.md").mkdir()
+    for command in (["index"], ["checked", "payment"]):
+        result = project.run(*command)
+        assert (result.returncode, "index.md" in result.stderr, "Traceback" in result.stderr) == (1, True, False)
 
 
 def test_a_key_is_named_once_by_its_most_exact_kind(project):

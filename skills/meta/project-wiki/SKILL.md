@@ -72,6 +72,8 @@ Run `python3 wiki/wiki.py check`. Each line is one problem:
 | `index` | Run `python3 wiki/wiki.py index` |
 | `secret` | Take it out. Tell the user which kind it is: when it was committed, only replacing it helps |
 
+After a merge conflict in `checked.json` or `index.md`, take either side and run `python3 wiki/wiki.py index`, then `check`. That is safe: a page whose record does not fit the merged code is named `recheck`.
+
 `checked` says that you compared the page with the code, so run it only for pages you have read next to their files. A page that was marked and not read is worse than an old one, because nobody looks at it again.
 
 When a page and the code disagree and nobody can say which is right, ask the user. Under Rules the page is right and the code has the fault: report that, and do not change the rule.
