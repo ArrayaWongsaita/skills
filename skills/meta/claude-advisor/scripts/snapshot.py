@@ -46,7 +46,7 @@ def take(top: Path) -> str:
     with tempfile.TemporaryDirectory() as folder:
         index = str(Path(folder) / "index")
         if real.exists():
-            shutil.copyfile(real, index)
+            shutil.copy2(real, index)  # with its time: git compares it with the files
         _git(top, "rm", "-r", "-f", "-q", "--cached", "--ignore-unmatch", "--", *_SECRETS, index=index)
         # One unreadable file must not stop the review: git leaves it out and saves the others.
         _git(top, "add", "-A", "--ignore-errors", "--", *_NO_SECRETS, index=index, check=False)

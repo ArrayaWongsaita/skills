@@ -1,3 +1,4 @@
+import os
 import subprocess
 
 import pytest
@@ -39,6 +40,20 @@ def test_two_snapshots_show_only_what_came_between(repo):
     first = snapshot.take(repo)
     (repo / "b.ts").write_text("new\n")
     assert snapshot.changed(repo, first, snapshot.take(repo)) == ["b.ts"]
+
+
+def test_an_edit_in_the_same_moment_as_the_last_git_add_is_seen(repo):
+    # git trusts size and time, except for files as new as the index: a copied index must keep its time.
+    git(repo, "config", "core.trustctime", "false")
+    moment = (1_700_000_000, 1_700_000_000)
+    os.utime(repo / "a.ts", moment)
+    git(repo, "add", "-A")
+    git(repo, "update-index", "--refresh")
+    os.utime(repo / ".git" / "index", moment)
+    start = snapshot.start_tree(repo)
+    (repo / "a.ts").write_text("two\n")
+    os.utime(repo / "a.ts", moment)
+    assert snapshot.changed(repo, start, snapshot.take(repo)) == ["a.ts"]
 
 
 def test_secret_files_are_in_neither_diff_nor_snapshot(repo):
