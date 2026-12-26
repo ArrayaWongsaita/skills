@@ -1,6 +1,6 @@
 # The business is in another program
 
-The features stay as the skill describes them. They ask `loansModule()` of the host, and only the host knows that another program stands behind it.
+The features are built as the skill describes it. They ask `loansModule()` of the host, and only the host knows that another program stands behind it.
 
 ## A program of this project
 
@@ -96,9 +96,9 @@ export const signedInAction = actionFor(signedInToken);
 
 - **`gives`** has only what the app shows. The answer is checked, so an API that has changed is an error in the log, and not a page with holes.
 - **`refuses`** has the reasons that a person can do something about. The function gives a `Result` then, and `RefusalWords` works as with a module. Every other answer is an error.
-- **An API that says no reason,** only a status or a sentence, gets one place that makes a reason of it: `apiAt({ …, reasonOf: ({ status }) => (status === 409 ? "email-is-taken" : "") })`.
+- **An API that says no reason,** only a status or a sentence, gets one place that makes a reason of it: `apiAt({ …, reasonOf: ({ route, status }) => (route === "POST /customers" && status === 409 ? "email-is-taken" : "") })`.
 - **`path`** fills `:loanId`, and **`query`** is what stands behind the question mark: `ask("GET /loans", { query: { status }, gives: z.array(loan) })`. Do not build an address with `${loanId}`: an id such as `../users/1` would lead to another one.
-- **Who asks** the API knows from the token. The schema and the action do not pass the person on, and `signedInAction` still asks first, so that nobody else costs a request.
+- **Who asks** the API knows from the token, so nobody passes the person on: a query says `if (isMissing(await signedInToken())) return null;` and then `loansModule().listLoans()`. `signedInAction` still asks first, so that nobody else costs a request.
 - **A query with `"use cache"`** cannot read a cookie. What everybody may see is asked through a second `apiAt` with `headers: async () => ({})`.
 
 ## Both

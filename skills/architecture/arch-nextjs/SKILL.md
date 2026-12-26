@@ -59,7 +59,7 @@ Run it before you make a component, and again when you think that you need a sec
 | and only looks alike, but changes for another reason | leave both, and say why above the new one, with the name of the other |
 | not at all | make it, in the place that the next section says |
 
-`pnpm check` finds a component that was made by hand although it is there, one that is nearly the same as another, one that nobody uses, and one in `src/shared/` that does not say when to use it. Dialogs are put together in `src/shared/blocks/` only: `FormDialog` and `ConfirmDialog` are there, and another kind is made beside them.
+`pnpm check` finds a component that was made by hand although it is there, one that is nearly the same as another, one of a feature that nobody uses, and one in `src/shared/` that does not say when to use it. Dialogs are put together in `src/shared/blocks/` only: `FormDialog` and `ConfirmDialog` are there, and another kind is made beside them.
 
 An app with old pages hears about all of them at once. Write `node scripts/check-parts.mjs --since main` into its `architecture/stacks/nextjs.json`, and it hears only about what stands in files that were changed since `main`.
 
@@ -110,7 +110,7 @@ A feature has these files, and a reviewer finds each by its name:
 - **`variant` for another look, another component for another structure.** Adding and changing are two components around one form, not `mode="edit"`.
 - **It has no margin.** The parent sets the distances, with `gap`.
 - **It says how things are with one value,** `status: "open" | "returned"`, and not with several that can be true together.
-- **In `src/shared/` it knows nobody:** no module, no host, no query, no action. What it has to do comes in as a prop that ends with `Action`.
+- **In `src/shared/` it knows nobody:** no module, no host, no query, no action. What it has to do comes in as a prop called `action`, or one that ends with `Action`.
 - **One line above it says when to use it:** `/** Asks once more before something that cannot be taken back. */` That line is what the next one finds. In a feature the name is enough: a comment there gives a reason, or it is left out.
 
 Split a component when a part has data, a state or a second user of its own. Its length alone is no reason.
@@ -140,7 +140,7 @@ export default function MyLoansPage() {
 ```
 
 - **The page itself is not `async`.** So its title is there at once, before any data. `params` and `searchParams` are promises: `{params.then(({ equipmentId }) => <EquipmentDetails equipmentId={equipmentId} />)}` inside a `<Suspense>`. What stands in the address can be missing or there twice: read it with `textFrom` of `#shared/http`. Only a page reads it: a component that takes `equipmentId` fits other pages too, and one that takes `params` does not.
-- **What one chooses stands in the address,** and in no state: a filter, an order, a tab, the next fifty rows. So a page can be sent to somebody, and Back works. `<ChoiceLinks name="stage" choices={STAGES} />` makes such links.
+- **What one chooses stands in the address,** and in no state: a filter, an order, a tab, the next fifty rows. So a page can be sent to somebody, and Back works. `<ChoiceLinks name="stage" choices={STAGES} />` makes such links. A search is a `Form` of `next/form`. It sends only its own fields, so a choice beside it goes along in one of them: `{stage && <Input type="hidden" name="stage" value={stage} />}`.
 - **`metadata` is the title of the tab.** Where it comes from data, such as a name, write `generateMetadata`, and ask the same query as the section: the page does not wait for it.
 - **A `Link` looks like one without a class,** and one that looks like a button is `<Button asChild><Link href="…">…</Link></Button>`.
 - **Every part that waits has its own `<Suspense>`,** with something of about its height, so that nothing jumps: `TableSkeleton`, or one `<Skeleton className="h-48 w-full" />` of `#shared/ui`.
@@ -195,12 +195,22 @@ export async function findMyLoans() {
 }
 ```
 
+```ts
+// src/features/equipment/equipment.queries.ts
+/** Everybody sees the same equipment, and only our actions change it. So it is kept until one of them calls `updateTag("equipment")`. */
+export async function findEquipment(asked: { words: string; kind: string }) {
+  "use cache";
+  cacheTag("equipment");
+  return equipmentModule().listEquipment(asked);
+}
+```
+
 - **The sign-in above is only pretended,** so that there is something to try. Before real people come, `signedInPersonId` asks where the sessions are kept, and nothing else changes. Until then the report says so.
-- **Who may see it is asked in every query,** and never only in a layout or in `src/proxy.ts`: a layout does not run again when one goes from page to page, and neither knows which data a page shows. A query without that question says above it why everybody may see this. `pnpm check` finds one that has neither.
-- **An app with a page to sign in** sends everybody else there, from the host: `export const signedInOrSent = async () => (await signedInPersonId()) ?? redirect("/sign-in");`. The queries ask with it, so they have no `null`, and no section says "sign in first". An action goes on with `signedInAction`: it answers, and what was typed stays.
+- **Who may see it is asked in every query,** and never only in a layout or in `src/proxy.ts`: a layout does not run again when one goes from page to page, and neither knows which data a page shows. A query without that question says above it that everybody may see this, and why. `pnpm check` finds one that has neither.
+- **An app with a page to sign in** sends everybody else there, from the host: `export const signedInOrSent = async () => (await signedInPersonId()) ?? redirect("/sign-in");`. The queries ask with it, so they have no `null`, and no section says "sign in first". An action goes on with `signedInAction`: it answers, and what was typed stays. The page itself has an ordinary form with an `openAction`. That one asks the module for a token, keeps it with `(await cookies()).set("session", token, { httpOnly: true, secure: true, sameSite: "lax", path: "/" })`, and ends with `redirect("/")`.
 - **Who has a role,** such as the staff, gets a function and an action of their own: `signedInStaffId`, and `staffAction = actionFor(signedInStaffId)`. The check knows such a function by its name, which begins with `signedIn`.
 - **An id that leads nowhere** ends in the query: `if (isRejected(shown)) notFound();`, and `return shown.value;` below it. The components then never see a refusal. The status stays 200, because the page is on its way already: Next.js marks it `noindex`.
-- **What everybody sees, and only this app changes, is kept:** `"use cache"` and `cacheTag("equipment")` in the query, `updateTag("equipment")` in every action that changes it. What belongs to one person, or changes elsewhere too, is asked each time. A function with `"use cache"` cannot read the cookie: when only those who are signed in may see it, the query asks who is there, and then a second function below it, which is kept.
+- **What everybody sees, and only this app changes, is kept,** as in the second query, and `updateTag("equipment")` stands in every action that changes it. What belongs to one person, or changes elsewhere too, is asked each time. A function with `"use cache"` cannot read the cookie: when only those who are signed in may see it, the query asks who is there, and then a second function below it, which is kept.
 - **What the browser asks for while somebody types,** such as the names in a long list, comes from a `route.ts` in `src/app/api/`, which asks a query. An action only changes.
 
 ## 7. Forms and actions
@@ -253,7 +263,7 @@ export const borrowEquipment = signedInAction(borrowSchema, async (asked, borrow
 });
 ```
 
-- **An action is an address that anybody can call,** also without the page and with other values. `signedInAction` asks who is there and checks every value with the schema before a line of yours runs, so the id of the thing belongs into the schema too. Nothing about the person or the price comes from the browser. When everybody may call it, such as for signing up, it is an `openAction`.
+- **An action is an address that anybody can call,** also without the page and with other values. `signedInAction` asks who is there and checks every value with the schema before a line of yours runs, so the id of the thing belongs into the schema too. What the module can find out itself, such as who is asking or what a loan costs, never comes from the browser. When everybody may call it, such as for signing up, it is an `openAction`.
 - **The schema says what has to be filled in,** with `.min(1, "Say the name")`, also when the module refuses it too: all that is missing shows at once, and nothing is sent. The action checks with the same schema again, because the browser can be left out. What only the business knows, such as the longest loan or a name that is taken, stays in the module.
 - **What is typed is text,** a number, a day and a price too. The schema makes of it what the module wants, under the name that the module has for it, so the action passes `asked` on as it is: `z.object({ count: wholeNumber, priceSatang: satangFromBaht })`, both from `#shared/form/typed`, which has `bahtFromSatang` for the start values too. Others are made in the same way, with `.regex(…).transform(…)`.
 - **`RefusalWords` has a line for every reason** that the module can refuse with, and does not compile without it. What has no field stands above the button.
@@ -268,8 +278,8 @@ export const borrowEquipment = signedInAction(borrowSchema, async (asked, borrow
   ```
 - **Adding and changing** have the same fields: `EquipmentForm` gets `startValues` and `saveAction`, and `ChangeEquipmentForm` is the same form with the id: `` saveAction={(values) => changeEquipment({ equipmentId, ...values })} ``.
 - **A field that depends on another one:** `const kind = useWatch({ control: form.control, name: "kind" })`, and `{kind === "other" && <TextField … />}`.
-- **Rows that come and go:** `useFieldArray({ control: form.control, name: "parts" })`. The buttons that add a row or take one away have `type="button"`: Enter in a field would press them otherwise. A field of a row is `` name={`parts.${place}.count`} ``. In the words it is `field: "parts.*.count"`, and the action says which row: `refusedWith(PARTS_REFUSALS[noted.reason], noted.details.place)`. Put such a form in a `<Suspense>`: the library makes random ids for the rows, and `next build` stops at them otherwise.
-- **A single button needs no form:** `<ActionButton action={startRepair.bind(null, { repairId })}>Start</ActionButton>`, and `ConfirmDialog` in the same way for what cannot be taken back. Both say what the action refuses. A search is a `Form` of `next/form`, so that its words stand in the address.
+- **Rows that come and go:** `useFieldArray({ control: form.control, name: "parts" })`. A `<Button onClick>`, such as one that adds a row or takes one away, always has `type="button"`: Enter in a field would press it otherwise. A field of a row is `` name={`parts.${place}.count`} ``. In the words it is `field: "parts.*.count"`, and the action says which row: `refusedWith(PARTS_REFUSALS[noted.reason], noted.details.place)`. Put such a form in a `<Suspense>`: the library makes random ids for the rows, and `next build` stops at them otherwise.
+- **A single button needs no form:** `<ActionButton action={startRepair.bind(null, { repairId })}>Start</ActionButton>`, and `ConfirmDialog` in the same way for what cannot be taken back. Both say what the action refuses.
 
 ## 8. Tests and the report
 

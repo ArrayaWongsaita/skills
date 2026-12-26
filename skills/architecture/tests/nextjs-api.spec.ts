@@ -45,6 +45,13 @@ it.each([{ message: "Already lent" }, "Already lent", ""])("makes a reason of a 
   expect(await api.borrowEquipment(asked)).toMatchObject({ accepted: false, reason: "equipment-is-taken" });
 });
 
+it("tells reasonOf which request was refused, because the same status means something else at another one", async () => {
+  const reasonOf = vi.fn(({ route }: { readonly route: string }) => (route === "POST /loans" ? "equipment-is-taken" : "period-is-too-long"));
+  const { api } = await apiThatSays(409, "Conflict", { reasonOf });
+  expect(await api.borrowEquipment(asked)).toMatchObject({ reason: "equipment-is-taken" });
+  expect(await api.extendLoan({ loanId: "l-1", until: "2026-03-12" })).toMatchObject({ reason: "period-is-too-long" });
+});
+
 it("writes an id so that it cannot lead to another address", async () => {
   const { api, seen } = await apiThatSays(200, loan);
   await api.extendLoan({ loanId: "../users/1", until: "2026-03-12" });

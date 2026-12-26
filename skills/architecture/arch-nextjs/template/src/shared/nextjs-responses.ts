@@ -67,7 +67,7 @@ type AnswerOf<Gives, Reason extends string> = [Reason] extends [never] ? Gives :
 
 type Api = Where & {
   /** The reason of a refusal. Give your own when the API does not say it as `reason`. */
-  readonly reasonOf?: (refusal: { readonly status: number; readonly body: unknown }) => string;
+  readonly reasonOf?: (refusal: { readonly route: string; readonly status: number; readonly body: unknown }) => string;
 };
 
 export type AskApi = ReturnType<typeof apiAt>;
@@ -86,7 +86,7 @@ export function apiAt({ reasonOf = ({ body }) => refusalIn(body).reason, ...wher
       if (!success) throw new Error(`"${route}" answered ${answer.status}, but not what \`gives\` says: ${error.message}`);
       return (refuses ? accept(data) : data) as AnswerOf<Gives, Reason>;
     }
-    const reason = refuses?.find((one) => one === reasonOf({ status: answer.status, body: answer.said }));
+    const reason = refuses?.find((one) => one === reasonOf({ route, status: answer.status, body: answer.said }));
     if (reason) return reject(reason, refusalIn(answer.said).details) as AnswerOf<Gives, Reason>;
     throw unexpected(route, answer);
   };

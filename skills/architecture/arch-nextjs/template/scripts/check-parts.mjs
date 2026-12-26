@@ -93,7 +93,7 @@ for (const file of [...PAGES, ...FEATURES].filter((name) => name.endsWith(".quer
   for (const node of sourceOf(file).statements.filter((one) => isExported(one) && (ts.isFunctionDeclaration(one) || ts.isVariableStatement(one)))) {
     const name = node.name?.text ?? node.declarationList.declarations[0].name.getText();
     const asks = /\bsignedIn\w*\(/.test(node.getText());
-    if (!asks && !/everybody/i.test(aboveOf(node))) say(file, node, `${name}: ask who is signed in, or say above it why everybody may see this`);
+    if (!asks && !/\b(every|any)(body|one)\b/i.test(aboveOf(node))) say(file, node, `${name}: ask who is signed in, or say above it why everybody may see this`);
   }
 }
 function valuesFrom({ importClause }) {
@@ -104,7 +104,7 @@ function valuesFrom({ importClause }) {
 }
 for (const file of [...PAGES, ...FEATURES].filter((name) => !/\.(queries|actions)\.ts$|\/route\.ts$/.test(name))) {
   for (const node of sourceOf(file).statements.filter((one) => ts.isImportDeclaration(one) && /^#hosts\/|\/hosts\//.test(one.moduleSpecifier.text))) {
-    for (const name of valuesFrom(node).filter((one) => !one.startsWith("signedIn"))) say(file, node, `ask ${name} in a <subject>.queries.ts or <subject>.actions.ts, which have to ask who is signed in`);
+    for (const name of valuesFrom(node).filter((one) => !one.startsWith("signedIn"))) say(file, node, `ask ${name} in a <subject>.queries.ts or <subject>.actions.ts, which have to ask who is signed in. Only what says who that is may be asked here, and its name begins with \`signedIn\``);
   }
 }
 
@@ -137,7 +137,7 @@ for (const file of everything) {
 }
 for (const { file, name, says } of SHARED.flatMap(partsOf)) if (!says) problems.push(`${file}: say in a comment /** … */ above ${name} when to use it: \`pnpm parts\` shows it`);
 for (const { file, name } of FEATURES.flatMap(partsOf)) {
-  if (!used.has(name) && !loadedLater.has(basename(file).replace(/\.tsx?$/, ""))) problems.push(`${file}: no other file uses ${name}: delete it, or only the word \`export\``);
+  if (!used.has(name) && !loadedLater.has(basename(file).replace(/\.tsx?$/, ""))) problems.push(`${file}: no other file uses ${name}: delete it, or take the word \`export\` away when its own file uses it`);
 }
 
 // 6. Made twice. A page is a list of sections, so two of them look alike and stay as they are

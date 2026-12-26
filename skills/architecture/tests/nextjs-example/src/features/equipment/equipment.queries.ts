@@ -13,13 +13,9 @@ export async function findEquipment(asked: { words: string; kind: string }) {
 
 /** Everybody may see it, as above. */
 export async function getEquipment(equipmentId: string) {
-  const shown = await showEquipment(equipmentId);
-  if (isRejected(shown)) notFound();
-  return shown.value;
-}
-
-async function showEquipment(equipmentId: string) {
   "use cache";
   cacheTag("equipment");
-  return equipmentModule().showEquipment({ equipmentId });
+  const shown = await equipmentModule().showEquipment({ equipmentId });
+  if (isRejected(shown)) notFound();
+  return shown.value;
 }

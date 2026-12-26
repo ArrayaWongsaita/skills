@@ -59,7 +59,7 @@ ALLOWED = {
     "src/mdx-components.tsx": "export function useMDXComponents() {\n  return {};\n}\n",
     f"{LOANS}/days-alike.tsx": DAYS.format("DaysOnLoan") + "\n// Why not DaysOnLoan: what is said about a repair will change, and a loan stays as it is.\n" + DAYS.format("DaysInRepair"),
     f"{LOANS}/days-counted.tsx": 'import { DaysInRepair, DaysOnLoan } from "./days-alike";\n\nexport const DAYS_COUNTED = [DaysInRepair, DaysOnLoan];\n',
-    f"{LOANS}/days.queries.ts": 'import "server-only";\nimport { loansModule } from "#hosts/nextjs-lending.host";\n\n// Why nobody is asked: everybody may know how many there are.\nexport const askForDays = () => loansModule();\n',
+    f"{LOANS}/days.queries.ts": 'import "server-only";\nimport { loansModule } from "#hosts/nextjs-lending.host";\n\n// Why nobody is asked: everybody may know how many there are.\nexport const askForDays = () => loansModule();\n\n/** Anyone may see the nights. */\nexport const askForNights = () => loansModule();\n\n/** The weeks, which everyone sees. */\nexport const askForWeeks = () => loansModule();\n',
     f"{LOANS}/loans-chart.tsx": '"use client";\n\nexport function LoansChart() {\n  return <p>chart</p>;\n}\n',
     f"{LOANS}/loans-chart-later.tsx": 'import dynamic from "next/dynamic";\n\nexport const LoansChart = dynamic(() => import("./loans-chart").then((file) => file.LoansChart));\n',
     f"{BLOCKS}/density.tsx": '"use client";\n\nimport { createContext } from "react";\n\nexport const Density = createContext("wide");\n',
@@ -122,6 +122,11 @@ PARTS = {
         'import { loansModule, signedInPersonId, type LoanView } from "#hosts/nextjs-lending.host";\nexport async function OddAsks() {\n  const loans: readonly LoanView[] = await loansModule().listLoans({ borrowerId: (await signedInPersonId()) ?? "" });\n  return <p>{loans.length}</p>;\n}\n',
         "1: ask loansModule in a <subject>.queries.ts or <subject>.actions.ts",
     ),
+    "a component that asks who is signed in under another name": (
+        f"{LOANS}/odd-who.tsx",
+        'import { currentPersonId } from "#hosts/nextjs-lending.host";\nexport async function OddWho() {\n  return <p>{await currentPersonId()}</p>;\n}\n',
+        "1: ask currentPersonId in a <subject>.queries.ts or <subject>.actions.ts, which have to ask who is signed in. Only what says who that is may be asked here, and its name begins with `signedIn`",
+    ),
     "a page that asks a module": (
         "src/app/odd-asks/page.tsx",
         'import * as host from "../../hosts/nextjs-lending.host";\nexport default function OddPage() {\n  return <p>{Object.keys(host.loansModule()).length}</p>;\n}\n',
@@ -135,7 +140,7 @@ PARTS = {
     "a second component with the same text": (f"{LOANS}/odd-twice.tsx", PRICES.format("OddPrices", "gap-2") + PRICES.format("OddCosts", "gap-4"), f"the same as OddPrices in {LOANS}/odd-twice.tsx. Make one of them, with props or `children` for what differs. When they change for different reasons, say why above OddCosts, with the name OddPrices"),
     "a page with the text of a component": ("src/app/odd-prices/page.tsx", "export default " + PRICES.format("OddPricesPage", "gap-2").removeprefix("export "), f"the same as OddPrices in {LOANS}/odd-twice.tsx. Make one of them"),
     "a shared part without a line": (f"{BLOCKS}/odd.tsx", odd("<p>odd</p>"), " say in a comment /** … */ above Odd when to use it: `pnpm parts` shows it"),
-    "a component that nobody uses": (f"{LOANS}/odd-lonely.tsx", odd("<p>odd</p>"), " no other file uses Odd: delete it, or only the word `export`"),
+    "a component that nobody uses": (f"{LOANS}/odd-lonely.tsx", odd("<p>odd</p>"), " no other file uses Odd: delete it, or take the word `export` away when its own file uses it"),
     "a component as an arrow function": (f"{LOANS}/odd-arrow.tsx", "export const OddArrow = () => <p>odd</p>;\n", "1: write it as `function OddArrow(…)`"),
     "a small one that stays in its file": (f"{LOANS}/odd-inner.tsx", "const Small = () => <p>odd</p>;\nexport function OddInner() {\n  return <Small />;\n}\n", "1: write it as `function Small(…)`"),
     "a component in memo": (f"{LOANS}/odd-memo.tsx", 'import { memo } from "react";\nexport const OddMemo = memo(function Odd() {\n  return <p>odd</p>;\n});\n', "2: write it as `function OddMemo(…)`"),
@@ -262,6 +267,9 @@ def test_the_list_shows_what_a_part_takes_and_when_to_use_it(example):
     assert "  TextAreaField { ...field }  Several lines of text." in lines
     assert "  useActionForm(schema, { startValues, action, onSaved })  Checks with the schema in the browser, sends to a Server Action, and shows at the fields what the action refused." in lines
     assert "  MyLoans" in lines
+    beside_a_page = lines[lines.index("src/app/") + 1 :]
+    assert beside_a_page[0] == "  WhoIsHere", "what stands beside a page is found too, and the pages themselves are not parts"
+    assert not re.search(r"^  \w+(Page|Layout)\b", out, re.MULTILINE)
     assert "  " + ", ".join(sorted(path.stem for path in (EXAMPLE / "src/shared/ui").iterdir())) in lines
 
 

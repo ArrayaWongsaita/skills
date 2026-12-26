@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import ts from "typescript";
 
-const FOLDERS = ["src/shared/blocks", "src/shared/form", "src/features"];
+const FOLDERS = ["src/shared/blocks", "src/shared/form", "src/features", "src/app"];
 const FROM_SHADCN = "src/shared/ui";
 
 /** The code in a folder, without its tests. */
@@ -31,10 +31,10 @@ function callOf({ name, parameters }) {
   return `${name.text} { ${names.join(", ")} }`;
 }
 
-/** The exported components and hooks of a file. */
+/** The components and hooks that a file exports by their names, so not the page itself. */
 export function partsOf(file) {
   return sourceOf(file)
-    .statements.filter((node) => ts.isFunctionDeclaration(node) && isExported(node) && /^([A-Z]|use[A-Z])/.test(node.name?.text ?? ""))
+    .statements.filter((node) => ts.isFunctionDeclaration(node) && isExported(node) && !isDefault(node) && /^([A-Z]|use[A-Z])/.test(node.name?.text ?? ""))
     .map((node) => ({ file, name: node.name.text, call: callOf(node), says: docOf(node) }));
 }
 
