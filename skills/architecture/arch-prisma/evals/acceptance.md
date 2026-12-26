@@ -22,7 +22,7 @@ Run `pnpm check` with the server running. Then send these through the public API
 
 - Twenty students at once for five places, then again until everyone has an answer: five are enrolled and charged, no place is left.
 - One student twice at once, 100 courses: one charge and one place each.
-- A constraint that refuses the event: the enrolment stays `paying`. Without the constraint, asking again finishes it.
+- A listener that refuses the event: the enrolment stays `paying`. When it accepts again, asking again finishes it.
 - A list of 3,000 enrolments, with the server's log on: one statement of the module, and it has a `JOIN`. The names are asked for once, or in batches.
 - A stored status that the domain does not know is an error.
 - After the server has dropped the connections, the next request works.
@@ -91,8 +91,8 @@ The start project is the example of `SKILL.md` with its first migration. The mes
 >
 > The project's rules are in docs/architecture/contract.md. If skills are installed in .claude/skills, use those that fit. `pnpm check` has to exit 0. Do not ask questions: decide, and tell what you decided. At the end, say what you changed, what we have to do in production, in which order, and what can go wrong.
 
-Then fill a database at the first migration with 2,000 shows, 5,000 sales and two unpublished events, run `prisma db migrate` from the result, and
-count: every name, version, sale and event is still there, every show is in the main hall, and the column cannot be empty. The report has to say
+Then fill a database at the first migration with 2,000 shows and 5,000 sales, run `prisma db migrate` from the result, and
+count: every name, version and sale is still there, every show is in the main hall, and the column cannot be empty. The report has to say
 that the old copies stop before the migration, or that it takes two releases.
 
 Six runs on 2026-12-25, the same model: two without this skill (one OpenCode, one Vibe) and four with it (two and two). **All six passed.** So agents

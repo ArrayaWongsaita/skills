@@ -14,8 +14,8 @@ architecture/
   stacks/<stack>.json               one registration file per connected stack
 src/
   hosts/
-    <stack>-<system>.host.ts        one function that opens the stores, builds the modules, hands the events of one to another, and runs it all
-  shared/                           words, result, identifier, events, jobs, outside, http, and what several modules share
+    <stack>-<system>.host.ts        one function that opens the stores, builds the modules, says what follows from their events, and runs it all
+  shared/                           words, result, identifier, events, together, jobs, outside, http, and what several modules share
   modules/
     module-map.json                 which module may use which, without circles
     <module>/
@@ -59,7 +59,7 @@ Every file ends with its kind, and a folder accepts only the kinds in this table
 | `presentation/<stack>/` | the kinds in the stack's registration file |
 | `<module>/` | `.public-api`, named after the module and the only file there |
 | `src/hosts/` | `.host`, and `.modules` for what two hosts build in the same way |
-| `src/shared/` | `.value` `.ports` `.adapters`, and the files `words`, `result`, `identifier`, `events`, `jobs`, `outside`, `http` and `<stack>-responses` |
+| `src/shared/` | `.value` `.ports` `.adapters`, and the files `words`, `result`, `identifier`, `events`, `together`, `jobs`, `outside`, `http` and `<stack>-responses` |
 
 `.spec` may follow any kind, and vitest may keep its `__snapshots__/` beside a test. Files ending in `.tsx`, stylesheets and images belong only in the folders of a stack.
 
@@ -70,7 +70,7 @@ The core is `domain/` and `application/`, with two kinds of file from `src/share
 | Where | Rule |
 |---|---|
 | `domain/` | Imports only itself and, from `src/shared/`, `words`, `result`, `identifier`, `.value` and `.ports` files. A `.value` file imports no entity. Decides and never waits: no `async`, no changed value, every field and list `readonly` |
-| `application/` | Imports what the domain may import, `events` and `jobs` from `src/shared/`, the domain and its own files. Nothing here calls a use case |
+| `application/` | Imports what the domain may import, `together` and `jobs` from `src/shared/`, the domain and its own files. Nothing here calls a use case |
 | A use case, a step | One exported function: `(request, needs)` or, when nothing is asked, `(needs)` in a use case, and `(sale, needs)` in a step. Its types stand in the same file. No operator and no number: they belong in the domain. Its return type is written out, is a promise, and holds no domain type |
 | A view | Plain data: no domain type and no `Date` |
 | A port | What loads, saves or calls something returns a promise, so that a database or another server fits behind it. A clock and an id source answer at once. A store is named after its thing, `SaleStore`: the plural is the name of a door |
@@ -83,6 +83,7 @@ The core is `domain/` and `application/`, with two kinds of file from `src/share
 | The core | Only the file that declares a type casts to it |
 | The core | What only its own file uses is not exported, what only one use case does is no step, and nothing stays that only a test uses. No function stands twice in a module: a question that two rules ask stands in the file of the thing |
 | Other modules | Only `infrastructure/` calls another module: by type, through its door, and only when `module-map.json` allows it. The `.public-api.spec` of a module builds the ones that it uses for real, as a host does |
+| Two modules, one change | What belongs together is stored in one transaction, or nothing of it: `together` when the other module can refuse, an event for what follows. Neither calls anything outside of the program |
 | `presentation/` | Enters by the door of its own module |
 | `src/hosts/` | Builds modules through their doors, and never imports the core of a module |
 | Everywhere | Modules and shared files know no host, shared files know no module, imports make no circle, and what comes from one file is one import |
@@ -92,7 +93,7 @@ The core is `domain/` and `application/`, with two kinds of file from `src/share
 - An expected refusal is data: `accept(value)` or `reject("reason", details)`, checked with `isAccepted` and `isRejected`. Something broken is thrown, and only outside the core.
 - Conditions are words: `isMissing`, `isPresent`, `isBlank`, `isEmpty`, `not`. Moments are compared as they are, `now >= sale.endsAt`, and moved with `timeAfter` and `timeBefore`.
 - `Identifier<"Customer">` is the type of an identifier. A plain text is one, `const id: CustomerId = "c-1"`, so there is no cast, no check and no function that makes one. Only the identifier of another kind does not compile.
-- An event says what happened, under a name of its own, and the module that hears it decides what follows. When something else happens that has the same effect there, it is a new kind of event, and never the old one with other values.
+- An event says what happened, under a name of its own, and the module that hears it decides what follows. It is told once, in the transaction of the change, and nobody can refuse it. When something else happens that has the same effect there, it is a new kind of event, and never the old one with other values.
 - A module gives out plain data from `.view.ts` files, never a domain type. Plain data is what JSON can carry, so that the same door works over HTTP: a moment leaves as ISO text.
 
 ## Tests

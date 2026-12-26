@@ -179,7 +179,7 @@ IMPORTS = {
     "domain uses the HTTP helpers": (
         f"{ORDERING}/domain/i.rule.ts", USES.format("textFrom", "#shared/http"), "domain-knows-only-domain"),
     "domain tells an event": (
-        f"{ORDERING}/domain/j.rule.ts", USES.format("publishEvents", "#shared/events"), "domain-knows-only-domain"),
+        f"{ORDERING}/domain/j.rule.ts", USES.format("tell", "#shared/events"), "domain-knows-only-domain"),
     "domain does the work of a job": (
         f"{ORDERING}/domain/k.rule.ts", USES.format("forEachInTurn", "#shared/jobs"), "domain-knows-only-domain"),
     "a rule uses an example of the tests": (
@@ -197,6 +197,8 @@ IMPORTS = {
         f"{ORDERING}/application/e.use-case.ts", USES.format("textFrom", "#shared/http"), "application-knows-only-domain-and-ports"),
     "use case asks a service outside": (
         f"{ORDERING}/application/f.use-case.ts", USES.format("askOutside", "#shared/outside"), "application-knows-only-domain-and-ports"),
+    "use case tells an event by itself": (
+        f"{ORDERING}/application/g.use-case.ts", USES.format("tell", "#shared/events"), "application-knows-only-domain-and-ports"),
     "use case calls a use case": (
         f"{ORDERING}/application/c.use-case.ts", USES.format("buyProduct", "./buy-product.use-case"), "use-cases-do-not-call-each-other"),
     "step calls a use case": (
@@ -267,7 +269,7 @@ ALLOWED_IMPORTS = {
     f"{ORDERING}/application/job.use-case.ts": USES.format("forEachInTurn", "#shared/jobs"),
     f"{ORDERING}/application/finish.step.ts": USES.format("accept", "#shared/result"),
     f"{ORDERING}/application/start.use-case.ts": USES.format("used", "./finish.step"),
-    f"{ORDERING}/application/event.use-case.ts": USES.format("publishEvents", "#shared/events"),
+    f"{ORDERING}/application/both.use-case.ts": USES_TYPE.format("Together", "#shared/together"),
     f"{ORDERING}/domain/probe.rule.spec.ts": """import { randomUUID } from "node:crypto";
 import { inMemoryOrders } from "../infrastructure/in-memory/orders.adapter";
 
@@ -604,17 +606,28 @@ REWARDS = Path(__file__).parent / "rewards-module"
 REWARDS_MODULE = {f"src/modules/rewards/{file.relative_to(REWARDS)}": file.read_text(encoding="utf-8") for file in REWARDS.rglob("*.ts")}
 
 
-def connected_modules():
-    """The lines of arch-application that connect the two modules stand in the function of a host, so they have no path."""
-    lines, = re.findall(r"```typescript\n(const rewards = .*?)```", (ARCH_DIR / "arch-application/SKILL.md").read_text(encoding="utf-8"), re.DOTALL)
-    return {"src/hosts/box-office.modules.ts": f"""import {{ createRewards }} from "#modules/rewards/rewards.public-api";
-import {{ createTickets }} from "#modules/tickets/tickets.public-api";
+def two_modules_one_change():
+    """The lines of arch-application on `together` stand in a use case, so they have no path."""
+    text = (ARCH_DIR / "arch-application/SKILL.md").read_text(encoding="utf-8")
+    together, = re.findall(r"as `(Together<.*?>)` from `#shared/together`", text)
+    lines, = re.findall(r"```typescript\n(const reserved = await together.*?)```", text, re.DOTALL)
+    return {f"{TICKETS}/application/reserve-with-voucher.use-case.ts": f"""import {{ accept, isRejected, type Result }} from "#shared/result";
+import type {{ Together }} from "#shared/together";
+import type {{ BuyerAtShow, BuyerId, SaleChange, ShowId }} from "../domain/sale.entity";
+import type {{ SaleStore }} from "./tickets.ports";
 
-type Parts = Omit<Parameters<typeof createTickets>[0], "listeners"> & Parameters<typeof createRewards>[0];
+type Reserved = SaleChange & {{ readonly vouchersToUse: readonly string[] }};
+type Vouchers = {{ useVouchers(asked: {{ readonly codes: readonly string[] }}): Promise<Result<void, "voucher-is-used">> }};
+export type ReserveRequest = {{ readonly showId: ShowId; readonly buyerId: BuyerId; readonly codes: readonly string[] }};
+export type ReserveNeeds = {{ readonly together: {together} }};
 
-export function createBoxOffice({{ points, sales, payments, ids }}: Parts) {{
-{lines}return {{ rewards, tickets }};
+export async function reserveWithVoucher(asked: ReserveRequest, {{ together }}: ReserveNeeds): Promise<Result<{{ readonly saleId: string }}, "show-is-sold-out" | "voucher-is-used">> {{
+const {{ showId, buyerId }} = asked;
+{lines}if (isRejected(reserved)) return reserved;
+return accept({{ saleId: reserved.value.sale.id }});
 }}
+
+declare function seatReserved(asked: ReserveRequest, found: BuyerAtShow): Result<Reserved, "show-is-sold-out">;
 """}
 
 
@@ -949,24 +962,27 @@ def test_an_identifier_takes_any_text_but_not_the_identifier_of_another_kind(tmp
     assert re.findall(r"^(\S+?)\((\d+),", out, re.MULTILINE) == [(ids, "8"), (ids, "9"), (ids, "10")], out + err
 
 
-def test_a_kind_of_event_without_a_line_among_the_listeners_does_not_compile(tmp_path):
+def test_a_forgotten_kind_of_event_and_a_listener_that_can_refuse_do_not_compile(tmp_path):
     events = "src/hosts/events.modules.ts"
     lines = [
         'import type { ListenersOf } from "#shared/events";',
         'type Placed = { readonly name: "order-placed"; readonly orderId: string };',
         'type Cancelled = { readonly name: "order-cancelled"; readonly reason: string };',
-        "const placed = async ({ orderId }: Placed) => orderId;",
-        "const cancelled = async ({ reason }: Cancelled) => reason;",
+        "const placed = async (event: Placed): Promise<void> => console.log(event.orderId);",
+        "const cancelled = async (event: Cancelled): Promise<void> => console.log(event.reason);",
         "export const complete: ListenersOf<Placed | Cancelled> = {",
-        '  "order-placed": placed, "order-cancelled": cancelled };',
+        '  "order-placed": [placed, placed], "order-cancelled": [] };',
         "export const forgotten: ListenersOf<Placed | Cancelled> = {",
-        '  "order-placed": placed };',
+        '  "order-placed": [placed] };',
         "export const mixedUp: ListenersOf<Placed | Cancelled> = {",
-        '  "order-placed": cancelled, "order-cancelled": cancelled };',
+        '  "order-placed": [cancelled], "order-cancelled": [cancelled] };',
+        "export const refusing: ListenersOf<Placed | Cancelled> = {",
+        '  "order-placed": [async () => reject("is-full")], "order-cancelled": [] };',
+        'import { reject } from "#shared/result";',
     ]
     root = make_project(tmp_path / "project", {events: "\n".join(lines) + "\n"})
     _, out, err = run(root, "node_modules/.bin/tsc", "--noEmit", "--pretty", "false")
-    assert re.findall(r"^(\S+?)\((\d+),", out, re.MULTILINE) == [(events, "8"), (events, "11")], out + err
+    assert re.findall(r"^(\S+?)\((\d+),", out, re.MULTILINE) == [(events, "8"), (events, "11"), (events, "13")], out + err
 
 
 def test_the_domain_example_compiles_and_the_mistakes_it_prevents_do_not(tmp_path):
@@ -994,11 +1010,19 @@ def test_the_domain_example_does_what_the_skill_says(tmp_path):
 
 
 def test_the_application_example_passes_the_check_and_survives_clashes_and_breakdowns(tmp_path):
-    modules = json.loads((SAMPLE / MODULE_MAP).read_text(encoding="utf-8")) | {"tickets": [], "rewards": []}
-    tests = {f"{TICKETS}/tickets.public-api.spec.ts": "application-example.spec.ts", "test/box-office.spec.ts": "box-office.spec.ts"}
-    files = {MODULE_MAP: json.dumps(modules)} | {path: (Path(__file__).parent / name).read_text(encoding="utf-8") for path, name in tests.items()}
-    code, out, err = run(make_project(tmp_path / "project", APPLICATION_EXAMPLE | REST_OF_THE_APPLICATION_EXAMPLE | REWARDS_MODULE | connected_modules() | files), "pnpm", "run", "--silent", "check")
+    modules = json.loads((SAMPLE / MODULE_MAP).read_text(encoding="utf-8")) | {"tickets": []}
+    spec = (Path(__file__).parent / "application-example.spec.ts").read_text(encoding="utf-8")
+    files = {MODULE_MAP: json.dumps(modules), f"{TICKETS}/tickets.public-api.spec.ts": spec}
+    code, out, err = run(make_project(tmp_path / "project", APPLICATION_EXAMPLE | REST_OF_THE_APPLICATION_EXAMPLE | files), "pnpm", "run", "--silent", "check")
     assert code == 0, out + err
+
+
+def test_the_lines_on_two_modules_compile_and_keep_the_rules(tmp_path):
+    modules = json.loads((SAMPLE / MODULE_MAP).read_text(encoding="utf-8")) | {"tickets": []}
+    root = make_project(tmp_path / "project", APPLICATION_EXAMPLE | REST_OF_THE_APPLICATION_EXAMPLE | two_modules_one_change() | {MODULE_MAP: json.dumps(modules)})
+    for command in (["tsc", "--noEmit"], ["depcruise", "src", "--config", ".dependency-cruiser.cjs"], ["eslint", f"{TICKETS}/application"]):
+        code, out, err = run(root, f"node_modules/.bin/{command[0]}", *command[1:])
+        assert code == 0, out + err
 
 
 def test_the_tests_of_a_skill_installed_in_the_project_do_not_run(tmp_path):

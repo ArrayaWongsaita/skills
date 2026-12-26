@@ -1,16 +1,15 @@
-import { aloneWith, type Database } from "../../../../prisma/database";
+import { aloneWith, type Database, type Transaction } from "../../../../prisma/database";
 import type { PointStore } from "../../application/rewards.ports";
 
-export function prismaPoints(database: Database): PointStore {
+export function prismaPoints(database: Database | Transaction): PointStore {
   return {
-    async pointsOf(customerId) {
-      const credits = await database.orm.rewards.Credit.where({ customerId }).all();
-      return credits.reduce((sum, { points }) => sum + points, 0);
-    },
-    addOnce: (reference, customerId, points) =>
-      aloneWith(database, [reference], async (transaction) => {
-        const { Credit } = transaction.orm.rewards;
-        if ((await Credit.where({ reference }).first()) === null) await Credit.create({ reference, customerId, points });
+    pointsOf: async (customerId) => (await database.orm.rewards.Account.first({ customerId }))?.points ?? 0,
+    add: (customerId, points) =>
+      aloneWith(database, [customerId], async (transaction) => {
+        const { Account } = transaction.orm.rewards;
+        const found = await Account.first({ customerId });
+        const account = { customerId, points: (found?.points ?? 0) + points };
+        await Account.upsert({ create: account, update: account });
       }),
   };
 }

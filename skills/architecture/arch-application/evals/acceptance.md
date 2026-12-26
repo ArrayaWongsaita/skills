@@ -53,7 +53,7 @@ must be unchanged. Then send these through the module's public API, with the sto
   nothing.
 - **`enrolment`, `rewards`:** a refusal gives back what was held.
 - **`enrolment`, `rewards`:** a second request after success is refused, as the task says.
-- **`enrolment`, `rewards`:** publishing breaks. The event goes out later. The report names the jobs of the host.
+- **`enrolment`, `rewards`:** a listener breaks. Nothing of that change is stored, and the next try brings both. The report names the jobs of the host.
 - **`wallet`:** no added status, list, event or job.
 
 ## Results without the skill

@@ -1,6 +1,6 @@
 ---
 name: arch-application
-description: Use when a module of an architecture project gets its first use case, store, job or event, or one unlike those that it has, such as one request that saves several things, a limit that two requests can reach at once, a call to a payment service, an outside API or another module, or something that ends only because time passes.
+description: Use when a module of an architecture project gets its first use case, store, job or event, or one unlike those that it has, such as one request that saves several things, also in two modules, a limit that two requests can reach at once, a call to a payment service or an outside API, or something that ends only because time passes.
 ---
 
 # Application
@@ -22,8 +22,8 @@ Write down each step that changes something or calls something outside, and what
 Then answer:
 
 - **What makes two requests the same?** Something that is already in them, such as this buyer and this show, or an id that the caller makes and sends along. By it the next try finds what the first one left. When that was made with other data, such as another amount or quantity, refuse with a reason of its own: its answer would be wrong for this request. When a second request may just as well be a new one, such as sending the same amount again, say so in the report.
-- **What does the decision depend on?** The show for its seats, the student for a limit of three courses. Step 2 needs these names.
-- **Who comes back** when the caller does not, and until when? A booking that is still `paying` when its hour is over must not be charged any more. (step 4)
+- **What does the decision depend on?** The show for its seats, the student for a limit of three courses. Section 2 needs these names.
+- **Who comes back** when the caller does not, and until when? A booking that is still `paying` when its hour is over must not end as `paid`. (section 5)
 
 ## 2. One decision, one change
 
@@ -35,7 +35,7 @@ const reserved = await sales.change({ showId, buyerId }, (found) => seatReserved
 
 - **The first part names what the decision depends on.** Requests with a name in common wait for each other, so each one decides on what the one before it has saved. Every limit has its own name: with places per course and three courses per student, an enrolment names the course and the student.
 - **`found` is what is stored about these names now.** The decision relies on nothing else that can change, and least of all on what the use case has read before. A count behind a limit includes the unfinished ones. A list in it has no order: who is first is a rule of the domain, by a moment or a number that is stored.
-- **The decision is a function of the domain.** It gives back the whole change, or a refusal and nothing is saved. It cannot wait, so no payment and no other module is called while other requests are waiting.
+- **The decision is a function of the domain.** It gives back the whole change, or a refusal and nothing is saved. It cannot wait, so no payment is made while other requests are waiting.
 - **All decisions of a module save in the same way:** a change lists the things as they are afterwards, the ids of those that are gone, and the events. So two functions are mostly enough: `change` for what begins, with all that it depends on, and `changeSale` for what goes on with one sale. A new use case then brings a function of the domain and its steps, and the store stays as it is.
 - **No name in the first part is optional.** A list that nobody has loaded looks empty, and a taken seat looks free. A decision that has other names, such as one about all sales of a show, gets a function of its own beside `change`, with its own `found` and the same way to save.
 - Two `change` calls for one decision are a fault: the process can stop between them.
@@ -45,15 +45,55 @@ What nobody competes for, such as a new show, needs no decision: the store has a
 
 A module with a database has no second store in memory: that one would repeat every query, and its tests pass where the database refuses. Only a module without a database keeps its data in memory, and its `change` finds, decides and saves without an `await` in between.
 
-## 3. An outside step stands between two changes
+## 3. Two modules, one change
 
-A payment service, an outside API and another module are all outside: they cannot be saved together with your own data, and another module can become a server of its own.
+All modules of a program share one database. What belongs together is stored in one transaction, also when it lies in two modules: then nothing has to be remembered, repaired or given back. A module that is to run as a program of its own is outside, as in section 4.
 
-1. **Save the intent.** It is the thing itself with a status such as `paying`, and no second thing with a type and a table of its own. It already takes what is needed: the seat, the piece in stock.
+| The other module | Connect it by |
+|---|---|
+| tells what may be a moment old, such as a price | a call through a port, before the change |
+| has to agree, because it changes too or because something there must still hold, such as the voucher that pays for a seat | `together`. It decides in a `change` of its own, and can refuse |
+| does what follows, such as points for a sale | an event. It cannot refuse |
+
+**`together`** stands among the needs, as `Together<{ readonly sales: SaleStore; readonly vouchers: Vouchers }>` from `#shared/together`. It hands out both on one transaction. When one of them refuses or breaks, nothing is stored:
+
+```typescript
+const reserved = await together(async ({ sales, vouchers }) => {
+  const changed = await sales.change({ showId, buyerId }, (found) => seatReserved(asked, found));
+  if (isRejected(changed)) return changed;
+  const used = await vouchers.useVouchers({ codes: changed.value.vouchersToUse });
+  if (isRejected(used)) return used;
+  return changed;
+});
+```
+
+- **The decision says what the other module has to do,** here with the list `vouchersToUse`. It is empty when an earlier try of the same request has left the sale.
+- **First your own store, then the other module,** everywhere in this order. Of two that wait for each other all the same, PostgreSQL ends one, and all of it runs again.
+- So use only what `together` hands out there, one call after another, and nothing that is outside of the program.
+
+**An event** says what happened, and the decision brings it as a part of the change. The store tells it to the listeners in the same transaction, so what follows is stored with the change, once, or neither is. The two modules do not know each other. The host has a line for each kind of event and does not compile without it, so what follows from what is read in one place:
+
+```typescript
+const rewardsOn = (source: Database | Transaction) => createRewards({ points: prismaPoints(source) });
+const salesOn = (source: Database | Transaction) =>
+  prismaSales(source, (transaction) => ({
+    "seat-sold": [({ buyerId }) => rewardsOn(transaction).addPoints({ customerId: buyerId })],
+  }));
+```
+
+- An event is plain data: an id is a `string`, and a moment is ISO text.
+- **What a listener calls gives nothing back,** `Promise<void>`, and one that can refuse does not compile: the sale may be paid already, and nobody hears the refusal. What cannot be done, such as a mail to a person without an address, is stored for somebody to see.
+- A listener only stores. A mail that has to go out waits in a table of its module, and a job of that module sends it (section 4).
+
+## 4. An outside step stands between two changes
+
+A payment service or another program cannot take part in your transaction.
+
+1. **Save the intent.** It is the thing itself with a status such as `paying`, and no second thing with a type and a table of its own. It already takes what is needed: the seat, or with `together` the pieces in another module.
 2. **Call,** with the id of the intent as the reference.
-3. **Save the outcome,** decided on what is stored by then. A job or a second request may have been faster: then nothing changes, and everyone gets the stored outcome. After a refusal the sale is `declined` and takes no seat any more. It is not deleted: the same request may be under way a second time, get what the first one was refused, and pay for something that is gone.
+3. **Save the outcome,** decided on what is stored by then. A job or a second request may have been faster: then nothing changes, and everyone gets the stored outcome. After a refusal the sale is `declined` and takes no seat any more, and what another module holds for it goes back by an event of this change. It is not deleted: the same request may be under way a second time, get what the first one was refused, and pay for something that is gone.
 
-Never call first and save afterwards. When there are several outside steps, each has its own status. A call that only reads needs no intent.
+Never call first and save afterwards. A call that only reads needs no intent. **Several outside steps** are taken one at a time: each has a status of its own, and its outcome, also a refusal, is saved before the next one begins.
 
 **Check what the outside does with a reference that it already knows,** in the task, its documentation or its code. Asking again is safe only when it does nothing twice, also while the first call is still open, because a job does not see that somebody is waiting for it. The comment on the port makes this promise. When it does not promise that, ask it what became of the reference before you call again. When it cannot tell either, no job may repeat the call: list the open ones for a person, and say so in the report.
 
@@ -149,14 +189,13 @@ function seatSold({ id, showId, buyerId }: Sale): SeatSold {
 
 ```typescript
 // application/tickets.ports.ts
-import type { ListenersOf, Outbox } from "#shared/events";
 import type { Result } from "#shared/result";
-import type { BuyerAtShow, BuyerId, PayingSale, ReceiptNumber, Sale, SaleChange, SaleId, ShowId, TicketsEvent } from "../domain/sale.entity";
+import type { BuyerAtShow, BuyerId, PayingSale, ReceiptNumber, Sale, SaleChange, SaleId, ShowId } from "../domain/sale.entity";
 import type { ChargeRejection } from "../domain/sale-settled.rule";
 
-export type SaleStore = Outbox<TicketsEvent> & {
+export type SaleStore = {
   /**
-   * Finds what is stored about the show and the buyer, and saves what `decide` accepts, whole or not at all.
+   * Finds what is stored about the show and the buyer, saves what `decide` accepts, and tells the listeners its events: all of it or nothing.
    * Until then every other request about the same show or the same buyer waits.
    */
   change<Decision extends Result<SaleChange, string>>(about: { readonly showId: ShowId; readonly buyerId: BuyerId }, decide: (found: BuyerAtShow) => Decision): Promise<Decision>;
@@ -172,7 +211,7 @@ export type Payments = {
 
 export type SaleIds = { nextSaleId(): SaleId };
 
-export type TicketsNeeds = { readonly sales: SaleStore; readonly payments: Payments; readonly listeners: ListenersOf<TicketsEvent>; readonly ids: SaleIds };
+export type TicketsNeeds = { readonly sales: SaleStore; readonly payments: Payments; readonly ids: SaleIds };
 ```
 
 ```typescript
@@ -283,7 +322,6 @@ The door has one line for each use case, also for a job, and under the same name
 
 ```typescript
 // tickets.public-api.ts
-import { publishEvents } from "#shared/events";
 import { buySeat, type BuySeatRequest } from "./application/buy-seat.use-case";
 import { finishOpenSales } from "./application/finish-open-sales.use-case";
 import type { TicketsNeeds } from "./application/tickets.ports";
@@ -294,14 +332,13 @@ export function createTickets(needs: TicketsNeeds) {
   return {
     buySeat: (request: BuySeatRequest) => buySeat(request, needs),
     finishOpenSales: () => finishOpenSales(needs),
-    publishEvents: () => publishEvents(needs.sales, needs.listeners),
   };
 }
 ```
 
 `seatReserved` goes on with the sale that an earlier try left, so `buySeat` can be asked again after any breakdown, and twice at once. A sale that is already paid gives its first answer here, because the box office has no rule against asking twice. When the task has one, such as once per customer or not enrolled yet, the domain refuses a finished one with that reason, with its id and receipt in the details, and only an unfinished one goes on.
 
-## 4. Somebody has to come back
+## 5. Somebody has to come back
 
 A sale without an answer holds its seat until someone asks again, and the buyer may never do that. So a job of the host calls `finishOpenSales`, which goes on with every sale that the store lists as unfinished; one that fails does not hold up the others. It calls `finishSale` and never `buySeat`: when the sale was declined a moment ago, that would start a new one and charge a buyer who did not ask.
 
@@ -313,39 +350,6 @@ What time ends by itself, such as a copy that is kept until noon, needs a job to
 
 A moment that somebody has to hear of, such as a loan that becomes late or a visit that is over, goes the same way. The job lists what has reached it and was not told yet, and the decision marks the thing as told, in a field `toldAt: Date | null` and not in a status of its own, and brings the event, in one change. So it is told once, however often the job runs and on however many copies of the program.
 
-## 5. An event is part of the change
-
-An event that is published after the change is lost when publishing breaks, and the next try finds the work done. So the store is an `Outbox` too: it keeps the events of a change together with it, and `publishEvents` from `src/shared/events.ts` sends all of them in their order, whatever their kind.
-
-A new kind of event is one more type in `TicketsEvent` and one more line among the listeners of the host, without which it does not compile. The store and the job stay as they are. An event leaves the module, so it is plain data: an id is a `string`, and a moment is ISO text.
-
-An event can go out twice, when marking it breaks. The receiver knows it by its name and `saleId`, so the same name must not come twice for one sale; otherwise give each event an id of its own. A job of the host calls `publishEvents`; no use case publishes. One event that always fails holds up all later ones: when that can happen, the adapter puts it aside for a person.
-
-### Connect it to another module
-
-| The other module | Connect it by |
-|---|---|
-| gives something that this use case needs for its answer or its decision, such as a price | a call through a port (step 3 when it changes something) |
-| does something that follows from what happened, and may do it a moment later, such as points for a sale | an event |
-
-By event, neither module knows the other. The function of the host that builds the modules has one line for each kind of event, so what follows from what is read in one place:
-
-```typescript
-const rewards = createRewards({ points });
-const tickets = createTickets({
-  sales,
-  payments,
-  ids,
-  listeners: {
-    "seat-sold": ({ saleId, buyerId }) => rewards.addPoints({ reference: saleId, customerId: buyerId }),
-  },
-});
-```
-
-- The receiver remembers the reference together with its change. The same one again is accepted and changes nothing.
-- The line hands the event on and returns the answer; what to do with it is for the receiver. After an answer that is a refusal the event stays, and goes out again.
-- Two receivers of one event stand in one line, with `Promise.all([…, …])`. When one of them fails, both get the event again.
-
 ## 6. Tests and the report
 
 `<module>.public-api.spec.ts` runs on the store that the program uses, with the stand-in for what is outside. Another module that it uses is built for real, as the host does it. It has these tests and no others, because the domain has shown what it refuses, and the adapter what it finds:
@@ -355,7 +359,7 @@ const tickets = createTickets({
 - A call without an answer: what was taken stays taken, and the job finishes it.
 - A refusal, while the job runs: what was taken is free again, and nothing new was started.
 - What time has ended, asked for before a job has come by.
-- A listener that throws: the event goes out later.
+- A listener that fails, or the other module that refuses: nothing is stored, and the next try brings both.
 
 End your final report with this part, next to the one that `arch-domain` asks for. When there is nothing to list, write "none":
 

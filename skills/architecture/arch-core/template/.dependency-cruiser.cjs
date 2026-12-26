@@ -6,7 +6,7 @@ const FROM = "^src/modules/([^/]+)";
 const TESTS = "\\.(spec|examples)\\.tsx?$";
 const TESTS_OF_A_DOOR = "\\.public-api\\.spec\\.ts$";
 const PLAIN_SHARED = "^src/shared/(words|result|identifier|[^/]+\\.value)\\.ts$";
-const EVENTS_AND_JOBS = "^src/shared/(events|jobs)\\.ts$";
+const TOGETHER_AND_JOBS = "^src/shared/(together|jobs)\\.ts$";
 const SHARED_PORTS = "^src/shared/[^/]+\\.ports\\.ts$";
 
 const forbid = (name, comment, from, to) => ({ name, comment, severity: "error", from, to });
@@ -19,11 +19,11 @@ const coreRules = [
   forbid("values-know-no-entity", "Give the value only what it needs, or move this to a rule.",
     { path: "\\.value\\.ts$" }, { path: "\\.entity\\.ts$" }),
   forbid("application-knows-only-domain-and-ports", "Describe what the use case needs in <module>.ports.ts. An adapter in infrastructure/ provides it.",
-    outsideTests(`${FROM}/application/`), { pathNot: [`${OWN}/(application|domain)/`, PLAIN_SHARED, SHARED_PORTS, EVENTS_AND_JOBS] }),
+    outsideTests(`${FROM}/application/`), { pathNot: [`${OWN}/(application|domain)/`, PLAIN_SHARED, SHARED_PORTS, TOGETHER_AND_JOBS] }),
   forbid("use-cases-do-not-call-each-other", "What both do with a stored thing is a .step. A decision that both need is a .rule in domain/.",
     { path: "\\.(use-case|step)\\.ts$" }, { path: "\\.use-case\\.ts$", dependencyTypesNot: ["type-only"] }),
   forbid("public-api-shows-only-the-application", "Show a view from application/ instead of a domain type.",
-    outsideTests(`${FROM}/[^/]+\\.public-api\\.ts$`), { pathNot: [`${OWN}/application/`, PLAIN_SHARED, EVENTS_AND_JOBS] }),
+    outsideTests(`${FROM}/[^/]+\\.public-api\\.ts$`), { pathNot: [`${OWN}/application/`, PLAIN_SHARED] }),
 ];
 
 const moduleRules = [

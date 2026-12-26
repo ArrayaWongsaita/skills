@@ -1,6 +1,8 @@
 import postgres from "@prisma/orm-postgres/runtime";
 import { contractFromJson } from "@prisma/orm-postgres/static";
 import type pg from "pg";
+import { isAccepted, type Result } from "#shared/result";
+import type { Together } from "#shared/together";
 import type { Contract } from "./contract.d";
 import contractJson from "./contract.json" with { type: "json" };
 
@@ -22,12 +24,30 @@ export async function ping(database: Database): Promise<void> {
   await database.execute(database.raw.sql`select 1`.affectedCount().build());
 }
 
+/** Hands out what `partsOn` builds on one transaction. When the work refuses or throws, nothing of it is stored. */
+export function allOrNothing<Parts>(source: Database | Transaction, partsOn: (transaction: Transaction) => Parts): Together<Parts> {
+  return async <Answer extends Result<unknown, string>>(work: (parts: Parts) => Promise<Answer>) => {
+    let refused: Answer | undefined;
+    try {
+      return await inTransaction(source, async (transaction) => {
+        const answer = await work(partsOn(transaction));
+        if (isAccepted(answer)) return answer;
+        refused = answer;
+        throw new Error("Refused, so nothing is stored");
+      });
+    } catch (error) {
+      if (refused === undefined) throw error;
+      return refused;
+    }
+  };
+}
+
 /**
- * Runs `work` in one transaction. Another call that has a name in common waits until it has ended, also in another copy of
- * the program. When `work` throws, nothing of it is stored.
+ * Runs `work` in one transaction, or as a part of the one that it is given. Another call that has a name in common waits
+ * until that has ended, also in another copy of the program. When `work` throws, nothing of it is stored.
  */
-export async function aloneWith<Answer>(database: Database, names: readonly string[], work: (transaction: Transaction) => Promise<Answer>): Promise<Answer> {
-  return database.transaction(async (transaction) => {
+export async function aloneWith<Answer>(source: Database | Transaction, names: readonly string[], work: (transaction: Transaction) => Promise<Answer>): Promise<Answer> {
+  return inTransaction(source, async (transaction) => {
     // Why: a machine that dies in the middle must not keep the names for hours.
     await run(transaction, transaction.raw.sql`select set_config('idle_in_transaction_session_timeout', '10s', true)`);
     // Why: everyone takes the names in the same order, so that no two wait for each other.
@@ -37,6 +57,23 @@ export async function aloneWith<Answer>(database: Database, names: readonly stri
     await run(transaction, transaction.raw.sql`select 1`);
     return answer;
   });
+}
+
+/** Runs `work` in a transaction, or as a part of the one that it is given. It may run more than once, so it only stores. */
+async function inTransaction<Answer>(source: Database | Transaction, work: (transaction: Transaction) => Promise<Answer>, triesLeft = 4): Promise<Answer> {
+  try {
+    return await source.transaction(work);
+  } catch (error) {
+    // Why: only the whole runs again. A part would still hold what the other one waits for.
+    const isWhole = "close" in source;
+    if (isDeadlock(error) && isWhole && triesLeft > 0) return inTransaction(source, work, triesLeft - 1);
+    throw error;
+  }
+}
+
+/** Of two that wait for each other, PostgreSQL ends one after a second. Nothing of that one is stored. */
+function isDeadlock(error: unknown): boolean {
+  return error instanceof Error && "sqlState" in error && error.sqlState === "40P01";
 }
 
 /** Gives back what `save` has written. A field of the thing without a column that fits it does not compile. */

@@ -1,51 +1,22 @@
 import { expect, it } from "vitest";
-import { publishEvents, type ListenersOf, type Outbox } from "#shared/events";
-import { accept, reject } from "#shared/result";
+import { tell, type ListenersOf } from "#shared/events";
 
 type Placed = { readonly name: "order-placed"; readonly orderId: string };
 type Cancelled = { readonly name: "order-cancelled"; readonly reason: string };
-type OrderEvent = Placed | Cancelled;
 
 const placed = (orderId: string): Placed => ({ name: "order-placed", orderId });
 
-function outboxWith(...events: readonly OrderEvent[]) {
-  const waiting = events.map((event, index) => ({ position: index + 1, event }));
-  const outbox: Outbox<OrderEvent> = {
-    unpublishedEvents: async () => [...waiting],
-    markPublished: async (stored) => void waiting.splice(waiting.findIndex(({ position }) => position === stored.position), 1),
-  };
-  return { outbox, left: () => waiting.map(({ position }) => position) };
-}
-
-const answering = (answer: (orderId: string) => unknown): ListenersOf<OrderEvent> => ({
-  "order-placed": async ({ orderId }) => answer(orderId),
-  "order-cancelled": async () => undefined,
-});
-
-it("sends every stored event once and in its order, each to the line with its name", async () => {
+it("tells every event in its order, to each listener on the line with its name", async () => {
   const heard: string[] = [];
-  const { outbox, left } = outboxWith(placed("o-1"), { name: "order-cancelled", reason: "too late" }, placed("o-2"));
-  const listeners: ListenersOf<OrderEvent> = {
-    "order-placed": async ({ orderId }) => heard.push(orderId),
-    "order-cancelled": async ({ reason }) => heard.push(reason),
+  const listeners: ListenersOf<Placed | Cancelled> = {
+    "order-placed": [async ({ orderId }) => void heard.push(`first ${orderId}`), async ({ orderId }) => void heard.push(`second ${orderId}`)],
+    "order-cancelled": [async ({ reason }) => void heard.push(reason)],
   };
-  await publishEvents(outbox, listeners);
-  await publishEvents(outbox, listeners);
-  expect([heard, left()]).toEqual([["o-1", "too late", "o-2"], []]);
+  await tell(listeners, [placed("o-1"), { name: "order-cancelled", reason: "too late" }, placed("o-2")]);
+  expect(heard).toEqual(["first o-1", "second o-1", "too late", "first o-2", "second o-2"]);
 });
 
-it.each([
-  { when: "is refused", answer: reject("is-full") },
-  { when: "is refused by one of several", answer: [accept(1), reject("is-full")] },
-])("keeps an event that $when, and all later ones", async ({ answer }) => {
-  const { outbox, left } = outboxWith(placed("o-1"), placed("o-2"), placed("o-3"));
-  const full = answering((orderId) => (orderId === "o-2" ? answer : accept(1)));
-  await expect(publishEvents(outbox, full)).rejects.toThrow("order-placed was refused: is-full");
-  expect(left()).toEqual([2, 3]);
-});
-
-it.each([undefined, null, 7, accept(1), [], { accepted: false }].map((answer) => ({ answer })))("is content with the answer $answer", async ({ answer }) => {
-  const { outbox, left } = outboxWith(placed("o-1"));
-  await publishEvents(outbox, answering(() => answer));
-  expect(left()).toEqual([]);
+it("breaks with a listener that breaks, so that nothing is stored", async () => {
+  const listeners: ListenersOf<Placed> = { "order-placed": [() => Promise.reject(new Error("the disk is full"))] };
+  await expect(tell(listeners, [placed("o-1")])).rejects.toThrow("the disk is full");
 });

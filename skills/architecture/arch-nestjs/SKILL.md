@@ -30,7 +30,7 @@ NestJS 12 is newer than what you remember. Look in the `.d.ts` files of the inst
 
 The contract shows such a table under HTTP. Every module has one, `presentation/http/<module>.http.ts`.
 
-- **Leave out what only the program itself may ask,** such as `finishOpenSales`, `publishEvents` and `addPoints`. Without a row nobody can reach it.
+- **Leave out what only the program itself may ask,** such as `finishOpenSales` and `addPoints`. Without a row nobody can reach it.
 - **A route stands with the module that does the work,** whatever its address says: `POST /shows/:showId/closing` with the tickets, when it pays the sales back.
 - **Do not write a controller that passes a request on.** The table does that, with the sign-in, the reading and the statuses.
 - **The status** is the one thing in a table that no tool checks:
@@ -62,7 +62,7 @@ import { prismaSales } from "#modules/tickets/infrastructure/prisma/sales.adapte
 import { ticketsRoutes } from "#modules/tickets/presentation/http/tickets.http";
 import { createTickets } from "#modules/tickets/tickets.public-api";
 import { byCookie, endpointsOf } from "#shared/nestjs-responses";
-import { openDatabase, ping } from "../prisma/database";
+import { openDatabase, ping, type Database, type Transaction } from "../prisma/database";
 import { createServer, runServer, type Running } from "./nestjs-server.host";
 
 type BoxOfficeParts = {
@@ -76,15 +76,12 @@ type BoxOfficeParts = {
 export async function runBoxOffice({ databaseUrl, cards, port, webApps, jobsEveryMilliseconds: everyMilliseconds = 1_000 }: BoxOfficeParts): Promise<Running> {
   const database = openDatabase(databaseUrl);
   const accounts = createAccounts({ sessions: prismaSessions(database) });
-  const rewards = createRewards({ points: prismaPoints(database) });
-  const tickets = createTickets({
-    sales: prismaSales(database),
-    payments: cardPayments(cards),
-    ids: { nextSaleId: randomUUID },
-    listeners: {
-      "seat-sold": ({ saleId, buyerId }) => rewards.addPoints({ reference: saleId, customerId: buyerId }),
-    },
-  });
+  const rewardsOn = (source: Database | Transaction) => createRewards({ points: prismaPoints(source) });
+  const rewards = rewardsOn(database);
+  const sales = prismaSales(database, (transaction) => ({
+    "seat-sold": [({ buyerId }) => rewardsOn(transaction).addPoints({ customerId: buyerId })],
+  }));
+  const tickets = createTickets({ sales, payments: cardPayments(cards), ids: { nextSaleId: randomUUID } });
   const server = await createServer({
     controllers: [endpointsOf("Tickets", tickets, ticketsRoutes), endpointsOf("Rewards", rewards, rewardsRoutes), SignOutController],
     providers: [{ provide: ACCOUNTS, useValue: accounts }],
@@ -92,15 +89,12 @@ export async function runBoxOffice({ databaseUrl, cards, port, webApps, jobsEver
     isHealthy: () => ping(database),
     trustedOrigins: webApps,
   });
-  const jobs = [
-    { name: "send events", everyMilliseconds, run: () => tickets.publishEvents() },
-    { name: "finish open sales", everyMilliseconds, run: () => tickets.finishOpenSales() },
-  ];
+  const jobs = [{ name: "finish open sales", everyMilliseconds, run: () => tickets.finishOpenSales() }];
   return runServer(server, { port, jobs, closeLast: () => database.close() });
 }
 ```
 
-**Jobs** are what has to happen without a request. One starts again some time after its last run has ended, and one that throws is logged and runs again. Several copies of the program can all run them: a receiver remembers the reference of an event, and a step asks again with the same one, so it is only double work.
+**Jobs** are what has to happen without a request. One starts again some time after its last run has ended, and one that throws is logged and runs again. Several copies of the program can all run them: a step asks again with the same reference, so it is only double work.
 
 `createServer` already does all of this. Do not write it a second time in a controller, a guard or a filter:
 
@@ -213,10 +207,10 @@ async function ask(who: string, route: string, body?: object) {
   return { status: answer.status, body: await answer.json() };
 }
 
-it("sells a seat to the person who asks, and brings the points a moment later", async () => {
+it("sells a seat to the person who asks, and brings the points with it", async () => {
   await fresh.database.orm.tickets.Show.create({ id: "opera", title: "Opera", seats: 5, priceSatang: 5000 });
   expect(await ask("ann", "POST /sales", { showId: "opera" })).toMatchObject({ status: 201, body: { showId: "opera" } });
-  await expect.poll(() => ask("ann", "GET /points")).toEqual({ status: 200, body: { points: 10 } });
+  expect(await ask("ann", "GET /points")).toEqual({ status: 200, body: { points: 10 } });
 });
 ```
 
@@ -224,7 +218,9 @@ A whole program shows what no lower test can:
 
 - each route once, accepted, with its status and its whole answer
 - the walk of section 4
-- one event, from the request that causes it to the answer of the module that receives it: `expect.poll` asks until a job has been by
+- one event, from the request that causes it to the answer of the module that hears it
+- one refusal through each `together`, because only the host builds its parts: the status, and nothing kept in the first module
+- one job: `expect.poll` asks until it has been by, once for each thing that it changes
 
 What the domain refuses, what `createServer` does and what the table says is not tested here again.
 

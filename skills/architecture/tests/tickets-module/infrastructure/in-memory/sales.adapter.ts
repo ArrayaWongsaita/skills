@@ -1,18 +1,23 @@
-import type { StoredEvent } from "#shared/events";
-import { isAccepted, type Result } from "#shared/result";
+import { tell, type ListenersOf } from "#shared/events";
+import { isRejected, type Result } from "#shared/result";
 import type { SaleStore } from "../../application/tickets.ports";
 import { STATUSES_THAT_TAKE_A_SEAT, type PayingSale, type Sale, type SaleChange, type SaleId, type Show, type ShowId, type TicketsEvent } from "../../domain/sale.entity";
 
-export function inMemorySales(initialShows: readonly Show[] = []): SaleStore {
+export function inMemorySales(initialShows: readonly Show[], listeners: ListenersOf<TicketsEvent>): SaleStore {
   const shows = new Map<ShowId, Show>(initialShows.map((show) => [show.id, show]));
   const sales = new Map<SaleId, Sale>();
-  const unpublished = new Set<StoredEvent<TicketsEvent>>();
-  let position = 0;
 
-  function save<Decision extends Result<SaleChange, string>>(decision: Decision): Decision {
-    if (isAccepted(decision)) {
-      sales.set(decision.value.sale.id, decision.value.sale);
-      for (const event of decision.value.events) unpublished.add({ position: (position += 1), event });
+  async function save<Decision extends Result<SaleChange, string>>(decision: Decision): Promise<Decision> {
+    if (isRejected(decision)) return decision;
+    const { sale, events } = decision.value;
+    const before = sales.get(sale.id);
+    sales.set(sale.id, sale);
+    try {
+      await tell(listeners, events);
+    } catch (error) {
+      if (before === undefined) sales.delete(sale.id);
+      else sales.set(sale.id, before);
+      throw error;
     }
     return decision;
   }
@@ -29,9 +34,5 @@ export function inMemorySales(initialShows: readonly Show[] = []): SaleStore {
       return save(decide(found));
     },
     unfinishedSales: async () => [...sales.values()].filter((sale): sale is PayingSale => sale.status === "paying"),
-    unpublishedEvents: async () => [...unpublished],
-    async markPublished(stored) {
-      unpublished.delete(stored);
-    },
   };
 }

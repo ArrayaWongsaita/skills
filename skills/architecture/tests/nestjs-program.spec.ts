@@ -20,7 +20,7 @@ afterEach(async () => {
 });
 
 const addShow = (id: string, seats = 50) => fresh.database.orm.tickets.Show.create({ id, title: id, seats, priceSatang: 100 });
-const pointsOf = async () => (await fresh.database.orm.rewards.Credit.all()).map(({ customerId }) => customerId).toSorted();
+const accounts = async () => (await fresh.database.orm.rewards.Account.all()).map(({ customerId, points }) => `${customerId}: ${points}`).toSorted();
 
 async function open(cards = pretendedCards()) {
   const program = await runBoxOffice({ databaseUrl: fresh.url, cards, jobsEveryMilliseconds: 5 });
@@ -39,7 +39,7 @@ it("sells to who is signed in, whatever the body says", async () => {
   await addShow("opera");
   const { ask } = await open();
   expect(await ask("ann", "POST /sales", { showId: "opera", buyerId: "ben" })).toMatchObject({ status: 201, body: { showId: "opera" } });
-  await expect.poll(pointsOf).toEqual(["ann"]);
+  expect(await accounts()).toEqual(["ann: 10"]);
 });
 
 it("refuses with the status of the table, and closes what the program asks for itself", async () => {
@@ -47,7 +47,7 @@ it("refuses with the status of the table, and closes what the program asks for i
   const { ask } = await open();
   expect(await ask("ann", "POST /sales", { showId: "circus" })).toMatchObject({ status: 409, body: { reason: "show-is-sold-out" } });
   expect(await ask(null, "GET /points")).toMatchObject({ status: 401, body: { reason: "not-signed-in" } });
-  for (const path of ["/finishOpenSales", "/publishEvents", "/addPoints"]) expect((await ask("ann", `POST ${path}`, {})).status).toBe(404);
+  for (const path of ["/finishOpenSales", "/addPoints"]) expect((await ask("ann", `POST ${path}`, {})).status).toBe(404);
 });
 
 it("finishes a sale without an answer later, without the buyer, and charges once", async () => {
@@ -56,7 +56,7 @@ it("finishes a sale without an answer later, without the buyer, and charges once
   cards.now = "breaks after the charge";
   expect(await ask("ann", "POST /sales", { showId: "opera" })).toMatchObject({ status: 409, body: { reason: "no-answer" } });
   cards.now = "accepts";
-  await expect.poll(pointsOf).toEqual(["ann"]);
+  await expect.poll(accounts).toEqual(["ann: 10"]);
   expect(cards.charged()).toBe(1);
 });
 
@@ -76,8 +76,7 @@ it.each([1, 3])("brings the points of every sale once from %i copies of the prog
   const buyers = Array.from({ length: 20 }, (_, index) => `buyer${index}`);
   const bought = await Promise.all(buyers.map((buyer, index) => programs[index % copies]!.ask(buyer, "POST /sales", { showId: "opera" })));
   expect(bought.map(({ status }) => status)).toEqual(buyers.map(() => 201));
-  await expect.poll(async () => (await fresh.database.orm.tickets.Event.all()).length, { timeout: 8_000 }).toBe(0);
-  expect(await pointsOf()).toEqual(buyers.toSorted());
+  expect(await accounts()).toEqual(buyers.map((buyer) => `${buyer}: 10`).toSorted());
   expect(cards.charged()).toBe(buyers.length);
 }, 30_000);
 
@@ -119,7 +118,7 @@ it("the built program says that it is not healthy without its database, and name
   const answer = await ask("/health");
   expect([answer.status, await answer.json()]).toEqual([500, { reason: "something-broke" }]);
   await expect.poll(said).toMatch(/ECONNREFUSED/);
-  expect(said()).toMatch(/send events failed/);
+  expect(said()).toMatch(/finish open sales failed/);
   expect(said()).not.toContain("secret-word");
   program.kill("SIGTERM");
   expect((await once(program, "exit"))[0]).toBe(0);

@@ -1,36 +1,13 @@
-import type { Rejected } from "./result";
-
 type Named = { readonly name: string };
 
-/** What the program does for each kind of event, by the name of the event. A kind without a line does not compile. */
+/** What follows from each kind of event, in the order of the list. A kind without a line does not compile, and neither does a listener that can refuse: nobody hears it. */
 export type ListenersOf<Event extends Named> = {
-  readonly [Name in Event["name"]]: (event: Extract<Event, { readonly name: Name }>) => Promise<unknown>;
+  readonly [Name in Event["name"]]: readonly ((event: Extract<Event, { readonly name: Name }>) => Promise<void>)[];
 };
 
-/** The events that a store has saved together with the change that brought them, and that still have to go out. */
-export type Outbox<Event> = {
-  /** In the order in which they happened. */
-  unpublishedEvents(): Promise<readonly StoredEvent<Event>[]>;
-  markPublished(stored: StoredEvent<Event>): Promise<void>;
-};
-export type StoredEvent<Event> = { readonly position: number; readonly event: Event };
-
-/** Sends every event that waits. One that fails or is refused stays, and so do all later ones: it goes out again. */
-export async function publishEvents<Event extends Named>(outbox: Outbox<Event>, listeners: ListenersOf<Event>): Promise<void> {
-  for (const stored of await outbox.unpublishedEvents()) {
-    await tell(listeners, stored.event);
-    await outbox.markPublished(stored);
+/** Tells the listeners what has happened, one after another. A store calls this in the transaction of the change: when a listener breaks, nothing of the change is stored. */
+export async function tell<Event extends Named>(listeners: ListenersOf<Event>, events: readonly Event[]): Promise<void> {
+  for (const event of events) {
+    for (const listener of listeners[event.name as Event["name"]] as readonly ((event: Event) => Promise<void>)[]) await listener(event);
   }
-}
-
-/** With `Promise.all` a line of the host gives several answers. */
-async function tell<Event extends Named>(listeners: ListenersOf<Event>, event: Event): Promise<void> {
-  const listener = listeners[event.name as Event["name"]] as (event: Event) => Promise<unknown>;
-  for (const answer of [await listener(event)].flat()) {
-    if (isRefusal(answer)) throw new Error(`${event.name} was refused: ${answer.reason}`);
-  }
-}
-
-function isRefusal(answer: unknown): answer is Rejected<string> {
-  return typeof answer === "object" && answer !== null && "accepted" in answer && answer.accepted === false && "reason" in answer;
 }
