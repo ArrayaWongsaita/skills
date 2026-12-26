@@ -260,6 +260,17 @@ def test_a_schema_that_was_not_emitted_is_reported(project):
     assert code != 0 and "prisma contract emit" in out, out
 
 
+def test_a_migration_that_was_edited_but_not_run_is_reported(project):
+    """Prisma runs the ops.json beside it, and does not tell that a reader of migration.ts sees something else."""
+    migration = f"migrations/app/{next((project / 'migrations/app').iterdir()).name}/migration.ts"
+    replace(project, migration, "col('title', 'text'", "col('title', 'varchar'")
+    code, out = run(project, "node_modules/.bin/vitest", "run", TABLE_CHECKS)
+    assert code != 0 and f"run: node {migration}" in out, out
+    assert run(project, "node", migration)[0] == 0
+    code, out = run(project, "node_modules/.bin/vitest", "run", TABLE_CHECKS)
+    assert code == 0, out
+
+
 def test_without_the_test_server_the_store_tests_fail_and_say_how_to_start_it(finished):
     code, out = run(finished, "node_modules/.bin/vitest", "run", TICKETS, TEST_DATABASE_URL="postgresql://postgres:x@127.0.0.1:1/postgres")
     assert code != 0 and "docker compose -f compose.test-database.yaml up" in out, out

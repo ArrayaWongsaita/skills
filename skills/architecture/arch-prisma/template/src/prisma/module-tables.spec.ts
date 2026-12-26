@@ -1,6 +1,8 @@
+import { execFile } from "node:child_process";
 import { globSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, sep } from "node:path";
+import { dirname, join, sep } from "node:path";
+import { promisify } from "node:util";
 import { expect, it } from "vitest";
 import { runPrisma } from "./test-database";
 
@@ -26,6 +28,15 @@ it("finds contract.json and contract.d.ts as the .prisma files describe them", a
   } finally {
     rmSync(folder, { recursive: true });
   }
+}, 60_000);
+
+// Why: Prisma runs ops.json, and says nothing when migration.ts, which people read, was changed after it.
+it("finds in the ops.json of the newest migration what its migration.ts says", async () => {
+  const newest = globSync("migrations/app/*/migration.ts").toSorted().at(-1);
+  if (newest === undefined) return;
+  const { stdout } = await promisify(execFile)(process.execPath, [newest, "--dry-run"]);
+  const said: unknown = JSON.parse(stdout.split("--- ops.json ---")[1] ?? "");
+  expect(JSON.parse(readFileSync(join(dirname(newest), "ops.json"), "utf8")), `run: node ${newest}`).toEqual(said);
 }, 60_000);
 
 it("finds every table in the namespace of a module", () => {
