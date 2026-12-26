@@ -54,7 +54,7 @@ Every file ends with its kind, and a folder accepts only the kinds in this table
 | Folder | Kinds |
 |---|---|
 | `domain/` | `.entity` what a thing is, `.value` a checked value, `.rule` one decision and named after it, `.events` what has happened and others may hear of, `.examples` one thing in each of its statuses, for the tests |
-| `application/` | `.use-case` the steps of one request, `.step` what goes on with a thing that is stored, for a use case and for a job, `.ports` what the module needs, `.view` what a caller sees |
+| `application/` | `.use-case` the steps of one request, `.step` what two use cases do with a thing that is stored: the one of a request, and the one of the job that comes back to it, `.ports` what the module needs, `.view` what a caller sees |
 | `infrastructure/<technology>/` | `.adapter`. The technology is `in-memory`, a connected stack, the module it calls, or `external` for a service outside the program |
 | `presentation/http/` | `.http` the table of routes |
 | `presentation/<stack>/` | the kinds in the stack's registration file |
@@ -82,7 +82,7 @@ The core is `domain/` and `application/`, with two kinds of file from `src/share
 | The core | Whole words in names, and no import renamed with `as`. At most 3 parameters and 2 levels of nesting |
 | The core | A comment gives a reason and starts with `Why:`. A port may say in a `/** … */` comment what it guarantees. No comment switches a rule off |
 | The core | Only the file that declares a type casts to it |
-| The core | What only its own file uses is not exported, nothing stays that only a test uses, and no function stands twice in a module: a question that two rules ask stands in the file of the thing |
+| The core | What only its own file uses is not exported, what only one use case does is no step, and nothing stays that only a test uses. No function stands twice in a module: a question that two rules ask stands in the file of the thing |
 | Other modules | Only `infrastructure/` calls another module: by type, through its door, and only when `module-map.json` allows it. The `.public-api.spec` of a module builds the ones that it uses for real, as a host does |
 | `presentation/` | Enters by the door of its own module |
 | `src/hosts/` | Builds modules through their doors, and never imports the core of a module |

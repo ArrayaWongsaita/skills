@@ -40,7 +40,7 @@ Commit what the script brought by itself, also for a stack, before you write a l
 | `names` | the kind at the end of each file name, the folder it is in, and what `module-map.json` and `architecture/stacks/` declare |
 | `arch` | which file imports which |
 | `lint` | how `domain/`, `application/` and the `.value` and `.ports` files of `src/shared/` are written |
-| `leftovers` | what nobody needs in `domain/` and `application/`: an export that no other file uses, and a function that stands twice in one module |
+| `leftovers` | what nobody needs in `domain/` and `application/`: an export that no other file uses, a step that only one file uses, and a function that stands twice in one module |
 | `test` | the tests |
 
 `pnpm faults HEAD` stands beside it, because it can take a minute. In the lines that you changed it plants one fault after another, such as a limit that is one higher or a query without its `where`, and names those that no test notices. Run it when the change is done, and do what it says until it names none. A reviewer who runs it with the commit before the change sees where to look first.

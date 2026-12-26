@@ -759,7 +759,12 @@ export const crateFits = (crate: Crate, grams: number): boolean => isLarge(grams
 """,
     f"{ORDERING}/domain/crate.rule.spec.ts": "",
     f"{ORDERING}/application/pack.use-case.ts": 'import { crateFits } from "../domain/crate.rule";\nimport { parcelFits } from "#modules/ordering/domain/parcel.rule";\n\nexport const pack = [crateFits, parcelFits];\n',
-    f"{ORDERING}/infrastructure/in-memory/pack.adapter.ts": 'import { pack } from "../../application/pack.use-case";\n\nexport const packer = pack;\n',
+    f"{ORDERING}/infrastructure/in-memory/pack.adapter.ts": 'import { pack } from "../../application/pack.use-case";\nimport { post } from "../../application/post.use-case";\nimport { postLate } from "../../application/post-late.use-case";\n\nexport const packer = [pack, post, postLate];\n',
+    f"{ORDERING}/application/weigh.step.ts": "export const weigh = 1;\n",
+    f"{ORDERING}/application/stamp.step.ts": "export const stamp = 2;\n",
+    f"{ORDERING}/application/stamp.step.spec.ts": 'import { stamp } from "./stamp.step";\nimport { weigh } from "./weigh.step";\n\nexport const tried = [stamp, weigh];\n',
+    f"{ORDERING}/application/post.use-case.ts": 'import { stamp } from "./stamp.step";\nimport { weigh } from "./weigh.step";\n\nexport const post = [stamp, weigh];\n',
+    f"{ORDERING}/application/post-late.use-case.ts": 'import { stamp } from "./stamp.step";\n\nexport const postLate = stamp;\n',
     "src/modules/billing/domain/bill.rule.ts": "export const MOST_BILLS = 3;\n",
 }
 
@@ -780,6 +785,7 @@ def left_over(tmp_path_factory):
         f'{PARCELS}: nothing uses "OldRejection": delete it',
         f'{PARCELS}: only a test uses "boxesFor": delete both',
         f'{PARCELS}: "isBig" does the same as "isLarge" in crate.rule.ts: keep one of them, in the file of the thing that it asks about',
+        f"{ORDERING}/application/weigh.step.ts: only post.use-case.ts uses this step: write it there",
     ],
 )
 def test_what_nobody_needs_is_reported(left_over, message):
@@ -787,8 +793,8 @@ def test_what_nobody_needs_is_reported(left_over, message):
 
 
 def test_nothing_that_is_needed_is_reported(left_over):
-    """Neither a type of the own file, nor the same text about another kind of thing, nor a module that has no door yet."""
-    assert len(left_over) == 5, left_over
+    """Neither a type of the own file, nor the same text about another kind of thing, nor a step of two use cases, nor a module that has no door yet."""
+    assert len(left_over) == 6, left_over
 
 
 # --- Types, and the whole check

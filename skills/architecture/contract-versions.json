@@ -17,7 +17,7 @@
   },
   {
    "version": "2.0.0",
-   "hash": "b0ed1aec71351be0d97cac5e170f315f1a4fe7a9c83d6e7ae44815bafda4462b",
+   "hash": "980f1d8613362232bfcefaf7b5d4ddb1b56cb11e91ae14151b0b374a84ff2b23",
    "note": "an identifier needs no conversion, all events of a module in one line, each thing is tested once, a rule has its spec beside it, no .contract files, no spell checker, no client over HTTP, no optional field or parameter in the core, a use case may take only its needs, one place for the work of jobs, moments in words, an event says what happened, a folder for services outside the program, what each kind of file is for, where to look, examples for the specs, what goes on with a stored thing is a step, one way to ask a service outside, a check for what nobody needs, and a README"
   }
  ]

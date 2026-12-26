@@ -1,4 +1,4 @@
-// What nobody needs in domain/ and application/: an export that no other file uses, and a function that stands twice in one module.
+// What nobody needs in domain/ and application/: an export that no other file uses, a step that only one file uses, and a function that stands twice in one module.
 // A module is looked at once it has its door: until then its rules wait for the use cases.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path/posix";
@@ -21,12 +21,15 @@ function fileBehind(specifier, importer) {
 }
 
 const usedBy = { program: new Set(), tests: new Set() };
+const usersOfStep = new Map([...sources.keys()].filter((file) => file.endsWith(".step.ts")).map((file) => [file, new Set()]));
 for (const [importer, { statements }] of sources) {
   for (const { moduleSpecifier, importClause, exportClause } of statements) {
     if (!moduleSpecifier) continue;
     const names = (importClause?.namedBindings ?? exportClause)?.elements?.map(({ name, propertyName = name }) => propertyName.text) ?? ["*"];
     const users = TEST.test(importer) ? usedBy.tests : usedBy.program;
-    for (const name of names) users.add(`${fileBehind(moduleSpecifier.text, importer)} ${name}`);
+    const file = fileBehind(moduleSpecifier.text, importer);
+    for (const name of names) users.add(`${file} ${name}`);
+    if (!TEST.test(importer)) usersOfStep.get(file)?.add(importer);
   }
 }
 const uses = (users, file, name) => users.has(`${file} ${name}`) || users.has(`${file} *`);
@@ -41,6 +44,11 @@ function problemWithExport(file, name, node) {
   const isUsedHere = sources.get(file).text.split(new RegExp(`\\b${name}\\b`)).length > 2;
   if (isUsedHere) return ts.isTypeAliasDeclaration(node) ? [] : [`${file}: no other file uses "${name}": take its export away`];
   return [`${file}: ${uses(usedBy.tests, file, name) ? `only a test uses "${name}": delete both` : `nothing uses "${name}": delete it`}`];
+}
+
+function problemWithStep(file) {
+  const users = [...(usersOfStep.get(file) ?? [])];
+  return users.length === 1 ? [`${file}: only ${basename(users[0])} uses this step: write it there`] : [];
 }
 
 const firstWith = new Map();
@@ -60,9 +68,10 @@ function problemWithCopy(file, node) {
 const moduleOf = (file) => file.split("/").slice(0, 3).join("/");
 const hasDoor = (file) => sources.has(`${moduleOf(file)}/${basename(moduleOf(file))}.public-api.ts`);
 
-const problems = [...sources].filter(([file]) => CORE.test(file) && !TEST.test(file) && hasDoor(file)).flatMap(([file, { statements }]) =>
-  statements.flatMap((node) => [...exportedNames(node).flatMap((name) => problemWithExport(file, name, node)), ...problemWithCopy(file, node)]),
-);
+const problems = [...sources].filter(([file]) => CORE.test(file) && !TEST.test(file) && hasDoor(file)).flatMap(([file, { statements }]) => [
+  ...problemWithStep(file),
+  ...statements.flatMap((node) => [...exportedNames(node).flatMap((name) => problemWithExport(file, name, node)), ...problemWithCopy(file, node)]),
+]);
 if (problems.length > 0) {
   console.error(problems.join("\n"));
   process.exitCode = 1;
