@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import subprocess
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -59,14 +60,77 @@ def test_a_path_added_to_covers_is_not_checked_yet(project):
 
 
 @pytest.mark.parametrize("path, seen", [
-    ("src/new.ts", True), ("src/deep/new.ts", True), ("src/node_modules/x/index.js", False), ("src/deep/dist/x.js", False),
-    ("src/.DS_Store", False), ("src/.env", False), ("src/.next/x.js", False), ("other/new.ts", False),
+    ("src/new.ts", True), ("src/deep/new.ts", True), ("src/build/release.sh", True), ("other/new.ts", False),
+    ("src/node_modules/x/index.js", False), ("src/__pycache__/x.pyc", False), ("src/venv/x.py", False), ("src/.DS_Store", False), ("src/.env", False), ("src/.next/x.js", False),
+    ("src/deep/dist/x.js", False), ("src/app.tsbuildinfo", False), ("src/generated/x.ts", False), ("src/deep/generated/x.ts", True),
 ])
 def test_a_covered_folder_changes_with_the_files_a_person_wrote(project, path, seen):
+    project.write(".gitignore", "dist/\n*.tsbuildinfo\n/src/generated\n")
     project.page("payment", covers="[src]")
     project.run("checked", "payment")
     project.write(path, "x\n")
     assert project.run("check").stdout == ("recheck  wiki/payment.md  src changed\n" if seen else "ok: 1 page\n")
+
+
+IGNORE = """\
+# a comment
+*.log
+!keep.log
+out/
+/top.txt
+deep/*.gen
+tmp/**
+!tmp/keep.txt
+**/cache/*.bin
+a/**/z.txt
+file[0-9].txt
+?.gif
+#x
+/only
+other/
+"""
+
+
+def test_a_covered_folder_holds_the_files_that_git_would_list(project, tmp_path):
+    import wiki
+
+    names = """x.log keep.log out/a.ts deep/out/a.ts deep/x.gen deep/deep/x.gen top.txt deep/top.txt tmp/a.txt tmp/keep.txt tmp/b/keep.txt
+        cache/a.bin deep/cache/a.bin deep/cache/b/a.bin a/z.txt a/b/z.txt a/b/c/z.txt b/a/z.txt file1.txt filex.txt only/a.ts deep/only/a.ts
+        other deep/other/a.ts nested/x.log nested/x.md nested/y.md nested/sub/y.md เงิน/ก.log เงิน/ก.ts out/keep.log g.gif ก.gif #x""".split()
+    for name in names:
+        project.write(f"src/{name}", "x\n")
+    project.write("src/.gitignore", IGNORE)
+    project.write("src/nested/.gitignore", "\ufeff!x.log\n/y.md\n")
+    (project.root / "src/deep/.gitignore").write_bytes(b"caf\xe9\n")  # not UTF-8
+    project.write(".gitignore", "x.md\r\n\r\nfilex.txt  \r\n")
+    (tmp_path / ".gitignore").write_text("pay.ts\n")  # above the repository: git does not read it
+    git = ["git", "-C", str(project.root), "-c", "core.excludesFile=", "-c", "core.quotePath=false"]
+    subprocess.run([*git, "init", "-q"], check=True)
+    listed = subprocess.run([*git, "ls-files", "-co", "--exclude-standard", "src"], check=True, capture_output=True, text=True, encoding="utf-8")
+    ours = [path.relative_to(project.root).as_posix() for path in wiki.files_in(project.root, project.root / "src")]
+    assert sorted(ours) == sorted(name for name in listed.stdout.splitlines() if not name.endswith(".gitignore"))
+    assert {"src/keep.log", "src/pay.ts", "src/ก.gif"} <= set(ours) and len(ours) < len(names)
+
+
+def test_a_gitignore_counts_from_the_top_of_the_repository(project, tmp_path):
+    (tmp_path / ".git").mkdir()
+    (tmp_path / ".gitignore").write_text("*.tsbuildinfo\n/project/src/made\n")
+    project.page("payment", covers="[src]")
+    project.run("checked", "payment")
+    project.write("src/app.tsbuildinfo", "x\n")
+    project.write("src/made/x.ts", "x\n")
+    assert project.run("check").stdout == "ok: 1 page\n"
+
+
+def test_an_ignored_folder_counts_when_covers_names_it(project):
+    project.write(".gitignore", "made/\n*.log\n")
+    project.write("src/made/x.ts", "1\n")
+    project.write("src/pay.log", "1\n")
+    project.page("payment", covers="[src/made, src/pay.log]")
+    project.run("checked", "payment")
+    project.write("src/made/x.ts", "2\n")
+    project.write("src/pay.log", "2\n")
+    assert project.run("check").stdout.splitlines() == ["recheck  wiki/payment.md  src/made changed", "recheck  wiki/payment.md  src/pay.log changed"]
 
 
 def test_a_covered_folder_changes_when_a_file_gets_another_name_or_text(project):
@@ -125,16 +189,51 @@ def test_for_names_the_pages_of_a_file_and_exits_0(project):
         "wiki/refund.md  Refunds  recheck: src/refund.ts is not there; src/pay.ts changed\n")
 
 
-@pytest.mark.parametrize("covers, path, named", [
-    ("[src/pay.ts]", "src", True), ("[src/pay.ts]", "src/", True), ("[src/pay.ts]", ".", True), ("[src]", "src/new.ts", True),
-    ("[src]", "src/deep/new.ts", True), ("[src/pay.ts]", "src/pay.tsx", False), ("[src]", "srcs/new.ts", False),
-    ("[src/pay.ts]", "other", False), ("[src/payments/x.ts]", "src/pay", False),
+@pytest.mark.parametrize("covers, path", [
+    ("[src/pay.ts]", "src"), ("[src/pay.ts]", "src/"), ("[src/pay.ts]", "."), ("[src]", "src/new.ts"), ("[src]", "src/deep/new.ts"),
 ])
-def test_for_takes_folders_and_files_that_are_not_there_yet(project, covers, path, named):
+def test_for_takes_folders_and_files_that_are_not_there_yet(project, covers, path):
     project.page("payment", covers=covers)
     project.run("checked", "payment")
     result = project.run("for", path)
-    assert (result.stdout, result.returncode) == ("wiki/payment.md  Payments\n" if named else "no page covers these files\n", 0)
+    assert (result.stdout, result.returncode) == ("wiki/payment.md  Payments\n", 0)
+
+
+BESIDE = "wiki/payment.md  Payments  about other files in src\n"
+
+
+@pytest.mark.parametrize("path, answer", [
+    ("src/payout.ts", "no page covers src/payout.ts (not there)\n" + BESIDE),
+    ("src/util.ts", "no page covers src/util.ts\n" + BESIDE),
+    ("src/pay.ts,", "no page covers src/pay.ts, (not there)\n" + BESIDE),
+    ("src/pay.ts:12", "no page covers src/pay.ts:12 (not there)\n" + BESIDE),
+    ("src/deep/new.ts", "no page covers src/deep/new.ts (not there)\n"),
+    ("srcs/new.ts", "no page covers srcs/new.ts (not there)\n"),
+    ("README.md", "no page covers README.md\n"),
+])
+def test_for_names_the_pages_about_files_beside_one_that_no_page_covers(project, path, answer):
+    for name in ("src/util.ts", "README.md", "package.json", "src/sub/a.ts"):
+        project.write(name, "x\n")
+    project.page("payment")
+    project.page("deeper", covers="[src/sub/a.ts]")
+    project.page("build", covers="[package.json]")  # the project's own folder is no part of it
+    project.run("checked", "payment", "deeper", "build")
+    result = project.run("for", path)
+    assert (result.stdout, result.returncode) == (answer, 0)
+
+
+def test_for_names_every_page_once_and_first_those_that_cover_a_path(project):
+    project.write("src/stock.ts", "x\n")
+    project.write("lib/fee.ts", "x\n")
+    project.page("payment", covers="[src/pay.ts, lib/fee.ts]")
+    project.page("stock", covers="[src/stock.ts]", summary="Stock")
+    project.run("checked", "payment", "stock")
+    project.write("src/pay.ts", "export const fee = 2\n")
+    assert project.run("for", "src/a.ts", "src/stock.ts", "lib/b.ts", "src/a.ts").stdout.splitlines() == [
+        "wiki/stock.md  Stock",
+        "no page covers src/a.ts (not there), lib/b.ts (not there)",
+        "wiki/payment.md  Payments  about other files in src  recheck: src/pay.ts changed",
+    ]
 
 
 @pytest.mark.parametrize("path", ["pay.ts", "src/pay.ts", "../src/pay.ts"])
@@ -142,6 +241,16 @@ def test_for_works_from_a_subfolder(project, path):
     project.page("payment")
     project.run("checked", "payment")
     assert project.run("for", path, cwd="src").stdout == "wiki/payment.md  Payments\n"
+
+
+@pytest.mark.parametrize("path, cwd", [
+    ("cards/new.ts", "src"), ("src/cards/new.ts", "src"), ("../src/cards/new.ts", "src"), ("src/cards/deep/er/new.ts", "src"), ("new.ts", "src/cards"),
+])
+def test_for_finds_a_file_that_is_not_there_yet_from_a_subfolder(project, path, cwd):
+    project.write("src/cards/visa.ts", "x\n")
+    project.page("payment", covers="[src/cards]")
+    project.run("checked", "payment")
+    assert project.run("for", path, cwd=cwd).stdout == "wiki/payment.md  Payments\n"
 
 
 def test_for_takes_an_absolute_path_also_through_a_link_to_the_project(project, tmp_path):
@@ -173,8 +282,8 @@ def test_checked_records_one_path_a_line_in_a_fixed_order(project):
     refund = hashlib.sha256(b"x\n").hexdigest()[:16]
     assert (project.root / "wiki/checked.json").read_bytes().decode() == (
         "{\n"
-        f' "payment": {{\n  "src/pay.ts": "{pay}"\n }},\n'
-        f' "refund": {{\n  "src/pay.ts": "{pay}",\n  "src/คืนเงิน.ts": "{refund}"\n }}\n'
+        f'  "payment": {{\n    "src/pay.ts": "{pay}"\n  }},\n'
+        f'  "refund": {{\n    "src/pay.ts": "{pay}",\n    "src/คืนเงิน.ts": "{refund}"\n  }}\n'
         "}\n")
 
 
