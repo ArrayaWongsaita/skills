@@ -8,6 +8,7 @@ run=$(cd "$PWD/.." && pwd -P) || exit 1
 command=$1
 shift
 export OPENCODE_DISABLE_CLAUDE_CODE=1 # no instructions or skills of yours
+export TMPPREFIX="$run/.zsh" # zsh keeps a here-document here; its usual place, /tmp, is closed
 own="(subpath \"$run\") (subpath \"$HOME/.local/share/opencode\") (subpath \"$HOME/.local/state/opencode\")
   (subpath \"$HOME/.cache/opencode\") (subpath \"$HOME/.config/opencode\")"
 exec sandbox-exec -p "(version 1)
