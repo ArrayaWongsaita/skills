@@ -101,3 +101,48 @@ Three runs on 2026-12-26 with DeepSeek V4.1 Flash and `vibe`, before the skill w
 
 What these runs changed, and eleven others that compared a skill with a few lines of advice and with none, stand in
 `docs/superpowers/specs/2026-12-26-arch-nextjs-design.md` under "How it was tried".
+
+## Results with the installed skill
+
+2026-12-26, DeepSeek V4.1 Flash with `vibe`, each run a fresh worker in a copy of the start project. The skills stood in `.agents/skills/`. The runs stand in the order in which they were made, and the skill was mended between them.
+
+| | First task | Second task | Second task | First task | First task | First task | Second task |
+|---|---|---|---|---|---|---|---|
+| Hidden tests | 14 of 14 | 21 of 21 | 21 of 21 | 14 of 14 | 13 of 14 | 14 of 14 | 21 of 21 |
+| `pnpm check` and `pnpm build:web` | pass | pass | pass | pass | pass | pass | pass |
+| By hand, imports between features, dialogs outside `blocks/` | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Files of the template changed that are not the project's own to write | 0 | 1 | 0 | 1 | 0 | 0 | 0 |
+| Parts of `src/shared/` that it used | 19 of 24 | 22 of 26 | 21 of 26 | 22 of 26 | 20 of 25 | 22 of 27 | 23 of 28 |
+| Files of features, new or changed, and their lines | 28, 709 | 12, 355 | 14, 378 | 26, 726 | 25, 682 | 18, 563 | 8, 242 |
+| Minutes, million tokens | 14, 24 | 9, 9 | 8, 13 | 21, 30 | 13, 18 | 14, 19 | 12, 12 |
+| Passes | yes | no | yes | no | no | yes | yes |
+
+In the sixth run one hidden test failed at first: it did not know the sentence of the page for an address that leads nowhere, which had just come into the template. The sentence was added to the test.
+
+All three second workers looked first. What the first one had written for repairs and an invoice needs too, such as the table of the parts, was moved to `src/shared/` and used in both places, and nothing was written twice.
+
+Why three did not pass:
+
+- One put two functions into `src/shared/words.ts`, a file that comes with `arch-core`. The skill did not say where such a function goes.
+- One made the window larger in `playwright.config.ts`, because its clicks got lost. It was right about the clicks: a message that came up when a field was left moved the button that was being pressed. That was a fault of the template.
+- One sent an empty form to the server. The skill had said not to write a rule of the business into the schema, so the worker left out of it what has to be filled in: the module refuses that anyway. Of the empty fields only the first one got its words.
+
+What the runs changed:
+
+- Two pages may look alike. The check had called them the same, and the first worker made one of them worse to please it.
+- Of two copies the check names the new one. With `--since main` it had named the old one, and so said nothing.
+- The way a day or a price is written is a component, a function that two features need has its place, and what is new gets a file of its own.
+- Parts of one page that ask another program the same send one request.
+- A link looks like a link, and the navigation says where one is: seen in pictures of the pages, by no test.
+- `metadata` names the tab of the browser. A title in `PageHeader` was tried first: in 2 of 30 tries the name of the app won.
+- Fields are checked when the form is sent, and not when they are left.
+- `generateMetadata` does not hold up a page. A worker had left it out because it believed so.
+- The schema has every field that has to be filled in, also when the module refuses it too.
+- Only a page reads the address: the check refuses a component that gets `params` or `searchParams`. One worker had written six of them.
+- `Day`, `Money`, `ChoiceLinks`, the check of a typed number and of a typed price, and a page for an address that leads nowhere come with the template. All six workers who had built the whole app until then, three of them with the drafts, had written a day, a price and typed numbers by themselves, and five of them links that filter.
+- What does not depend on another part stands beside it. One worker had put the repairs of a customer inside the details, so that nothing would stay on the page of a customer who is not there, and the page took twice as long. `notFound()` in one part takes the place of the whole page.
+- A button at the top of a page stays where it is when it is refused. Its message had pushed it 300 pixels to the left: seen in a picture of the last run, by no test. It was mended after that run, with a browser test.
+- That `pnpm browser` needs the other program stands in the main text too, and no longer only in the reference. The last worker had not opened the reference, because the host was there already.
+- A component of a feature may have a line above it. The skill had asked for one only when it gives a reason. No worker had kept to that, and `pnpm parts` shows the line there too.
+
+With `Day`, `Money`, `ChoiceLinks` and the typed values in the template, the sixth worker needed 18 files and 563 lines for the features of the same app. The three before it had needed 25 to 28 files and 682 to 726 lines. That is one run, and two runs with the same text differ too.
