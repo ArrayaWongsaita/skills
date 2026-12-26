@@ -82,7 +82,7 @@ checked: 2026-12-26
 - **A part** is a feature, a module, an outside service or a course. The file name is ASCII kebab-case.
 - **Headings:** `Rules`, `Decisions`, `Pitfalls`, `Facts`, each optional and no others. `Facts` is for knowledge from outside the project, each with its source. A decision gives its reason and what was dropped.
 - **`covers`:** files or folders, relative to the project. Name files; use a folder only when the page is about all of it. A page about something outside the code has no `covers`.
-- **Length:** up to 400 words, then split it.
+- **Length:** up to 400 words, then split it. Thai has no spaces between words, so five Thai letters count as one word.
 - **Language:** the language of the repository's documents.
 - **Existing documents** (decision records, a glossary, the architecture contract) are linked, never copied.
 
@@ -106,18 +106,18 @@ What the user says in the conversation wins over both the page and the code; the
 
 ## The script in the project
 
-`wiki.py` is stdlib Python 3.11 or later and needs no git. The project is the folder above its own.
+`wiki.py` is one file of stdlib Python and needs no git. It runs on 3.9 too, because an agent may start the `python3` that came with the system. The project is the folder above its own.
 
 | Command | Does |
 |---|---|
 | `for <path>...` | Names the pages that cover any of the paths, with their summary, and marks those to recheck |
 | `check [page]...` | Lists every problem, one per line |
-| `checked <page>...` | After the comparison: writes the date, the fingerprints and `index.md`. Refuses a page with a format problem or a secret |
+| `checked <page>...` | After the comparison: writes the date, the fingerprints and `index.md`. Refuses a page with a format problem, a secret or a missing covered path |
 | `index` | Writes `index.md` again |
 
 `check` reports: `recheck` (a covered file or folder changed, or the page was never recorded as checked), `gone` (a covered path is missing), `old` (no `covers`, and checked more than 90 days ago), `link` (a relative link is broken), `format`, `index` (it does not match the pages), `secret` (a known token shape, the patterns of `report-skill-issue`).
 
-Exit codes: 0 nothing to do, 1 something to look at, 2 wrong use. A fingerprint is a hash of the content. A folder's covers the files in it, without generated folders such as `node_modules` and `dist`. `recheck` means "compare before you trust it", not "wrong".
+Exit codes: 0 nothing to do, 1 something to look at, 2 wrong use. `for` exits 0 whenever it can answer. A fingerprint is a hash of the content. A folder's covers the files in it, without generated folders such as `node_modules` and `dist`. `recheck` means "compare before you trust it", not "wrong".
 
 ## The skill
 
@@ -131,7 +131,7 @@ Exit codes: 0 nothing to do, 1 something to look at, 2 wrong use. A fingerprint 
 
 With fewer than three pages to write, only the rules go in `AGENTS.md` and no wiki is made, unless the user asks for one.
 
-`setup.py <project> [--name wiki] [--local]` copies `wiki.py`, writes or replaces the block, and prints a JSON report. It never changes text outside the block. It stops when a folder with that name is there and is not ours. It reports when a `CLAUDE.md` without `@AGENTS.md` hides the block from Claude Code; the agent then offers to add the import. Running it again brings both up to date.
+`setup.py <project> [--name wiki] [--local]` copies `wiki.py`, writes or replaces the block, and prints a JSON report. It never changes text outside the block. It stops when a folder with that name is there and is not ours. It reports when a `CLAUDE.md` without `@AGENTS.md` hides the block from Claude Code; the agent then offers to add the import. Running it again brings both up to date, under the name chosen before.
 
 `--local` keeps the wiki out of git through `info/exclude`, and also `AGENTS.md` when that is not tracked. When it is tracked, the block is left out and the agent asks what to do. A local wiki does not follow into a new worktree or clone; the skill says so.
 
