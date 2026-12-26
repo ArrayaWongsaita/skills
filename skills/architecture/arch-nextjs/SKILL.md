@@ -88,7 +88,7 @@ Imports go one way: `src/app/` > `src/features/` > `src/shared/`. A feature neve
 </EquipmentDetails>
 ```
 
-`children` load after the part that they stand in, and only when it shows them: that is right for what makes no sense without it. What can stand alone goes beside it, in a `<Suspense>` of its own, and both load at the same time.
+`children` load after the part that they stand in, and only when it shows them: that is right for what depends on it, such as this form, which is there only while the equipment is offered. Everything else goes beside it, in a `<Suspense>` of its own, and both load at the same time: the loans of a customer do not wait for the customer. An id that leads nowhere is no reason to put one inside the other, because `notFound()` in one part takes the place of the whole page.
 
 A part that has to know something about the subject of another feature, such as whether a repair is ready, asks for it in the queries of its own feature. In front of another program, the same request is sent once for a page.
 
@@ -139,7 +139,7 @@ export default function MyLoansPage() {
 }
 ```
 
-- **The page itself is not `async`.** So its title is there at once, before any data. `params` and `searchParams` are promises: `{params.then(({ equipmentId }) => <EquipmentDetails equipmentId={equipmentId} />)}` inside a `<Suspense>`. What stands in the address can be missing or there twice: read it with `textFrom` of `#shared/http`. Only a page reads it: a component that takes `equipmentId` fits other pages too, and one that takes `params` does not.
+- **The page itself is not `async`.** So its title is there at once, before any data. `params` and `searchParams` are promises, and the `<Suspense>` stands around them: `<Suspense fallback={…}>{params.then(({ equipmentId }) => <EquipmentDetails equipmentId={equipmentId} />)}</Suspense>`. Inside `.then` it comes too late, and `next build` stops. What stands in the address can be missing or there twice: read it with `textFrom` of `#shared/http`. Only a page reads it: a component that takes `equipmentId` fits other pages too, and one that takes `params` does not.
 - **What one chooses stands in the address,** and in no state: a filter, an order, a tab, the next fifty rows. So a page can be sent to somebody, and Back works. `<ChoiceLinks name="stage" choices={STAGES} />` makes such links. A search is a `Form` of `next/form`. It sends only its own fields, so a choice beside it goes along in one of them: `{stage && <Input type="hidden" name="stage" value={stage} />}`.
 - **`metadata` is the title of the tab.** Where it comes from data, such as a name, write `generateMetadata`, and ask the same query as the section: the page does not wait for it.
 - **A `Link` looks like one without a class,** and one that looks like a button is `<Button asChild><Link href="…">…</Link></Button>`.

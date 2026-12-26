@@ -228,6 +228,6 @@ test("nobody else sees or changes anything", async ({ page, context, request }) 
 test("what is not there says so", async ({ page }) => {
   for (const path of ["/customers/nobody", "/repairs/nothing"]) {
     await page.goto(path);
-    await expect(page.getByText(/not (be )?found|not there|no such|unknown|could not/i).filter(seen).first()).toBeVisible();
+    await expect(page.getByText(/not (be )?found|not there|no such|nothing at this|unknown|could not/i).filter(seen).first()).toBeVisible();
   }
 });

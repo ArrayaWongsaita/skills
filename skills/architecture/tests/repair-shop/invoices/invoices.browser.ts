@@ -112,7 +112,7 @@ test("is paid once, after a question", async ({ page }) => {
 
 test("nobody else sees an invoice, and one that is not there says so", async ({ page, context }) => {
   await page.goto("/invoices/nothing");
-  await expect(page.getByText(/not (be )?found|not there|no such|unknown|could not/i).filter(seen).first()).toBeVisible();
+  await expect(page.getByText(/not (be )?found|not there|no such|nothing at this|unknown|could not/i).filter(seen).first()).toBeVisible();
   await context.clearCookies();
   for (const path of ["/invoices", "/invoices/kettle-1"]) {
     await page.goto(path);
