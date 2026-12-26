@@ -354,7 +354,7 @@ A moment that somebody has to hear of, such as a loan that becomes late or a vis
 
 `<module>.public-api.spec.ts` runs on the store that the program uses, with the stand-in for what is outside. Another module that it uses is built for real, as the host does it. It has these tests and no others, because the domain has shown what it refuses, and the adapter what it finds:
 
-- **For each limit, twenty requests at once** with `Promise.all`: twenty people for the last seat, one person for twenty different things when each may have only so many, and twenty times the same request. Count what was accepted, what was charged and what is left. Nobody knows who wins, and a job may call again at any moment, so name no winner and count no calls. A test that hangs has a `change` that asks the database outside its transaction.
+- **For each limit, twenty requests at once** with `Promise.all`: twenty people for the last seat, one person for twenty different things when each may have only so many, and twenty times the same request, one a millisecond after the other with `await setTimeout(number)`: those that keep in step never meet one that is further on. Count what was accepted, what was charged, what the listeners heard and what is left. Nobody knows who wins, and a job may call again at any moment, so name no winner and count no calls.
 - A store that throws at the change after the outside step. Ask again: taken once, finished.
 - A call without an answer: what was taken stays taken, and the job finishes it.
 - A refusal, while the job runs: what was taken is free again, and nothing new was started.

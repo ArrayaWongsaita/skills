@@ -74,7 +74,9 @@ import { tell, type ListenersOf } from "#shared/events";
 import { isRejected, type Result } from "#shared/result";
 import { allStoredAs, aloneWith, storedAs, type Database, type Transaction } from "../../../../prisma/database";
 import type { SaleStore } from "../../application/tickets.ports";
-import { STATUSES_THAT_TAKE_A_SEAT, type BuyerAtShow, type BuyerId, type PayingSale, type Sale, type SaleChange, type SaleId, type ShowId, type TicketsEvent } from "../../domain/sale.entity";
+import { STATUSES_THAT_TAKE_A_SEAT, type BuyerAtShow, type PayingSale, type Sale, type SaleChange, type SaleId, type TicketsEvent } from "../../domain/sale.entity";
+
+type About = Pick<Sale, "showId" | "buyerId">;
 
 export function prismaSales(database: Database | Transaction, listenersOn: (transaction: Transaction) => ListenersOf<TicketsEvent>): SaleStore {
   async function save<Decision extends Result<SaleChange, string>>(transaction: Transaction, decision: Decision): Promise<Decision> {
@@ -87,17 +89,22 @@ export function prismaSales(database: Database | Transaction, listenersOn: (tran
   }
 
   return {
-    change: ({ showId, buyerId }, decide) =>
-      aloneWith(database, [showId, buyerId], async (transaction) => save(transaction, decide(await buyerAtShow(transaction, showId, buyerId)))),
-    changeSale: ({ id, showId, buyerId }, decide) =>
-      aloneWith(database, [showId, buyerId], async (transaction) => save(transaction, decide(await saleOf(transaction, id)))),
+    change: (about, decide) =>
+      aloneWith(database, namesOf(about), async (transaction) => save(transaction, decide(await buyerAtShow(transaction, about)))),
+    changeSale: (sale, decide) =>
+      aloneWith(database, namesOf(sale), async (transaction) => save(transaction, decide(await saleOf(transaction, sale.id)))),
     async unfinishedSales() {
       return allStoredAs<PayingSale>(await database.orm.tickets.Sale.where({ status: "paying" }).all());
     },
   };
 }
 
-async function buyerAtShow(transaction: Transaction, showId: ShowId, buyerId: BuyerId): Promise<BuyerAtShow> {
+// Why: a change of a sale that took other names would not wait, and would store what it had read before.
+function namesOf({ showId, buyerId }: About): readonly string[] {
+  return [showId, buyerId];
+}
+
+async function buyerAtShow(transaction: Transaction, { showId, buyerId }: About): Promise<BuyerAtShow> {
   const { Show, Sale } = transaction.orm.tickets;
   const show = await Show.where({ id: showId }).first();
   const { seatsTaken } = await Sale.where({ showId }).where((sale) => sale.status.in(STATUSES_THAT_TAKE_A_SEAT)).aggregate((sales) => ({ seatsTaken: sales.count() }));
@@ -110,7 +117,7 @@ async function saleOf(transaction: Transaction, id: SaleId): Promise<Sale> {
 }
 ```
 
-- **Every thing that `about` names goes to `aloneWith`,** and everything that is read there hangs on one of them. A request that changes the same rows under other names does not wait, so `changeSale` takes the names of `change`, and not the id of the sale. What only narrows the search, such as a day, is no name.
+- **`namesOf` says once what a change waits for:** every thing that `about` names, and all that is read there hangs on one of them. With the id of the sale in `changeSale`, a buyer who asks again would not wait, and would write the paid sale back as `paying`. What only narrows the search, such as a day, is no name.
 - **It reads what can still change the answer,** such as the sales that hold a seat, and not all that the buyer has ever bought: the others wait for it, and the rows grow for years.
 - **An adapter takes the database or a transaction.** On a transaction it becomes a part of it, so the host can build a module on the transaction of a change (section 5).
 - Inside `aloneWith` use only `transaction`, never `database`, and one query after another: each one that waits keeps a connection, and when all are taken, a query outside the transaction waits for ever. Never catch an error there: after the first one PostgreSQL stores nothing, so `aloneWith` throws.
@@ -194,6 +201,7 @@ The tests of the module run on PostgreSQL, through its door:
 ```typescript
 // src/modules/tickets/tickets.public-api.spec.ts
 import { randomUUID } from "node:crypto";
+import { setTimeout } from "node:timers/promises";
 import { expect, it } from "vitest";
 import { isAccepted } from "#shared/result";
 import { freshDatabase } from "../../prisma/test-database";
@@ -219,10 +227,13 @@ it("sells the last seat to one of twenty who ask at once, and charges nobody els
   expect([answers.filter(isAccepted).length, cards.charged()]).toEqual([1, 1]);
 });
 
-it("sells one seat to a buyer who asks twenty times at once, and tells each sale once", async () => {
+it("sells one seat to a buyer who asks twenty times, a millisecond apart, and tells each sale once", async () => {
   const { tickets, cards, told } = await boxOfficeWith(5);
   await tickets.buySeat({ showId: "opera", buyerId: "ben" });
-  const answers = await Promise.all(Array.from({ length: 20 }, () => tickets.buySeat({ showId: "opera", buyerId: "ann" })));
+  const answers = await Promise.all(Array.from({ length: 20 }, async (_, milliseconds) => {
+    await setTimeout(milliseconds);
+    return tickets.buySeat({ showId: "opera", buyerId: "ann" });
+  }));
   expect([answers.filter(isAccepted).length, cards.charged(), told]).toEqual([20, 2, ["ben", "ann"]]);
 });
 

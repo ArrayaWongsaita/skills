@@ -50,6 +50,22 @@ it("sells one seat for one charge to a buyer who asks twice at once, 100 times",
   expect(wrong).toEqual([]);
 }, 60_000);
 
+it("keeps a sale paid when its buyer asks again while it is being paid", async () => {
+  await addShow("again");
+  const ann = { id: "ann-again", showId: "again", buyerId: "ann", priceSatang: 1, status: "paying" } as const;
+  await salesOn(fresh.database).change({ showId: "again", buyerId: "ann" }, () => accept({ sale: ann, events: [] }));
+  const askedAgain: Promise<unknown>[] = [];
+  const sales = prismaSales(fresh.database, () => ({
+    "seat-sold": [async () => {
+      askedAgain.push(salesOn(fresh.database).change({ showId: "again", buyerId: "ann" }, ({ salesOfBuyer }) => accept({ sale: salesOfBuyer[0]!, events: [] })));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }],
+  }));
+  await sales.changeSale(ann, () => accept({ sale: { ...ann, status: "paid", receipt: "receipt-1" }, events: [{ name: "seat-sold", saleId: ann.id, showId: "again", buyerId: "ann" }] }));
+  await Promise.all(askedAgain);
+  expect(await fresh.database.orm.tickets.Sale.first({ id: ann.id })).toMatchObject({ status: "paid", receipt: "receipt-1" });
+});
+
 it("lets no two wait for each other, in whatever order they name the same things", async () => {
   const pairs = Array.from({ length: 40 }, (_, number) => (number % 2 === 0 ? ["one", "other"] : ["other", "one"]));
   const slow = fresh.database.raw.sql`select 1 as one from pg_sleep(0.002)`.returnsRow({ one: "pg/int4@1" }).build();

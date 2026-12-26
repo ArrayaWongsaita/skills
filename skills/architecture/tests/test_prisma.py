@@ -428,7 +428,8 @@ DATABASE = "src/prisma/database.ts"
 SAFEGUARDS = {
     "the names": (DATABASE, "for (const name of names.toSorted())", "for (const name of [] as string[])", "sells twenty seats to fifty buyers"),
     "the order of the names": (DATABASE, "names.toSorted()", "names", "lets no two wait for each other"),
-    "the show among the names": (STORE, "aloneWith(database, [showId, buyerId]", "aloneWith(database, [buyerId]", "sells twenty seats to fifty buyers"),
+    "the show among the names": (STORE, "return [showId, buyerId];", "return [buyerId];", "sells twenty seats to fifty buyers"),
+    "the same names for every change of a sale": (STORE, "aloneWith(database, namesOf(sale)", "aloneWith(database, [sale.id]", "keeps a sale paid when its buyer asks again"),
     "the transaction": (DATABASE, "source.transaction(work)", "work(source as unknown as Transaction)", "stores nothing when the work throws"),
     "a swallowed error": (DATABASE, "await run(transaction, transaction.raw.sql`select 1`);", "", "an error was caught inside the work"),
     "the end of a dead program": (DATABASE, "'10s'", "'0'", "whose program is gone"),
