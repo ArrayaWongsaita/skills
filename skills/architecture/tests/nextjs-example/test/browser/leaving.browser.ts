@@ -22,6 +22,18 @@ for (const opens of ["Change", "Retire"]) {
   });
 }
 
+test("the tab of the browser says where one is, also after Back", async ({ page }) => {
+  const { link } = whatIsSeen(page);
+  await page.goto("/loans");
+  await expect(page).toHaveTitle("My loans");
+  await link("Equipment").click();
+  await expect(page).toHaveTitle("Equipment");
+  await link("Drill").click();
+  await expect(page).toHaveTitle("Drill");
+  await page.goBack();
+  await expect(page).toHaveTitle("Equipment");
+});
+
 test("when the sign-in has ended, the form says so and keeps what was typed", async ({ page }) => {
   const { button, field, text } = whatIsSeen(page);
   await page.goto("/equipment/new");

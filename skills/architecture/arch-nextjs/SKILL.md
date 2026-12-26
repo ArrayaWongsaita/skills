@@ -35,7 +35,7 @@ What comes with it, besides the settings of Next.js, Tailwind and shadcn:
 
 | Folder | Has |
 |---|---|
-| `src/app/` | the frame of all pages. Yours to write: the title and a `MainNav` in `layout.tsx`, and the colours in `globals.css` |
+| `src/app/` | the frame of all pages. Yours to write: the name of the app and a `MainNav` in `layout.tsx`, and the colours in `globals.css` |
 | `src/shared/ui/` | what shadcn makes. Do not write there by hand |
 | `src/shared/blocks/` | parts put together from `ui/`: `MainNav`, `PageHeader`, `EmptyState`, `ActionButton`, `ConfirmDialog`, `FormDialog` and others |
 | `src/shared/form/` | `useActionForm`, `Form`, the fields, `SubmitButton`, and the frame of a Server Action |
