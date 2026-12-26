@@ -117,7 +117,7 @@ def test_arguments_after_two_dashes_go_to_the_run(project):
     project.run("@cart", "--config", "x.ts", "--", "--", "--headed")
     assert "--headed" in project.ran()["args"] and "--" not in project.ran()["args"]
     assert "--config=x.ts" in project.ran()["args"]
-    assert all("--config=x.ts" in args and "--headed" not in args for args in project.listings())
+    assert all("--config=x.ts" in args for args in project.listings())
 
 
 def test_odd_titles_stay_as_they_are(project):
@@ -138,7 +138,28 @@ def test_a_map_that_is_wrong(project, text, reason):
     stopped(project, project.run("@cart"), "areas.json", reason)
 
 
-def test_last_failed_goes_to_the_run_only(project):
+def test_last_failed_goes_to_the_run(project):
+    project.last_failed(["buys"])
     assert project.run("@cart", "--last-failed").returncode == 0
     assert "--last-failed" in project.ran()["args"]
-    assert not any("--last-failed" in args for args in project.listings())
+
+
+def test_arguments_that_leave_no_test_stop(project):
+    stopped(project, project.run("@cart", "--last-failed"), "--last-failed")
+
+
+def test_a_group_without_a_title_runs(project):
+    project.tests([{"file": "cart.spec.ts", "title": "adds", "tags": ["cart"], "suites": ["", "group"]}])
+    assert project.run("@cart").returncode == 0
+    assert project.ran()["list"] == ["[chromium] › cart.spec.ts › group › adds"]
+
+
+@pytest.mark.parametrize("title", ["ends with a space ", "two\nlines", "has a › in it"])
+def test_a_title_that_playwright_would_not_find_stops(project, title):
+    project.tests([*project.state["tests"], {"file": "cart.spec.ts", "title": title, "tags": ["cart"]}])
+    stopped(project, project.run("@cart"), title.split("\n")[0].strip())
+
+
+def test_a_forgotten_only_does_not_narrow_the_run(project):
+    project.run("@cart")
+    assert "--forbid-only" in project.ran()["args"]

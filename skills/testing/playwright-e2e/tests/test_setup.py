@@ -127,3 +127,10 @@ def test_the_installed_script_runs(project):
     project.commit()
     project.write("app/cart/page.tsx")
     assert project.run().returncode == 0
+
+
+def test_the_lock_file_of_a_workspace_counts(tmp_path, bare):
+    (tmp_path / ".git").mkdir()
+    (bare / "pnpm-lock.yaml").rename(tmp_path / "yarn.lock")
+    set_up(bare)
+    assert "`yarn e2e:changed`" in (bare / "AGENTS.md").read_text()

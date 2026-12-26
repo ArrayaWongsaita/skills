@@ -129,7 +129,7 @@ function listTests(args) {
   const walk = (suite, titles) => {
     for (const spec of suite.specs ?? []) {
       for (const { projectName } of spec.tests) {
-        const line = [...(projectName ? [`[${projectName}]`] : []), spec.file, ...titles, spec.title].join(" › ");
+        const line = [...(projectName ? [`[${projectName}]`] : []), spec.file, ...titles.filter(Boolean), spec.title].join(" › ");
         tests.push({ line, file: fromProject(join(report.config.rootDir, spec.file)), name: [spec.file, ...titles, spec.title].join(" › "), project: projectName,
                      tags: spec.tags.map((tag) => `@${tag.replace(/^@/, "")}`) });
       }
@@ -140,13 +140,25 @@ function listTests(args) {
   return { tests, folders: report.config.projects.map(({ testDir }) => fromProject(testDir)) };
 }
 
-function runTests(chosen, args) {
+function runTests(chosen, config, extra) {
   const folder = mkdtempSync(join(tmpdir(), "e2e-changed-"));
   try {
     const list = join(folder, "tests.txt");
     writeFileSync(list, chosen.map((test) => test.line + "\n").join(""));
-    const run = playwright([...args, `--test-list=${list}`], { stdio: "inherit" });
-    return run.status ?? 1;
+    const args = [...config, `--test-list=${list}`];
+    // Playwright ends with 0 when a line of the list, or a further argument, leaves no test. So ask before the run.
+    const found = new Set(listTests(args).tests.map((test) => test.line));
+    const lost = chosen.filter((test) => !found.has(test.line));
+    if (lost.length) {
+      throw new Stop(`Playwright does not find these tests by their titles, so nothing was run:\n  ${lost.map((test) => test.name).join("\n  ")}\n`
+        + "Give them titles without ›, a line break, or a space at either end.");
+    }
+    const lines = new Set(chosen.map((test) => test.line));
+    if (extra.length && !extra.some((argument) => /^--(ui|debug)/.test(argument))
+      && !listTests([...args, ...extra]).tests.some((test) => lines.has(test.line))) {
+      throw new Stop(`${extra.join(" ")} leaves none of the ${chosen.length} chosen tests, so nothing was run.`);
+    }
+    return playwright([...args, "--forbid-only", ...extra], { stdio: "inherit" }).status ?? 1;
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
@@ -158,31 +170,60 @@ const say = (text) => console.error(text);
 function sortByArea(paths, map) {
   const tags = new Set(), rest = [];
   for (const path of paths) {
-    if (map.ignore.some((pattern) => fits(path, pattern))) continue;
     const hit = Object.keys(map.areas).filter((tag) => map.areas[tag].some((pattern) => fits(path, pattern)));
     if (hit.length) say(`${path}: ${hit.join(" ")}`);
+    else if (map.ignore.some((pattern) => fits(path, pattern))) say(`${path}: ignored`);
     else rest.push(path);
     hit.forEach((tag) => tags.add(tag));
   }
   return { tags, rest };
 }
 
-/** The lines of the tests that changed test code is for. Whatever else is in `paths` belongs to no area. */
-function testsOfTestCode(paths, tests, folders, start, listAgain) {
+/** The files that these test files import, and what those import. An alias, such as `@/pages/cart` or `@pages/cart`, stands
+ * for every file of the project whose path ends with what follows its first part. */
+function importedBy(testFiles) {
+  const code = git("ls-files", "--cached", "--others", "--exclude-standard", "-z").split("\0").filter((path) => CODE.includes(extname(path)));
+  const bare = (path) => path.replace(/\.[^./]+$/, "").replace(/\/index$/, "");
+  const withAlias = (name) => name.includes("/") ? code.filter((path) => `/${bare(path)}`.endsWith(name.slice(name.indexOf("/")))) : [];
+  const seen = new Set(testFiles), open = [...testFiles];
+  while (open.length) {
+    const file = open.pop();
+    if (!existsSync(join(project, file))) continue;
+    for (const [, written] of readFileSync(join(project, file), "utf8").matchAll(/\b(?:from|import|require)\s*\(?\s*["'`]([^"'`]+)["'`]/g)) {
+      const name = written.replace(/\.[mc]?[jt]sx?$/, "");
+      const found = name.startsWith(".") ? filesAt(slashes(relative(project, join(project, dirname(file), name)))) : withAlias(name);
+      open.push(...found.filter((path) => !seen.has(path)));
+      found.forEach((path) => seen.add(path));
+    }
+  }
+  return seen;
+}
+
+const filesAt = (path) => [path, ...CODE.map((ending) => path + ending), ...CODE.map((ending) => `${path}/index${ending}`)]
+  .filter((file) => CODE.includes(extname(file)) && existsSync(join(project, file)));
+
+/** The lines of the tests that changed test code is for. Stops when a file in `rest` belongs to no area and to no test. */
+function testsOfTestCode(paths, rest, listed, tests, start, listAgain) {
   const lines = new Set(), helpers = [], unknown = [];
+  const prepares = new Set(listed.tests.map((test) => test.file).filter((file) => !tests.some((test) => test.file === file)));
   for (const path of paths) {
     const ofSpec = tests.filter(({ file }) => path === file || path.startsWith(`${file}-snapshots/`));
-    if (ofSpec.length) {
-      say(`${path}: its own tests`);
-      ofSpec.forEach((test) => lines.add(test.line));
-    } else if (!folders.some((folder) => path.startsWith(`${folder}/`)) || !CODE.includes(extname(path))) unknown.push(path);
-    else if (!existsSync(join(project, path))) say(`${path}: deleted, no test is left to run for it`);
-    else helpers.push(path);
+    ofSpec.forEach((test) => lines.add(test.line));
+    if (ofSpec.length) say(`${path}: its own tests`);
+    else if (!rest.includes(path)) continue;
+    else if (prepares.has(path) || !CODE.includes(extname(path)) || !listed.folders.some((folder) => !folder || path.startsWith(`${folder}/`))) unknown.push(path);
+    else if (existsSync(join(project, path))) helpers.push(path);
+    else if (/setup/i.test(path)) unknown.push(path);
+    else say(`${path}: deleted, no test is left to run for it`);
   }
-  if (helpers.length) {
+  // --only-changed answers for all changes at once, so look first whether a test imports each of them.
+  const imported = helpers.length ? importedBy([...new Set(tests.map((test) => test.file))]) : new Set();
+  unknown.push(...helpers.filter((path) => !imported.has(path)));
+  const used = helpers.filter((path) => imported.has(path));
+  if (used.length && !unknown.length) {
     const found = listAgain([`--only-changed=${start}`]);
-    if (found.length) say(`${helpers.join(", ")}: the tests that import them`);
-    else unknown.push(...helpers);
+    if (found.length) say(`${used.join(", ")}: the tests that import them`);
+    else unknown.push(...used);
     found.forEach((test) => lines.add(test.line));
   }
   if (unknown.length) {
@@ -200,15 +241,16 @@ function main() {
   const nameless = options.areas.filter((tag) => !known.includes(tag));
   if (nameless.length) throw new Stop(`no area ${nameless.join(", ")} in ${mapName}. It has ${known.join(", ")}`);
 
-  let tags = new Set(options.areas), rest = [], start;
+  let tags = new Set(options.areas), rest = [], paths = [], start;
   if (!tags.size) {
     start = startOf(options.since);
-    const paths = changedFiles(start);
+    paths = changedFiles(start);
     if (!paths.length) {
       throw new Stop(options.since ? `Nothing changed since ${options.since}, so nothing was run.`
         : "Nothing is uncommitted, so nothing was run. For work that is committed: --since <branch or commit>.");
     }
     ({ tags, rest } = sortByArea(paths, map));
+    if (!options.since) say("(Only uncommitted work was looked at. For commits too: --since <branch or commit>.)");
     if (!tags.size && !rest.length) {
       say("Nothing to run: every changed file is ignored.");
       return 0;
@@ -223,14 +265,14 @@ function main() {
     throw new Stop(`These tests have no tag of an area, so they would never be chosen:\n  ${[...new Set(without.map((test) => test.name))].join("\n  ")}\n`
       + `Give each a tag of ${known.join(", ")}, or name its project under "setupProjects" in ${mapName} when it only prepares.`);
   }
-  const lines = testsOfTestCode(rest, tests, listed.folders, start, (args) => listTests([...config, ...args]).tests.filter((test) => !prepares(test)));
+  const lines = testsOfTestCode(paths, rest, listed, tests, start, (args) => listTests([...config, ...args]).tests.filter((test) => !prepares(test)));
   const empty = [...tags].filter((tag) => !tests.some((test) => test.tags.includes(tag)));
   if (empty.length) throw new Stop(`No test has the tag ${empty.join(", ")}, so nothing guards that area. Nothing was run.`);
 
   const chosen = tests.filter((test) => lines.has(test.line) || test.tags.some((tag) => tags.has(tag)));
   if (!chosen.length) return 0;
   say(`Running ${chosen.length} of ${tests.length} tests.`);
-  return runTests(chosen, [...config, ...options.lastFailed, ...options.forRun]);
+  return runTests(chosen, config, [...options.lastFailed, ...options.forRun]);
 }
 
 try {

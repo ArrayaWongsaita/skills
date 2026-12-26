@@ -74,7 +74,7 @@ Every test has the tag of one or more areas, and `areas.json` says which code be
 | `pnpm e2e:changed` | for what is not committed yet |
 | `pnpm e2e:changed --since main` | for everything since the branch left `main` |
 | `pnpm e2e:changed @cart` | of one area |
-| `pnpm e2e:changed --last-failed` | that failed in the last run |
+| `pnpm e2e:changed --last-failed` | of what is not committed yet that failed in the last run |
 | `pnpm e2e` | all |
 
 With npm, put `--` before the first flag: `npm run e2e:changed -- --since main`. Another Playwright configuration is given with `--config`.
@@ -83,7 +83,7 @@ With npm, put `--` before the first flag: `npm run e2e:changed -- --since main`.
 - **At the end of the task,** run `pnpm e2e:changed` once, or `--since` when you have committed.
 - **Never run the whole suite** unless the user asks. It belongs before a merge, in `pre-push` or CI. In `pre-commit` it would run several times in a task.
 
-The script stops with exit code 2, and runs nothing, when it cannot choose. That is not a pass:
+Exit code 2 means that nothing was run. That is not a pass:
 
 | It says | Do |
 |---|---|
@@ -91,6 +91,8 @@ The script stops with exit code 2, and runs nothing, when it cannot choose. That
 | a test has no tag of an area | give it one |
 | no test has the tag of an area | go back to step 1 for that area. When it needs no test, say so in the report |
 | nothing is uncommitted | use `--since` |
+| Playwright does not find a test by its title | mend the title as it says |
+| an argument leaves no test, such as `--last-failed` when nothing failed | run without it |
 
 ## Report
 

@@ -20,16 +20,21 @@ if (args.includes("--list")) {
   const since = value("--only-changed");
   fs.appendFileSync(here("listings.jsonl"), JSON.stringify(args) + "\n");
   const suites = [];
+  // Like Playwright: a line of the list is cut at every ›, and titles are compared as they are, without empty ones.
+  const listed = value("--test-list") && fs.readFileSync(value("--test-list"), "utf8").split("\n").filter(Boolean).map((line) => line.split("›").map((part) => part.trim()).join("\0"));
+  const titles = (test) => [...(test.project ? [`[${test.project}]`] : []), test.file, ...test.suites.filter(Boolean), test.title].join("\0");
   for (const test of state.tests) {
     if (since !== undefined && test.project !== "setup" && !state.onlyChanged.includes(test.file)) continue;
+    if (listed && !listed.includes(titles(test))) continue;
+    if (args.includes("--last-failed") && !state.lastFailed.includes(test.title)) continue;
     let suite = { title: test.file, file: test.file, specs: [], suites: [] };
     suites.push(suite);
     for (const title of test.suites) { const inner = { title, file: test.file, specs: [], suites: [] }; suite.suites.push(inner); suite = inner; }
     suite.specs.push({ title: test.title, file: test.file, line: 1, tags: test.tags, tests: [{ projectName: test.project }] });
   }
-  const testDir = path.join(process.cwd(), "e2e");
+  const rootDir = path.join(process.cwd(), "e2e"), testDir = path.join(process.cwd(), state.testDir);
   const projects = [...new Set(state.tests.map((test) => test.project))].map((name) => ({ name, testDir }));
-  console.log(JSON.stringify({ config: { rootDir: testDir, projects }, suites: state.errors.length ? [] : suites, errors: state.errors.map((message) => ({ message })) }));
+  console.log(JSON.stringify({ config: { rootDir, projects }, suites: state.errors.length ? [] : suites, errors: state.errors.map((message) => ({ message })) }));
   process.exit(state.errors.length ? 1 : 0);
 }
 const file = value("--test-list");
@@ -56,7 +61,7 @@ class Project:
         if script.is_file():
             shutil.copy(script, self.root / "e2e")
         self.areas()
-        self.state = {"tests": [], "onlyChanged": [], "errors": []}
+        self.state = {"tests": [], "onlyChanged": [], "errors": [], "lastFailed": [], "testDir": "e2e"}
         self.tests([{"file": "cart.spec.ts", "title": "adds", "tags": ["cart"]},
                     {"file": "flow.spec.ts", "title": "buys", "tags": ["cart", "checkout", "main"]},
                     {"file": "login.setup.ts", "title": "signs in", "tags": [], "project": "setup"}])
@@ -89,6 +94,12 @@ class Project:
 
     def only_changed(self, files: list[str]) -> None:
         self._save(onlyChanged=files)
+
+    def last_failed(self, titles: list[str]) -> None:
+        self._save(lastFailed=titles)
+
+    def test_dir(self, folder: str) -> None:
+        self._save(testDir=folder)
 
     def errors(self, messages: list[str]) -> None:
         self._save(errors=messages)

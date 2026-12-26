@@ -99,6 +99,17 @@ def with_scripts(text: str, wanted: dict[str, str]) -> tuple[str, list[str]]:
     return json.dumps(after, indent=indent[1] if indent else 2, ensure_ascii=False) + "\n", kept
 
 
+def package_manager(project: Path) -> str:
+    """How the project runs a script: from the nearest lock file, up to the top of its repository."""
+    for folder in (project, *project.parents):
+        for lock, command in RUN.items():
+            if (folder / lock).is_file():
+                return command
+        if (folder / ".git").exists():
+            break
+    return "pnpm"
+
+
 def set_up(project: Path, tests: str) -> dict:
     package = project / "package.json"
     if not package.is_file():
@@ -108,7 +119,7 @@ def set_up(project: Path, tests: str) -> dict:
     if not (project / AGENTS).resolve().is_relative_to(project):
         raise Refused(f"{AGENTS} is a link to a file outside the project")
 
-    run = next((command for lock, command in RUN.items() if (project / lock).is_file()), "pnpm")
+    run = package_manager(project)
     name = f"{run} e2e:changed"
     block = (TEMPLATE / "agents-block.md").read_text(encoding="utf-8").strip()
     for mark, value in {"name": name, "command": f"{name} --" if run == "npm run" else name, "all": f"{run} e2e", "tests": tests}.items():
