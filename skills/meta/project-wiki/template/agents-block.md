@@ -5,7 +5,8 @@
 
 - **Before you change code,** run `python3 {wiki}/wiki.py for <files you will touch>` once and read the pages it names. For any other question, start at `{wiki}/index.md`.
 - **When a page and the code disagree:** under Rules the page is right. Under every other heading the code is right, and the page needs a fix.
-- **Before you finish,** put what you learned in the page of that part: a rule from the user, a decision and its reason, an attempt that failed. Change the text that is there; do not add a log. Then run `python3 {wiki}/wiki.py check`, compare each page it lists with the code, and run `python3 {wiki}/wiki.py checked <page>`.
-- **Never in the wiki:** work status, secrets, what the code already says.
+- **Before you finish,** run `python3 {wiki}/wiki.py check`. Compare each page it lists with the code, correct what is no longer true, and run `python3 {wiki}/wiki.py checked <page>`.
+- **Add a line only** for what the next agent would get wrong after reading the code: a rule from the user, a decision and its reason, an attempt that failed. Most tasks add nothing.
+- **Never in the wiki:** work status, secrets, what the code or a document already says, or a reason nobody gave you: write "reason not known" instead.
 - Project knowledge goes here, not in your private memory: other agents cannot read that.
 <!-- END:project-wiki -->

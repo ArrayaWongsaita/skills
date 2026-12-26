@@ -21,7 +21,7 @@ Before you write a sentence, ask: would an agent that has read the code still ge
 Use only these four, and only those you need.
 
 - **Rules:** what someone demanded and the code could break. When the two disagree, the page is right, so nothing goes here that is only how the code is now.
-- **Decisions:** what was chosen, why, and what was dropped. Without the reason, the next agent opens the question again.
+- **Decisions:** what was chosen, why, and what was dropped. Without the reason, the next agent opens the question again. Take the reason from the user, a commit or a document. When there is none, write "reason not known": one that you made up looks just like a real one.
 - **Pitfalls:** what went wrong, or was tried and failed, and what to do instead.
 - **Facts:** what comes from outside the project, each with its source: a link, a document, who said it.
 

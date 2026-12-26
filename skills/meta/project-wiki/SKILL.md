@@ -43,7 +43,7 @@ Follow `references/start.md`: read what is there, sort it, show the user one lis
 
 The block tells every agent how: read the pages of the files you touch, and correct them before you finish. `references/pages.md` says what makes a page good. Read it before you write one.
 
-When you hand work to a cheaper worker, you still write the pages: a cheap model overlooks many contradictions. Run `python3 wiki/wiki.py for <files>` yourself, and add this to the message, with the pages it names:
+When you hand work to a cheaper worker, you still write the pages: in a trial, a cheap model wrote down what the code already says and made up reasons. Run `python3 wiki/wiki.py for <files>` yourself, and add this to the message, with the pages it names:
 
 ```text
 Read wiki/payment.md first. If it says "recheck", compare it with the code before you trust it.
