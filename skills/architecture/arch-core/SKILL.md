@@ -5,7 +5,7 @@ description: Use when starting or updating a TypeScript project in the owner's a
 
 # Architecture core
 
-The shared base of the architecture skills: the contract (layout, file kinds, rules), the checkers that enforce it, and the project template. It is the owner's house style (modular Clean Architecture with a functional core), not a result of experiments. `pnpm check` tests the rules as far as a tool can.
+The shared base of the architecture skills: the contract (layout, file kinds, rules), the checkers that enforce it, and the project template. It is the owner's house style: modular Clean Architecture with a functional core. `pnpm check` tests the rules as far as a tool can.
 
 ## Start or update a project
 

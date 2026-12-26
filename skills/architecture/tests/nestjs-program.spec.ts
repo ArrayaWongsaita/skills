@@ -90,7 +90,7 @@ async function freePort(): Promise<number> {
 
 async function startProgram(databaseUrl: string) {
   const port = await freePort();
-  const program = spawn("node", ["dist/box-office.js"], { env: { ...process.env, DATABASE_URL: databaseUrl, PORT: String(port), WEB_APP: "https://web.example" } });
+  const program = spawn("node", ["dist/box-office.js"], { env: { ...process.env, DATABASE_URL: databaseUrl, PORT: String(port) } });
   let said = "";
   for (const stream of [program.stdout, program.stderr]) stream.on("data", (text) => (said += String(text)));
   const ask = (path: string, options: RequestInit = {}) => fetch(`http://127.0.0.1:${port}${path}`, { ...options, headers: { cookie: "session=token-of-ann", ...options.headers } });
@@ -102,7 +102,7 @@ it.each(["SIGTERM", "SIGINT"] as const)("the built program finishes a sale in pr
   await addShow("opera");
   const { program, ask, said } = await startProgram(fresh.url);
   expect((await ask("/health")).status).toBe(200);
-  const buying = ask("/sales", { method: "POST", body: JSON.stringify({ showId: "opera" }), headers: { origin: "https://web.example" } });
+  const buying = ask("/sales", { method: "POST", body: JSON.stringify({ showId: "opera" }) });
   await expect.poll(async () => (await fresh.database.orm.tickets.Sale.all()).length).toBe(1);
   const before = Date.now();
   program.kill(signal);

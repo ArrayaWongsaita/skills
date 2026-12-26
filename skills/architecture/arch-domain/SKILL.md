@@ -61,7 +61,7 @@ function isSellable(count: number): boolean {
 - One function in the domain turns the whole request into values or refuses, as `seatsHeld` does below.
 - A limit judges once, on the way in. What the module's own store has saved is only cast when it comes back, so it stays readable when the limit becomes stricter. What others write, such as a file or a table that is filled by hand, comes in like a request: the adapter sends it through `…From` and throws when it does not fit. Never cut it to fit. What another module of the program gives was judged there, so its limits do not stand here a second time.
 
-A list is checked in a loop, and the refusal says which line it was. The array that the function makes for itself may grow. A function that calls itself for each line crashes on a long list:
+A list is checked in a loop, whose own array may grow, and the refusal says which line it was:
 
 ```typescript
 // guest-list.value.ts
@@ -156,8 +156,6 @@ Spread the old thing when the step adds fields. When it takes one away, take tha
 
 Some things change without a step: a hold runs out, a contract ends. Nobody saves that, so the stored status still says `held`. Give every function that changes the thing the current moment or day, and refuse what has ended, as `hasRunOut` does above. When the end moves other things too, such as a kept copy that goes to the next one in line, one function brings all that was found up to date for a moment, and every decision begins with it. A decision that leaves it out is right only when a job has just come by.
 
-Start from the shortest history: what is known when the thing is created, then what each step adds.
-
 ## 4. A calendar day is not a moment
 
 "The last day", "per day" and "today" need a time zone. Make the day a value that names it, and compare days with days:
@@ -183,7 +181,7 @@ function isRealDay(text: string): boolean {
 }
 ```
 
-`new Date("2026-02-30")` does not fail: it moves on to March. That is why `isRealDay` compares the day with the text it came from.
+`new Date("2026-02-30")` does not fail but moves on to March, so `isRealDay` compares the day with its text.
 
 ## 5. One decision, one function, one file
 
@@ -248,7 +246,7 @@ Decisions the task did not make
 
 - A value that is only passed on, and that no rule reads, needs no type of its own.
 - A thing without statuses needs no union. A module without rules has no `domain/`.
-- Existing code that the task does not touch stays as it is. Say in the report where it accepts unchecked values.
+- Existing code that the task does not touch stays as it is.
 
 ## Reporting problems with this skill
 

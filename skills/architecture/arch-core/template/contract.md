@@ -188,4 +188,4 @@ The code of a stack makes routes with `requestFrom` and `answerTo`, and does not
 
 `pnpm check` reads names, imports and syntax, not meaning. It does not see a shortened word in a name, a use case in the wrong module, a local list or a constant that is changed (`push`, `sort`, `set`), a type alias or `any` that hides a domain type, an entity returned where its view is expected (it leaves with all its fields), or a type guard that takes the place of a cast.
 
-The contract does not say how two requests for the last piece, or a crash between charging and saving, are handled: the skill `arch-application` does.
+How two requests for the last piece, or a crash between charging and saving, are handled: see the skill `arch-application`.

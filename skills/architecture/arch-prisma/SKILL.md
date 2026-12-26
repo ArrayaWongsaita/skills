@@ -19,7 +19,7 @@ docker compose -f compose.test-database.yaml up -d --wait
 
 `pnpm check` needs the test server from now on. When there is another one, put its address into `.env` as `TEST_DATABASE_URL`; it must be allowed to create databases. Leave the `.ts` files that came with the template as they are: an address or a password in them would be committed. The template says `+postgres17` in `src/prisma/contract.prisma`: change it when the real server is older or newer.
 
-**Prisma 8 is newer than what you remember,** and Prisma 7 examples do not work with it. Before the first query, read `node_modules/@prisma/orm-postgres/skills/prisma-8/SKILL.md`, and from its `references/` the file for the work at hand. That skill decides how Prisma is written; this one decides where it goes. Do not run `prisma orm init`: it lays out a project of its own. Each command says that the agent skills of Prisma are out of date; that needs nothing, because you read them there.
+**Prisma 8 is newer than what you remember,** and Prisma 7 examples do not work with it. Before the first query, read `node_modules/@prisma/orm-postgres/skills/prisma-8/SKILL.md`, and from its `references/` the file for the work at hand. Do not run `prisma orm init`: it lays out a project of its own. Each command says that the agent skills of Prisma are out of date; that needs nothing, because you read them there.
 
 ## 2. Tables belong to one module
 
@@ -119,7 +119,7 @@ async function saleOf(transaction: Transaction, id: SaleId): Promise<Sale> {
 
 - **`namesOf` says once what a change waits for:** every thing that `about` names, and all that is read there hangs on one of them. With the id of the sale in `changeSale`, a buyer who asks again would not wait, and would write the paid sale back as `paying`. What only narrows the search, such as a day, is no name.
 - **It reads what can still change the answer,** such as the sales that hold a seat, and not all that the buyer has ever bought: the others wait for it, and the rows grow for years.
-- **An adapter takes the database or a transaction.** On a transaction it becomes a part of it, so the host can build a module on the transaction of a change (section 5).
+- **An adapter takes the database or a transaction,** and becomes a part of that transaction (section 5).
 - Inside `aloneWith` use only `transaction`, never `database`, and one query after another: each one that waits keeps a connection, and when all are taken, a query outside the transaction waits for ever. Never catch an error there: after the first one PostgreSQL stores nothing, so `aloneWith` throws.
 - **A thing is saved whole and read whole.** Its columns have the names of its fields. What only some kinds of it have stands in front with `null`, `{ receipt: null, ...sale }`, so that a thing which loses it also loses it in the table. `storedAs<Sale>(row)` gives it back, because only `save` writes these rows, and a field without a column that fits it does not compile. Do not copy field by field, and do not send a row, or what another module gives, through the `…From` functions again: a rule that becomes stricter would make old rows unreadable.
 - **A list of one kind has it from its `where`:** `allStoredAs<Sale>(await Sale.where({ status: "paid" }).all()) as readonly PaidSale[]`. Nothing filters it again: behind a `.filter(isPaid)` no test sees that the `where` is gone.
@@ -137,7 +137,7 @@ async function saleOf(transaction: Transaction, id: SaleId): Promise<Sale> {
 
 A list for a screen has a port of its own beside the store, because it shows columns that no decision needs. The use case calls only this port, not the store as well. The port gives the rows as the query finds them, with a moment as a `Date`. The use case makes the view of each, and adds what a rule works out: `{ ...loan, dueAt: loan.dueAt.toISOString(), daysLeft: daysLeftOf(loan.dueAt, now) }`. So neither the port nor the query changes for a field that is worked out.
 
-A number that a decision works out too, such as the seats that are left, comes from the same function of the domain, and the query brings what that function needs. `Show.include("sales", (sales) => sales.where((sale) => sale.status.in(STATUSES_THAT_TAKE_A_SEAT)).count())` gives each show with its number. One statement reads several kinds of children in this way, and none multiplies the others, as two joins do. Never write the set of statuses or a limit into the query: import it from the domain. Otherwise the rule stands twice, and only one of them is changed later.
+A number that a decision works out too, such as the seats that are left, comes from the same function of the domain, and the query brings what that function needs. `Show.include("sales", (sales) => sales.where((sale) => sale.status.in(STATUSES_THAT_TAKE_A_SEAT)).count())` gives each show with its number. One statement reads several kinds of children in this way, and none multiplies the others, as two joins do. Never write the set of statuses or a limit into the query: import it from the domain.
 
 A list that joins two tables:
 
@@ -180,7 +180,7 @@ export function prismaSaleLists(database: Database | Transaction): SaleLists {
 }
 ```
 
-Only the missing id says that there is no sale. For the builder every column of the other side can be `null`; a row is never left out because of another column.
+Only the missing id says that there is no sale: a row is never left out because of another column.
 
 The builder checks names and types when it compiles, so these rows need no Zod. It gives an `enum` as `string`: cast it, because the database has refused every other text. When the list needs names that another module owns, the use case takes the ids from this list and asks once, through a port that `infrastructure/<other module>/` provides.
 

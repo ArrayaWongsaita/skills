@@ -20,13 +20,20 @@ SKILL = ARCH_DIR / "arch-nestjs"
 TESTS = Path(__file__).parent
 PACKAGES = TESTS / "nestjs-project"
 SERVER = "src/hosts/nestjs-server.host.ts"
+HOST = "src/hosts/nestjs-box-office.host.ts"
 RESPONSES = "src/shared/nestjs-responses.ts"
 
 
 def example():
-    """The code blocks of SKILL.md that start with a path."""
-    text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
-    return dict(re.findall(r"```typescript\n// ((?:src|test)/\S+)\n(.*?)```", text, re.DOTALL))
+    """The code blocks that start with a path, and the ordinary controller of the reference beside the tables of the host."""
+    text = "".join((SKILL / rel).read_text(encoding="utf-8") for rel in ("SKILL.md", "references/ordinary-controller.md"))
+    files = dict(re.findall(r"```typescript\n// ((?:src|test)/\S+)\n(.*?)```", text, re.DOTALL))
+    tables = 'endpointsOf("Rewards", rewards, rewardsRoutes)],\n'
+    providers, = re.findall(r"^providers: .*\n", text, re.MULTILINE)
+    assert files[HOST].count(tables) == 1
+    files[HOST] = 'import { ACCOUNTS, SignOutController } from "#modules/accounts/presentation/nestjs/sign-out.controller";\n' + files[HOST].replace(
+        tables, tables.replace("],", ", SignOutController],") + f"    {providers}")
+    return files
 
 
 def spec(name):

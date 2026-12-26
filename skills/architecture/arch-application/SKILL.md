@@ -5,7 +5,7 @@ description: Use when a module of an architecture project gets its first use cas
 
 # Application
 
-`application/` tells the steps. Read from top to bottom, a use case looks right even when two requests at the same time both get the last seat, or when a crash between two steps takes money for nothing. `pnpm check` sees neither. This skill makes every step safe to clash, to break and to be asked again.
+`application/` tells the steps. Read from top to bottom, a use case looks right even when two requests at the same time both get the last seat, or when a crash between two steps takes money for nothing. `pnpm check` sees neither.
 
 The contract, `docs/architecture/contract.md`, says where a file goes. `arch-domain` covers the rules, `readable-code` the names.
 
@@ -38,7 +38,6 @@ const reserved = await sales.change({ showId, buyerId }, (found) => seatReserved
 - **The decision is a function of the domain.** It gives back the whole change, or a refusal and nothing is saved. It cannot wait, so no payment is made while other requests are waiting.
 - **All decisions of a module save in the same way:** a change lists the things as they are afterwards, the ids of those that are gone, and the events. So two functions are mostly enough: `change` for what begins, with all that it depends on, and `changeSale` for what goes on with one sale. A new use case then brings a function of the domain and its steps, and the store stays as it is.
 - **No name in the first part is optional.** A list that nobody has loaded looks empty, and a taken seat looks free. A decision that has other names, such as one about all sales of a show, gets a function of its own beside `change`, with its own `found` and the same way to save.
-- Two `change` calls for one decision are a fault: the process can stop between them.
 - **Ask once whether a thing is there.** With only an id in the request, the use case reads the thing first and refuses when there is none. After that it is there, and the types say so: `changeSale(sale, (found) => saleReturned(found, buyerId))` gives the rule a `Sale` and never `null`. Whose it is and in which state is said by the rule, and nowhere else. Only for a thing that somebody can delete, `found` may be `null`.
 
 What nobody competes for, such as a new show, needs no decision: the store has a plain `add` for it.
@@ -340,7 +339,7 @@ export function createTickets(needs: TicketsNeeds) {
 
 ## 5. Somebody has to come back
 
-A sale without an answer holds its seat until someone asks again, and the buyer may never do that. So a job of the host calls `finishOpenSales`, which goes on with every sale that the store lists as unfinished; one that fails does not hold up the others. It calls `finishSale` and never `buySeat`: when the sale was declined a moment ago, that would start a new one and charge a buyer who did not ask.
+A sale without an answer holds its seat until someone asks again, and the buyer may never do that. So a job of the host calls `finishOpenSales`, which goes on with every sale that the store lists as unfinished. One after another is enough: no request waits for the job, a call ends after 10 seconds, and one that fails does not hold up the others. It calls `finishSale` and never `buySeat`: when the sale was declined a moment ago, that would start a new one and charge a buyer who did not ask.
 
 **Until when** is said by the rule of the outcome. An hour that is over is of no use to anybody as `paid`: the rule takes `now`, ends the booking as `cancelled`, and what was charged goes back like any other refund.
 
@@ -372,7 +371,7 @@ Jobs that the host has to run
 
 - A use case that only reads needs none of this.
 - One change, nothing outside and no event: only step 2 applies, and the answer about same requests from step 1. Add no status, no list and no job.
-- Existing code that the task does not touch stays as it is. Say in the report which of its use cases save twice or call before they save.
+- Existing code that the task does not touch stays as it is.
 
 ## Reporting problems with this skill
 

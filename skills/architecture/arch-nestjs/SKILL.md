@@ -53,7 +53,6 @@ One function builds everything and runs it. The start file calls it, and so does
 import { randomUUID } from "node:crypto";
 import { createAccounts } from "#modules/accounts/accounts.public-api";
 import { prismaSessions } from "#modules/accounts/infrastructure/prisma/sessions.adapter";
-import { ACCOUNTS, SignOutController } from "#modules/accounts/presentation/nestjs/sign-out.controller";
 import { prismaPoints } from "#modules/rewards/infrastructure/prisma/points.adapter";
 import { rewardsRoutes } from "#modules/rewards/presentation/http/rewards.http";
 import { createRewards } from "#modules/rewards/rewards.public-api";
@@ -69,11 +68,10 @@ type BoxOfficeParts = {
   readonly databaseUrl: string;
   readonly cards: CardService;
   readonly port?: number;
-  readonly webApps?: readonly string[];
   readonly jobsEveryMilliseconds?: number;
 };
 
-export async function runBoxOffice({ databaseUrl, cards, port, webApps, jobsEveryMilliseconds: everyMilliseconds = 1_000 }: BoxOfficeParts): Promise<Running> {
+export async function runBoxOffice({ databaseUrl, cards, port, jobsEveryMilliseconds: everyMilliseconds = 1_000 }: BoxOfficeParts): Promise<Running> {
   const database = openDatabase(databaseUrl);
   const accounts = createAccounts({ sessions: prismaSessions(database) });
   const rewardsOn = (source: Database | Transaction) => createRewards({ points: prismaPoints(source) });
@@ -83,11 +81,9 @@ export async function runBoxOffice({ databaseUrl, cards, port, webApps, jobsEver
   }));
   const tickets = createTickets({ sales, payments: cardPayments(cards), ids: { nextSaleId: randomUUID } });
   const server = await createServer({
-    controllers: [endpointsOf("Tickets", tickets, ticketsRoutes), endpointsOf("Rewards", rewards, rewardsRoutes), SignOutController],
-    providers: [{ provide: ACCOUNTS, useValue: accounts }],
+    controllers: [endpointsOf("Tickets", tickets, ticketsRoutes), endpointsOf("Rewards", rewards, rewardsRoutes)],
     signIn: byCookie("session", (token) => accounts.personOf(token)),
     isHealthy: () => ping(database),
-    trustedOrigins: webApps,
   });
   const jobs = [{ name: "finish open sales", everyMilliseconds, run: () => tickets.finishOpenSales() }];
   return runServer(server, { port, jobs, closeLast: () => database.close() });
@@ -104,32 +100,7 @@ export async function runBoxOffice({ databaseUrl, cards, port, webApps, jobsEver
 - `GET /health` asks `isHealthy`, which throws when the system cannot work. With a database it runs the smallest query.
 - A change that a page of another site asks for is refused (403).
 
-**An ordinary controller** is for what a table cannot say: a cookie, a file, a stream, a redirect.
-
-```typescript
-// src/modules/accounts/presentation/nestjs/sign-out.controller.ts
-import type { IncomingHttpHeaders } from "node:http";
-import { Controller, Header, Headers, HttpCode, Inject, Post } from "@nestjs/common";
-import { cookieIn } from "#shared/nestjs-responses";
-import type { Accounts } from "../../accounts.public-api";
-
-export const ACCOUNTS = Symbol("Accounts");
-
-@Controller()
-export class SignOutController {
-  constructor(@Inject(ACCOUNTS) private readonly accounts: Accounts) {}
-
-  @Post("sign-out")
-  @HttpCode(204)
-  @Header("set-cookie", "session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax")
-  async signOut(@Headers() headers: IncomingHttpHeaders): Promise<void> {
-    const token = cookieIn(headers, "session");
-    if (token !== null) await this.accounts.end(token);
-  }
-}
-```
-
-It is closed like every other route; `@Public()` opens a method. `@SignedInId()` gives who asks, in a closed method only. A file that is uploaded (`multipart/form-data`) reaches the controller unread. `request.rawBody` has the bytes of every other body, for the signature of a webhook. Every parameter of a constructor has its `@Inject(TOKEN)`, because `emitDecoratorMetadata` is off. Its refusals go out with `refusalBody` and a `StatusByReason`, as the contract says.
+**A cookie, a file, a stream, a redirect or a webhook** is more than a table can say: read `references/ordinary-controller.md` first.
 
 ## 4. Whose thing it is
 
@@ -159,10 +130,10 @@ import { pretendedCards } from "#modules/tickets/infrastructure/external/pretend
 import { runBoxOffice } from "./nestjs-box-office.host";
 import { stopOnSignal } from "./nestjs-server.host";
 
-const { DATABASE_URL = "", PORT = "3000", WEB_APP } = process.env;
+const { DATABASE_URL = "", PORT = "3000" } = process.env;
 
 console.warn("Pretended: the card company. It accepts every charge, and no money moves.");
-const running = await runBoxOffice({ databaseUrl: DATABASE_URL, cards: pretendedCards(), port: Number(PORT), webApps: WEB_APP ? [WEB_APP] : [] });
+const running = await runBoxOffice({ databaseUrl: DATABASE_URL, cards: pretendedCards(), port: Number(PORT) });
 stopOnSignal(running.close);
 ```
 
