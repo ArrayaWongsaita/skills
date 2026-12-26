@@ -5,6 +5,7 @@ The tests in a browser use the Chrome that is installed, and are skipped without
 
 import json
 import re
+import shlex
 import shutil
 import socket
 import subprocess
@@ -41,6 +42,24 @@ def blocks(rel):
     return re.findall(r"```tsx?\n// (src/\S+)\n(.*?)```", (SKILL / rel).read_text(encoding="utf-8"), re.DOTALL)
 
 
+SHOWN = blocks("SKILL.md")
+
+
+def lines_of(code):
+    return [line.strip() for line in code.splitlines() if line.strip()]
+
+
+def connect_commands(skill):
+    """The commands that connect a stack, each as a list of its words."""
+    text = (skill / "SKILL.md").read_text(encoding="utf-8")
+    return [shlex.split(line) for line in re.search(r"```bash\n(.*?)```", text, re.DOTALL).group(1).splitlines()]
+
+
+def packages_of(commands):
+    added = [word for command in commands if command[:2] == ["pnpm", "add"] for word in command[2:] if word != "-D"]
+    return dict(re.fullmatch(r"(@?[^@]+)@?(.*)", word).groups() for word in added)
+
+
 def wait_for(port):
     for _ in range(100):
         with socket.socket() as probe:
@@ -69,11 +88,15 @@ def make_project(root, install=True):
     return root
 
 
-def make_lending_desk(root, install=True):
-    """The example. It is connected to arch-nestjs too, because its modules also run behind a server."""
+def make_project_with_a_server(root, install=True):
+    """Connected to arch-nestjs too, because the modules of our apps also run behind a server."""
     make_project(root, install)
     scaffold.scaffold_stack(root, NESTJS_SKILL, skip_install=True)
-    return Path(shutil.copytree(EXAMPLE, root, dirs_exist_ok=True))
+    return root
+
+
+def make_lending_desk(root, install=True):
+    return Path(shutil.copytree(EXAMPLE, make_project_with_a_server(root, install), dirs_exist_ok=True))
 
 
 @pytest.fixture(scope="session")
@@ -97,10 +120,38 @@ def chrome():
         pytest.skip(f"no Chrome: {out}")
 
 
-def test_the_packages_of_these_tests_are_those_of_the_template():
-    of_the_template = json.loads((ARCH_DIR / "arch-core/template/package.json").read_text(encoding="utf-8"))["devDependencies"]
+@pytest.mark.parametrize(("rel", "code"), SHOWN, ids=[rel for rel, _ in SHOWN])
+def test_the_code_in_the_skill_is_the_code_of_the_example(rel, code):
+    """A block may leave lines out. Those that it shows stand in the example, in the same order."""
+    of_the_example = iter(lines_of((EXAMPLE / rel).read_text(encoding="utf-8")))
+    assert [line for line in lines_of(code) if line not in of_the_example] == []
+
+
+def test_the_packages_of_these_tests_are_those_that_the_commands_add():
+    of_the_core = json.loads((ARCH_DIR / "arch-core/template/package.json").read_text(encoding="utf-8"))["devDependencies"]
     ours = json.loads((PACKAGES / "package.json").read_text(encoding="utf-8"))
-    assert of_the_template.items() <= ours["devDependencies"].items()
+    versions = ours["dependencies"] | ours["devDependencies"]
+    added = packages_of(connect_commands(SKILL)) | packages_of(connect_commands(NESTJS_SKILL))
+    assert of_the_core.items() <= versions.items()
+    assert versions.keys() == added.keys() | of_the_core.keys()
+    assert [f"{name}@{version}" for name, version in added.items() if version not in ("", versions[name])] == []
+
+
+def test_the_connect_commands_bring_the_parts_and_the_scripts_of_these_tests(tmp_path):
+    commands = connect_commands(SKILL)
+    [parts] = [command[5:] for command in commands if command[:5] == ["pnpm", "exec", "shadcn", "add", "--yes"]]
+    assert parts and [part for part in parts if not (EXAMPLE / f"src/shared/ui/{part}.tsx").is_file()] == []
+
+    ours = json.loads((PACKAGES / "package.json").read_text(encoding="utf-8"))["scripts"]
+    beside_a_server = re.search(r"`(pnpm pkg set 'scripts\[.+?)`", (SKILL / "SKILL.md").read_text(encoding="utf-8")).group(1)
+    [alone] = [command for command in commands if command[:3] == ["pnpm", "pkg", "set"]]
+    for command in (alone, shlex.split(beside_a_server)):
+        write(tmp_path, {"package.json": "{}"})
+        code, out = run(tmp_path, *command)
+        assert code == 0, out
+        written = json.loads((tmp_path / "package.json").read_text(encoding="utf-8"))["scripts"]
+        names = {"build": "build:web", "start": "start:web"}
+        assert written and {names.get(name, name): does for name, does in written.items()}.items() <= ours.items()
 
 
 def written_since_git_add(root):
@@ -121,6 +172,13 @@ def test_a_new_project_shows_its_first_page(new_project, chrome):
 
 def test_the_example_passes_the_whole_check(lending_desk):
     code, out = run(lending_desk, "pnpm", "check")
+    assert code == 0, out
+
+
+def test_the_start_project_of_the_eval_passes_the_check(tmp_path):
+    root = make_project_with_a_server(tmp_path / "project", install=False)
+    shutil.copytree(TESTS / "repair-shop/src", root / "src", dirs_exist_ok=True)
+    code, out = run(root, "pnpm", "check")
     assert code == 0, out
 
 

@@ -7,15 +7,13 @@ import { refusedWith, type RefusalWords } from "#shared/form/form-answer";
 import { isRejected } from "#shared/result";
 import { borrowSchema, extendSchema, giveBackSchema, type BorrowFields, type ExtendFields } from "./loans.schema";
 
-const TAKEN = "Somebody else has it on these days";
-const TOO_LONG = "At most 14 days";
 const BORROW_REFUSALS: RefusalWords<LoansModule["borrowEquipment"], BorrowFields> = {
   "equipment-is-unknown": { says: "This equipment is not offered any more." },
   "purpose-is-blank": { field: "purpose", says: "Say what you need it for" },
   "period-is-invalid": { field: "until", says: "The last day is before the first one" },
   "period-is-in-the-past": { field: "from", says: "This day is over" },
-  "period-is-too-long": { field: "until", says: TOO_LONG },
-  "equipment-is-taken": { field: "from", says: TAKEN },
+  "period-is-too-long": { field: "until", says: "At most 14 days" },
+  "equipment-is-taken": { field: "from", says: "Somebody else has it on these days" },
 };
 const GIVE_BACK_REFUSALS: RefusalWords<LoansModule["giveBackLoan"]> = {
   "loan-is-unknown": { says: "This is not a loan of yours." },
@@ -24,8 +22,8 @@ const GIVE_BACK_REFUSALS: RefusalWords<LoansModule["giveBackLoan"]> = {
 const EXTEND_REFUSALS: RefusalWords<LoansModule["extendLoan"], ExtendFields> = {
   ...GIVE_BACK_REFUSALS,
   "period-is-invalid": { field: "until", says: "Choose a later day than now" },
-  "period-is-too-long": { field: "until", says: TOO_LONG },
-  "equipment-is-taken": { field: "until", says: TAKEN },
+  "period-is-too-long": { field: "until", says: "At most 14 days in all" },
+  "equipment-is-taken": { field: "until", says: "Somebody else has it by then" },
 };
 
 export const borrowEquipment = signedInAction(borrowSchema, async (asked, borrowerId) => {

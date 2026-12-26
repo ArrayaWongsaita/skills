@@ -37,7 +37,7 @@ export const signedInAction = actionFor(signedInPersonId);
 
 - **The same functions, types and answers** as the module has. A new refusal in the module does not compile here until it has words. So keep both programs in one project, when you can choose.
 - **A route with `openTo: "everyone"`** is asked without `headers`, so a query with `"use cache"` can use it.
-- **`build` and `start`** belong to the server then. Call those of the web app `build:web` and `start:web`.
+- **`build` and `start`** belong to the server then, and those of the web app are `build:web` and `start:web`.
 
 ## An API of its own
 
@@ -103,6 +103,6 @@ export const signedInAction = actionFor(signedInToken);
 ## Both
 
 - **When others change the data too,** such as a second app, do not keep it, or only for as long as an old answer does no harm: `cacheLife("minutes")` beside `cacheTag`.
-- **`next build` asks as well,** when a page without parameters shows a list that is kept. The other program has to answer then.
+- **`pnpm browser` needs the other program,** and `next build` too, when a page without parameters shows a list that is kept. Start it first.
 - **A request that takes longer than 10 seconds** is an error, so that no page waits for ever. `mostMilliseconds` beside `address` changes that.
 - The browser never talks to the other program: the token stays on the server.

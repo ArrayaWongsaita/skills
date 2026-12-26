@@ -1,6 +1,6 @@
 ---
 summary: The architecture skill family (arch-*, readable-code) and its contract: how it is split, which design is current
-covers: [skills/architecture/arch-core/template/contract.md, skills/architecture/arch-core/SKILL.md, skills/architecture/arch-domain/SKILL.md, skills/architecture/arch-application/SKILL.md, skills/architecture/arch-prisma/SKILL.md, skills/architecture/arch-nestjs/SKILL.md]
+covers: [skills/architecture/arch-core/template/contract.md, skills/architecture/arch-core/SKILL.md, skills/architecture/arch-domain/SKILL.md, skills/architecture/arch-application/SKILL.md, skills/architecture/arch-prisma/SKILL.md, skills/architecture/arch-nestjs/SKILL.md, skills/architecture/arch-nextjs/SKILL.md]
 checked: 2026-12-26
 ---
 ## Rules
@@ -9,6 +9,7 @@ checked: 2026-12-26
 
 ## Decisions
 - Why the family is split this way, and what was dropped: "Approaches considered" in the [contract 1.0 design](../docs/superpowers/specs/2026-12-25-architecture-contract-1-design.md).
+- The UI of a subject stands in `src/features/` and not in its module: "Approaches" in the [Next.js design](../docs/superpowers/specs/2026-12-26-arch-nextjs-design.md).
 - Cryptography becomes a skill of its own for all stacks and does not go into `arch-nestjs`: "Not goals" and section 7 of the [NestJS design](../docs/superpowers/specs/2026-12-25-arch-nestjs-design.md).
 
 ## Pitfalls
