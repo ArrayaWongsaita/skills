@@ -289,9 +289,8 @@ it("lists the sales of a show in their order, and tells a quiet show from one th
 ```
 
 - **Beside the row that a query has to find stands one for each of its conditions,** which fails only that one, and whose name says so. In a database with one show and one buyer, a query that has lost its `where` still gives the right answer. A `decide` that refuses shows what a `change` finds.
-
-- `freshDatabase()` builds a database for this test file with the migrations, and drops it at the end. Every test begins with empty tables, so it stores what it needs, also what a migration has put in. A run that is stopped halfway leaves a database named `test_…` behind, which nothing reads. A test of the host gives it `fresh.url`.
-- PostgreSQL promises no order without `orderBy`, but mostly gives the rows as they came in, so a forgotten one is found late. `fresh.database` turns such rows round. A list that comes back the wrong way in a test needs an `orderBy`. Two rows can have the same moment, so "who came first" is the `position` of section 2.
+- `freshDatabase()` builds a database for this test file with the migrations, and drops it at the end. Every test begins with empty tables, so it stores what it needs, also what a migration has put in. A test of the host gives it `fresh.url`.
+- PostgreSQL promises no order without `orderBy`, but mostly gives the rows as they came in, so a forgotten one is found late. `fresh.database` then gives the first row last: a list that comes back the wrong way in a test needs an `orderBy`. So store three rows or more, and those of an `include`, which it cannot move, in another order than the test expects. Two rows can have the same moment, so "who came first" is the `position` of section 2.
 
 ## 7. The first migration, and every later one
 

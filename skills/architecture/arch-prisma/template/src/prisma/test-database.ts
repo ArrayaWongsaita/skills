@@ -16,7 +16,7 @@ const SERVER = process.env["TEST_DATABASE_URL"] ?? fromFile ?? "postgresql://pos
 const FEW_CONNECTIONS = 5;
 
 type FreshDatabase = {
-  /** Read it inside a test. Rows that a query gives without ORDER BY come turned round, because PostgreSQL promises no order. */
+  /** Read it inside a test. Of the rows that a query gives without ORDER BY the first comes last, because PostgreSQL promises no order. */
   readonly database: Database;
   readonly url: string;
   /** Runs the migrations up to and with this folder of migrations/app. */
@@ -48,7 +48,7 @@ export function freshDatabase(folder?: string): FreshDatabase {
     await onServer(`create database ${name}`);
     await migrate(folder === undefined ? [] : ["--to", folder]);
     pool = new pg.Pool({ connectionString: url.href, max: FEW_CONNECTIONS });
-    pool.on("connect", turnRowsRound);
+    pool.on("connect", moveFirstRowToTheEnd);
     database = databaseThrough({ pg: pool });
   }, 60_000);
 
@@ -72,13 +72,14 @@ export function freshDatabase(folder?: string): FreshDatabase {
 }
 
 /** Without this, a list with a forgotten order passes every test, because the rows mostly come as they went in. */
-function turnRowsRound(client: pg.PoolClient): void {
+function moveFirstRowToTheEnd(client: pg.PoolClient): void {
   const ask = client.query.bind(client) as (statement: string | pg.QueryConfig, ...more: unknown[]) => unknown;
   const query = (statement: string | pg.QueryConfig, ...more: unknown[]) => {
     const answer = ask(statement, ...more);
     const text = typeof statement === "string" ? statement : statement.text;
     if (!(answer instanceof Promise) || /order by/i.test(text)) return answer;
-    return answer.then((result: pg.QueryResult) => Object.assign(result, { rows: result.rows.toReversed() }));
+    // Why: the reverse would be right for a list that has the newest first.
+    return answer.then((result: pg.QueryResult) => Object.assign(result, { rows: [...result.rows.slice(1), ...result.rows.slice(0, 1)] }));
   };
   Object.assign(client, { query });
 }

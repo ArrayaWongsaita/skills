@@ -440,7 +440,7 @@ SAFEGUARDS = {
     "tables that are emptied": ("src/prisma/test-database.ts", "beforeEach(emptyTables);", "", "begins with empty tables"),
     "numbers that begin again": ("src/prisma/test-database.ts", " restart identity", "", "begins with empty tables"),
     "connections that are open": ("src/prisma/test-database.ts", "beforeEach(openConnections);", "", "starts with all its connections open"),
-    "rows that are turned round": ("src/prisma/test-database.ts", 'pool.on("connect", turnRowsRound);', "", "turns rows round"),
+    "rows that change places": ("src/prisma/test-database.ts", 'pool.on("connect", moveFirstRowToTheEnd);', "", "moves the first row to the end"),
 }
 
 

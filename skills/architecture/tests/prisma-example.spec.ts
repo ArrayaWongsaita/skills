@@ -228,15 +228,15 @@ it.each([1, 2])("begins with empty tables that count from 1, test %i", async () 
   expect(await fresh.database.query(add)).toEqual([{ position: 1 }]);
 });
 
-it("turns rows round that no query has put in an order, so that a test notices a forgotten one", async () => {
+it("moves the first row to the end when no query has put them in an order, so that a test notices a forgotten one, also of a list with the newest first", async () => {
   await addShow("rows");
   for (const number of [1, 2, 3]) await fresh.database.orm.tickets.Sale.create(saleRow(`row-${number}`, "rows"));
   const rows = fresh.database.orm.tickets.Sale.where({ showId: "rows" });
   const builder = fresh.database.sql.tickets.Sale.as("sale").select((field) => ({ id: field.sale.id })).where((field, is) => is.eq(field.sale.showId, "rows")).build();
   const idsOf = (found: readonly { readonly id: string }[]) => found.map(({ id }) => id);
-  expect(idsOf(await rows.all())).toEqual(["row-3", "row-2", "row-1"]);
-  expect(idsOf(await fresh.database.query(builder))).toEqual(["row-3", "row-2", "row-1"]);
-  expect(idsOf(await fresh.database.transaction((transaction) => transaction.orm.tickets.Sale.where({ showId: "rows" }).all()))).toEqual(["row-3", "row-2", "row-1"]);
+  expect(idsOf(await rows.all())).toEqual(["row-2", "row-3", "row-1"]);
+  expect(idsOf(await fresh.database.query(builder))).toEqual(["row-2", "row-3", "row-1"]);
+  expect(idsOf(await fresh.database.transaction((transaction) => transaction.orm.tickets.Sale.where({ showId: "rows" }).all()))).toEqual(["row-2", "row-3", "row-1"]);
   expect(idsOf(await rows.orderBy((sale) => sale.id.asc()).all())).toEqual(["row-1", "row-2", "row-3"]);
 });
 
