@@ -424,6 +424,7 @@ SAFEGUARDS = {
     "the order of the events": (STORE, ".orderBy((event) => event.position.asc())", "", "in the order in which they happened"),
     "the receipt that a sale has lost": (STORE, "{ receipt: null, ...sale }", "sale", "takes the receipt away"),
     "tables that are emptied": ("src/prisma/test-database.ts", "beforeEach(emptyTables);", "", "begins with empty tables"),
+    "connections that are open": ("src/prisma/test-database.ts", "beforeEach(openConnections);", "", "starts with all its connections open"),
     "rows that are turned round": ("src/prisma/test-database.ts", 'pool.on("connect", turnRowsRound);', "", "turns rows round"),
 }
 

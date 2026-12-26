@@ -38,6 +38,12 @@ export function freshDatabase(folder?: string): FreshDatabase {
     if (tables?.rows[0].names) await pool?.query(`truncate ${tables.rows[0].names} restart identity cascade`);
   };
 
+  // Why: a pool opens them one by one, so of twenty requests at once the first would be done before the second begins.
+  const openConnections = async () => {
+    const clients = await Promise.all(Array.from({ length: FEW_CONNECTIONS }, () => pool?.connect()));
+    for (const client of clients) client?.release();
+  };
+
   beforeAll(async () => {
     await onServer(`create database ${name}`);
     await migrate(folder === undefined ? [] : ["--to", folder]);
@@ -47,6 +53,7 @@ export function freshDatabase(folder?: string): FreshDatabase {
   }, 60_000);
 
   beforeEach(emptyTables);
+  beforeEach(openConnections);
 
   afterAll(async () => {
     await database?.close();

@@ -21,6 +21,12 @@ function ticketsOn(database: Database, charged = new Set<string>()) {
   return { door, charged };
 }
 
+// Stands first: every test after it opens the connections by itself.
+it("starts with all its connections open, so that requests at once really meet", async () => {
+  const open = fresh.database.raw.sql`select count(*)::int as open from pg_stat_activity where datname = current_database()`.returnsRow({ open: "pg/int4@1" }).build();
+  expect(await fresh.database.query(open)).toEqual([{ open: 5 }]);
+});
+
 it("sells twenty seats to fifty buyers who ask two copies of the program at once", async () => {
   await addShow("crowded", 20);
   const other = openDatabase(fresh.url, 5);
