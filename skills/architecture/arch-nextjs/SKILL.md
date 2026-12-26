@@ -111,7 +111,7 @@ A feature has these files, and a reviewer finds each by its name:
 - **It has no margin.** The parent sets the distances, with `gap`.
 - **It says how things are with one value,** `status: "open" | "returned"`, and not with several that can be true together.
 - **In `src/shared/` it knows nobody:** no module, no host, no query, no action. What it has to do comes in as a prop called `action`, or one that ends with `Action`.
-- **One line above it says when to use it:** `/** Asks once more before something that cannot be taken back. */` That line is what the next one finds. In a feature the name is enough: a comment there gives a reason, or it is left out.
+- **One line above it says when to use it:** `/** Asks once more before something that cannot be taken back. */` That line is what the next one finds. In a feature it is needed only where the name and the props leave something open, such as when `children` are shown.
 
 Split a component when a part has data, a state or a second user of its own. Its length alone is no reason.
 
@@ -283,7 +283,7 @@ export const borrowEquipment = signedInAction(borrowSchema, async (asked, borrow
 
 ## 8. Tests and the report
 
-`test/browser/<subject>.browser.ts` has a test for everything that a person does: once until it is saved, once refused at its field, and once for somebody who may not. `pnpm browser` builds the app and runs them in the Chrome of this machine. A single component needs no test of its own: it is tried with the page that it stands on.
+`test/browser/<subject>.browser.ts` has a test for everything that a person does: once until it is saved, once refused at its field, and once for somebody who may not. `pnpm browser` builds the app and runs them in the Chrome of this machine. It starts only this app: when the business is in another program, start that one first. A single component needs no test of its own: it is tried with the page that it stands on.
 
 `whatIsSeen(page)` in `person.ts` finds fields, buttons, links, headings and texts that a person sees: Next.js keeps pages that were left, hidden, in the document. Put beside it what several tests need, such as `signedInAs(page, name)` with the cookie that the host reads.
 
