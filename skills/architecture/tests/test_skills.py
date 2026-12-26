@@ -54,5 +54,5 @@ def section(skill, heading):
 
 def test_the_skill_explains_every_key_of_the_report(tmp_path):
     report = scaffold.scaffold(tmp_path, skip_install=True)
-    first_cells = re.findall(r"^\| (`.+?) \|", section("arch-core", "Start or update a project"), re.MULTILINE)
+    first_cells = re.findall(r"^\| (`.+?) \|", (ARCH_DIR / "arch-core/references/update-a-project.md").read_text(encoding="utf-8"), re.MULTILINE)
     assert set(re.findall(r"`(\w+)`", " ".join(first_cells))) == set(report)

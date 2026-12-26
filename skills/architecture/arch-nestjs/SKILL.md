@@ -237,10 +237,6 @@ Who can reach the server
 - pretended: <what has only a stand-in, and where the real one goes in>
 ```
 
-## Next to the skills of NestJS
-
-`nest new` can install skills of NestJS itself. They decide how NestJS is written. The contract decides where they differ: no service throws a NestJS exception, no module reads the table of another, and no file is named `.service.ts`, `.module.ts` or `.dto.ts`.
-
 ## When not to
 
 - An existing NestJS project that does not follow the contract stays as it is. Say what it would take, and ask.

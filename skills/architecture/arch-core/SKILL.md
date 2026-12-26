@@ -13,18 +13,7 @@ The shared base of the architecture skills: the contract (layout, file kinds, ru
 python3 <skill>/scripts/scaffold.py <project-folder>
 ```
 
-It creates what is missing, replaces what the project has not changed, runs `pnpm install` when that is needed (`--skip-install` leaves it to you), and never deletes a file. Run it again after the skill is updated. It prints a JSON report:
-
-| Key | Lists | What to do |
-|---|---|---|
-| `created`, `updated`, `unchanged` | files that are now equal to the template | nothing |
-| `kept` | files that the project changed | compare each with its copy in `<skill>/template/`, and take over what is new there |
-| `retired` | files that only an older template had | move what still uses them, then delete them |
-| `package_json_lacks` | what a kept `package.json` does not have | copy it from `<skill>/template/package.json`, then run `pnpm install`; until then `pnpm check` runs fewer checks |
-| `package_json_differs` | scripts that the project wrote differently | keep what the project added to a script, and take over what is new in the template's |
-| `installed` | whether `pnpm install` ran | |
-
-`src/modules/module-map.json` belongs to the project, so it stays under `kept` once the project has written in it. The contract, `docs/architecture/contract.md`, is always replaced; another document with that name stops the script. When the MAJOR version of the contract differs, the script stops and says what to do.
+It creates what is missing, runs `pnpm install` (`--skip-install` leaves it to you), and prints a JSON report. In a project that exists it also replaces what the project has not changed, and never deletes a file: run it again after the skill is updated, and read `references/update-a-project.md`, which says what to do with each line of the report.
 
 Commit what the script brought by itself, also for a stack, before you write a line: a review of the next commit then shows only your own work.
 
@@ -80,7 +69,6 @@ Begin your final report, and the description of a pull request, with the files t
 ## Limits
 
 - What `pnpm check` does not see is under Limits in the contract. A passing check does not replace reading the code.
-- Two requests for the last piece, and a crash between charging and saving, look right in every file. `arch-application` says how to handle them.
 - The rules assume the layout of the contract. A project that uses another layout needs its own rules.
 
 ## Reporting problems with this skill

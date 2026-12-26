@@ -5,7 +5,7 @@ description: Use when writing, naming or reviewing TypeScript in `domain/` or `a
 
 # Readable code
 
-Code in `domain/` and `application/` reads as sentences, also for someone who does not know what `!` or `=== null` means. `pnpm check` reports symbols, short forms and comments there: do what its messages say. This skill covers what no checker can judge: whether the names say the right thing. It is the owner's house style, not a finding of research.
+Code in `domain/` and `application/` reads as sentences, also for someone who does not know what `!` or `=== null` means. `pnpm check` reports symbols, short forms and comments there: do what its messages say. This skill covers what no checker can judge: whether the names say the right thing.
 
 ## What it looks like
 

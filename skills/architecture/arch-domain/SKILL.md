@@ -56,7 +56,7 @@ function isSellable(count: number): boolean {
 - Every number has a most, also when the task names none. Above 9,007,199,254,740,991 whole numbers are no longer exact, so choose a most that keeps every sum and product far below it.
 - Rules and entities use `SeatCount`, never `number`, for what came from outside. A plain number then does not compile.
 - One unit has one type: `Satang` for a price, a fee and what is paid back, in `src/shared/` when several modules use it. With a type for each use, the code casts one into the other.
-- Arithmetic gives a plain number again. The function that calculates stands in the file that owns the type of the result, and knows only the arithmetic, such as `halfOf(price)`. When half goes back is said by a rule, with its limit. When the result has a limit, as 5 + 5 seats has, it goes through `…From` again, as in `seatsTogether`. When it has none, such as a total or a fee, the function casts it: the mosts of its parts keep it exact, and a refusal that can never come is one more line to think about.
+- Arithmetic gives a plain number again. The function that calculates stands in the file that owns the type of the result, and knows only the arithmetic, such as `halfOf(price)`; when half goes back is said by a rule. A result with a limit, such as 5 + 5 seats, goes through `…From` again, as in `seatsTogether`. Any other, such as a total or a fee, is cast: the mosts of its parts keep it exact.
 - A text that a person writes, such as a name or a reason, is checked the same way: not blank, and not longer than a most. An `Identifier` needs no check: one that does not exist is not found.
 - One function in the domain turns the whole request into values or refuses, as `seatsHeld` does below.
 - A limit judges once, on the way in. What the module's own store has saved is only cast when it comes back, so it stays readable when the limit becomes stricter. What others write, such as a file or a table that is filled by hand, comes in like a request: the adapter sends it through `…From` and throws when it does not fit. Never cut it to fit. What another module of the program gives was judged there, so its limits do not stand here a second time.
@@ -191,7 +191,7 @@ The domain function gets everything the decision needs, and returns the new stat
 
 Each decision has a `.rule` file that is named after it, as `reservationPaid` above, with its rejections, its limits and the questions that only it asks. The `.entity` file says what a thing is: its types, and the questions that several rules ask, such as `isPaid`. So the names of the files show what the module decides, and a new decision leaves the old files as they are.
 
-When two ways lead to the same outcome, such as a payment that is declined and a ticket that is given back, which both free a seat, both call the one function that decides it. Written twice, the two drift apart, and each has tests that pass. In the same way a number is either stored, such as the seats that are left, or counted from what is stored. When a rule does both, it has to prove each time that they agree.
+When two ways lead to the same outcome, such as a payment that is declined and a ticket that is given back, which both free a seat, both call the one function that decides it. Written twice, the two drift apart, and each has tests that pass. In the same way a number is either stored, such as the seats that are left, or counted from what is stored, and never both.
 
 ## 6. Tests and the report
 

@@ -301,15 +301,13 @@ export function createTickets(needs: TicketsNeeds) {
 
 `seatReserved` goes on with the sale that an earlier try left, so `buySeat` can be asked again after any breakdown, and twice at once. A sale that is already paid gives its first answer here, because the box office has no rule against asking twice. When the task has one, such as once per customer or not enrolled yet, the domain refuses a finished one with that reason, with its id and receipt in the details, and only an unfinished one goes on.
 
-After a decline, asking `buySeat` again is a new purchase. Say so in the report.
-
 ## 4. Somebody has to come back
 
 A sale without an answer holds its seat until someone asks again, and the buyer may never do that. So a job of the host calls `finishOpenSales`, which goes on with every sale that the store lists as unfinished; one that fails does not hold up the others. It calls `finishSale` and never `buySeat`: when the sale was declined a moment ago, that would start a new one and charge a buyer who did not ask.
 
 **What the answer does not need, only the job does.** A buyer who gives a seat back is owed the money: the request saves that and answers, and only the job pays it back. Tried in the request as well, a breakdown there answers 500 for something that is stored.
 
-What time ends by itself, such as a copy that is kept until noon, needs a job too, but no request may depend on it: every decision first brings what it found up to date (`arch-domain`, section 3). The job is for the case that nobody asks, so that the next one in line hears of it. It is one use case, which lists what is due and calls `change` for each with a decision that does only this: `await forEachInTurn(await copies.keptUntil(now), (copy) => copies.change(copy, (found) => keepEnded(found, now)))`. A list that shows such a thing gives what the port found to the same function, and counts afterwards. Otherwise it says that a copy is left, and the next request is refused.
+What time ends by itself, such as a copy that is kept until noon, needs a job too, so that the next one in line hears of it when nobody asks. No request depends on that job: every decision first brings what it found up to date (`arch-domain`, section 3), and so does every list that shows such a thing, before it counts. Otherwise it says that a copy is left, and the next request is refused.
 
 A moment that somebody has to hear of, such as a loan that becomes late or a visit that is over, goes the same way. The job lists what has reached it and was not told yet, and the decision marks the thing as told, in a field `toldAt: Date | null` and not in a status of its own, and brings the event, in one change. So it is told once, however often the job runs and on however many copies of the program.
 
@@ -342,7 +340,7 @@ const tickets = createTickets({
 });
 ```
 
-- The receiver remembers the reference together with its change. The same reference again is accepted and changes nothing, because an event can come twice.
+- The receiver remembers the reference together with its change. The same one again is accepted and changes nothing.
 - The line hands the event on and returns the answer; what to do with it is for the receiver. After an answer that is a refusal the event stays, and goes out again.
 - Two receivers of one event stand in one line, with `Promise.all([…, …])`. When one of them fails, both get the event again.
 
