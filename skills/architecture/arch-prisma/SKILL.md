@@ -17,7 +17,7 @@ pnpm exec prisma contract emit
 docker compose -f compose.test-database.yaml up -d --wait
 ```
 
-`pnpm check` needs the test server from now on. When there is another one, put its address into `.env` as `TEST_DATABASE_URL`; it must be allowed to create databases. Leave the `.ts` files that came with the template as they are: an address or a password in them would be committed. When pnpm writes a line about `esbuild` into `pnpm-workspace.yaml`, set it to `false`; nothing here needs that script. The template says `+postgres17` in `src/prisma/contract.prisma`: change it when the real server is older or newer.
+`pnpm check` needs the test server from now on. When there is another one, put its address into `.env` as `TEST_DATABASE_URL`; it must be allowed to create databases. Leave the `.ts` files that came with the template as they are: an address or a password in them would be committed. The template says `+postgres17` in `src/prisma/contract.prisma`: change it when the real server is older or newer.
 
 **Prisma 8 is newer than what you remember,** and Prisma 7 examples do not work with it. Before the first query, read `node_modules/@prisma/orm-postgres/skills/prisma-8/SKILL.md`, and from its `references/` the file for the work at hand. That skill decides how Prisma is written; this one decides where it goes. Do not run `prisma orm init`: it lays out a project of its own. Each command says that the agent skills of Prisma are out of date; that needs nothing, because you read them there.
 
