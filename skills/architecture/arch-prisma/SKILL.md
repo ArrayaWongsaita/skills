@@ -137,7 +137,7 @@ async function save<Decision extends Result<SaleChange, string>>(transaction: Tr
 | what a use case decides about | the ORM: `database.orm.<module>.<Table>` |
 | things with their children, or with how many they have | the ORM with `include` |
 | columns of two or more tables, a list for a screen, a total | the SQL builder with `innerJoin`, `outerLeftJoin`, `groupBy` |
-| what the builder cannot say: `WITH`, `UNION`, a window function | raw SQL, and Zod checks the rows |
+| what the builder cannot say: `WITH`, `UNION`, a window function | raw SQL, whose rows nobody checks but you: read `references/raw-sql.md` first |
 
 **A list reads all its tables of the module in one statement.** Never read the show first and its sales afterwards, and put them together in code: the two answers are from different moments. This also holds when the use case has to know whether the show exists. Start the join at the show with `outerLeftJoin`: no row means that there is no such show, and a row without a sale means that it has none yet. With thousands of rows, `include` took more than twice the time of a join.
 
@@ -189,19 +189,6 @@ export function prismaSaleLists(database: Database): SaleLists {
 Only the missing id says that there is no sale. For the builder every column of the other side can be `null`; a row is never left out because of another column.
 
 The builder checks names and types when it compiles, so these rows need no Zod. It gives an `enum` as `string`: cast it, because the database has refused every other text. When the list needs names that another module owns, the use case takes the ids from this list and asks once, through a port that `infrastructure/<other module>/` provides.
-
-Raw SQL is not checked by anyone: a wrong type gives a wrong value or `null`, without an error. So the adapter declares the columns and Zod checks every row (`pnpm add zod`). Values go in as `${value}`, never into the text. A JSON column is checked the same way.
-
-```typescript
-const RankedSale = z.object({ saleId: z.string(), place: z.coerce.number().int() });
-
-const ranked = database.raw.sql`
-  select "id" as "saleId", rank() over (order by "priceSatang" desc) as place
-  from "tickets"."Sale" where "showId" = ${showId}`
-  .returnsRow({ saleId: "pg/text@1", place: "pg/int8@1" })
-  .build();
-return z.array(RankedSale).parse(await database.query(ranked));
-```
 
 ## 5. The host opens it once
 

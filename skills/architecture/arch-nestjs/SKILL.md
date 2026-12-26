@@ -139,14 +139,7 @@ export class SignOutController {
 
 It is closed like every other route; `@Public()` opens a method. `@SignedInId()` gives who asks, in a closed method only. A file that is uploaded (`multipart/form-data`) reaches the controller unread. `request.rawBody` has the bytes of every other body, for the signature of a webhook. Every parameter of a constructor has its `@Inject(TOKEN)`, because `emitDecoratorMetadata` is off. Its refusals go out with `refusalBody` and a `StatusByReason`, as the contract says.
 
-## 4. A web app on another address
-
-Do not turn on CORS for it. `cors: { origin: true, credentials: true }` lets the pages of other sites read answers and act as the person who is signed in, wherever the browser sends the cookie along.
-
-- **The web app passes requests on** (a proxy, a rewrite, a call from its server): the browser never asks this server, so CORS is not needed. Put the address of the web app into `trustedOrigins`; it reaches the server through an environment variable.
-- **The browser itself has to call this server:** `app.enableCors({ origin: [the exact addresses], credentials: true })`, and the same addresses in `trustedOrigins`. This works only when both are under one domain, such as `app.shop.example` and `api.shop.example`: a browser does not send a `SameSite=Lax` cookie with a call from another site. For any other address take the first way. Never change the cookie to `SameSite=None`.
-
-## 5. Whose thing it is
+## 4. Whose thing it is
 
 The guard knows who asks. Whether it is theirs is a rule of the module, so each function that takes an id also takes who asks, and answers about someone else's thing as if it did not exist. One test walks over every closed route with an id, also over the next one that is added:
 
@@ -166,7 +159,7 @@ it.each(withAnId)("%s answers about the sale of someone else as if it did not ex
 
 The last line matters: when ann's own request is refused, such as for a missing body, the one of ben proves nothing. Write a test of its own for a route with two ids, and for an id that comes from the body.
 
-## 6. Start, stop, build
+## 5. Start, stop, build
 
 ```typescript
 // src/hosts/nestjs-box-office-start.host.ts
@@ -191,12 +184,12 @@ It reads the environment and builds nothing. A stand-in warns when the program s
 "start": "node dist/box-office.js"
 ```
 
-## 7. Two rules about cryptography
+## 6. Sign-in, web apps and TLS
 
 - **Sign-in is a random token in a cookie** (`HttpOnly`, `Secure`, `SameSite=Lax`), and the server stores only its hash. Not a JWT: it stays valid after a sign-out, and its usual signatures (ES256, EdDSA, RS256) do not hold against a quantum computer.
-- **When this program ends TLS itself,** give `createServer` the `https` key and certificate. A client that knows `X25519MLKEM768`, as current browsers do, then gets a key exchange that a quantum computer cannot open. Older ones fall back to P-384, which it could open later. Behind a proxy or a platform this is their setting; say so in the report.
+- **A web app on another address, or TLS that ends in this program:** read `references/web-app-and-tls.md` first. Never turn on CORS for every address.
 
-## 8. Tests and the report
+## 7. Tests and the report
 
 ```typescript
 // test/nestjs-box-office.spec.ts
@@ -232,7 +225,7 @@ it("sells a seat to the person who asks, and brings the points a moment later", 
 A whole program shows what no lower test can:
 
 - each route once, accepted, with its status and its whole answer
-- the walk of section 5
+- the walk of section 4
 - one event, from the request that causes it to the answer of the module that receives it: `expect.poll` asks until a job has been by
 
 What the domain refuses, what `createServer` does and what the table says is not tested here again.

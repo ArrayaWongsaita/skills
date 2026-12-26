@@ -38,8 +38,8 @@ def example():
 
 
 def raw_sql_example():
-    """The block of SKILL.md with raw SQL stands inside a function, so it has no path."""
-    text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+    """The block with raw SQL stands inside a function, so it has no path."""
+    text = (SKILL / "references/raw-sql.md").read_text(encoding="utf-8")
     block, = re.findall(r"```typescript\n(const RankedSale = .*?)```", text, re.DOTALL)
     return ('import { z } from "zod";\nimport type { Database } from "../../../../prisma/database";\n\n'
             f"export async function rankedSales(database: Database, showId: string) {{\n{block}}}\n")
