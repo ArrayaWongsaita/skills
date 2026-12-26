@@ -17,6 +17,7 @@ export const loansModule = () => lending().loans;
 /** Who is signed in, or null. */
 export async function signedInPersonId(): Promise<string | null> {
   const token = (await cookies()).get("session")?.value ?? "";
+  // Pretended: this believes whoever writes the cookie. A real app asks its sessions here, whose token it is.
   return token.startsWith("token-of-") ? token.slice("token-of-".length) : null;
 }
 

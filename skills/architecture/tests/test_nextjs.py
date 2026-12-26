@@ -164,6 +164,12 @@ def test_the_code_in_the_skill_is_the_code_of_the_example(rel, code):
     assert [line for line in lines_of(code) if line not in of_the_example] == []
 
 
+def test_a_sign_in_that_believes_every_cookie_says_so_wherever_it_is_shown():
+    """Whoever copies it into an app for real people lets everybody in under every name."""
+    hosts = [code for _, code in SHOWN + blocks(API_REFERENCE) if "token-of-" in code]
+    assert len(hosts) == 2 and [code for code in hosts if "// Pretended: " not in code] == []
+
+
 def test_the_packages_of_these_tests_are_those_that_the_commands_add():
     of_the_core = json.loads((ARCH_DIR / "arch-core/template/package.json").read_text(encoding="utf-8"))["devDependencies"]
     ours = json.loads((PACKAGES / "package.json").read_text(encoding="utf-8"))

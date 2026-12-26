@@ -37,8 +37,8 @@ What comes with it, besides the settings of Next.js, Tailwind and shadcn:
 |---|---|
 | `src/app/` | the frame of all pages. Yours to write: the name of the app and a `MainNav` in `layout.tsx`, and the colours in `globals.css` |
 | `src/shared/ui/` | what shadcn makes. Do not write there by hand |
-| `src/shared/blocks/` | parts put together from `ui/`: `MainNav`, `PageHeader`, `EmptyState`, `ActionButton`, `ConfirmDialog`, `FormDialog` and others |
-| `src/shared/form/` | `useActionForm`, `Form`, the fields, `SubmitButton`, and the frame of a Server Action. Yours to write: `sentences.ts`, what the parts say by themselves, such as "Cancel" |
+| `src/shared/blocks/` | parts put together from `ui/`: `PageHeader`, `EmptyState`, `Day`, `Money`, `ChoiceLinks`, `ActionButton`, `ConfirmDialog`, `FormDialog` and others |
+| `src/shared/form/` | `useActionForm`, `Form`, the fields, `SubmitButton`, and the frame of a Server Action. Yours to write: `language.ts`, in which language days and prices are written, and what the parts say by themselves, such as "Cancel" |
 | `scripts/` | `pnpm parts`, the list of all components, and what `pnpm check` looks for in them |
 | `test/browser/` | what a person does, tried in a browser with `pnpm browser` |
 
@@ -74,7 +74,8 @@ Ask one question: **does it still mean something without the words of the busine
 | no | `src/features/<subject>/` | `BorrowForm`, `LoanStatus` |
 | only this one page needs it | beside its `page.tsx` | `order-side-menu.tsx` |
 
-- **How a day or a price is written is a component too:** with `<Day value={from} />` it looks the same everywhere. A function that two features need, such as one that makes satang of what was typed, stands in `src/shared/<name>.value.ts`, where the rules of `domain/` hold.
+- **How a day or a price is written is a component too:** with `<Day value={from} />` it looks the same everywhere.
+- **A function that two features need** stands in `src/shared/<name>.value.ts`, where the rules of `domain/` hold.
 - **What is new gets a file of its own.** One that came with a skill, such as `src/shared/words.ts` or a block, is not brought up to date any more once it was changed.
 
 Imports go one way: `src/app/` > `src/features/` > `src/shared/`. A feature never imports another feature. When a page shows both, the page puts them together:
@@ -138,13 +139,14 @@ export default function MyLoansPage() {
 }
 ```
 
-- **The page itself is not `async`.** So its title is there at once, before any data. `params` and `searchParams` are promises: `{params.then(({ equipmentId }) => <EquipmentDetails equipmentId={equipmentId} />)}` inside a `<Suspense>`. What stands in the address can be missing or there twice: read it with `textFrom` of `#shared/http`.
+- **The page itself is not `async`.** So its title is there at once, before any data. `params` and `searchParams` are promises: `{params.then(({ equipmentId }) => <EquipmentDetails equipmentId={equipmentId} />)}` inside a `<Suspense>`. What stands in the address can be missing or there twice: read it with `textFrom` of `#shared/http`. Only a page reads it: a component that takes `equipmentId` fits other pages too, and one that takes `params` does not.
+- **What one chooses stands in the address,** and in no state: a filter, an order, a tab, the next fifty rows. So a page can be sent to somebody, and Back works. `<ChoiceLinks name="stage" choices={STAGES} />` makes such links.
 - **`metadata` is the title of the tab.** Where it comes from data, such as a name, write `generateMetadata`, and ask the same query as the section: the page does not wait for it.
 - **A `Link` looks like one without a class,** and one that looks like a button is `<Button asChild><Link href="…">…</Link></Button>`.
 - **Every part that waits has its own `<Suspense>`,** with something of about its height, so that nothing jumps: `TableSkeleton`, or one `<Skeleton className="h-48 w-full" />` of `#shared/ui`.
 - **A section loads, a card shows.** `MyLoans` is an async component: it asks its query, says what happens without data, and hands plain values to components that know nothing about loading. Those are the ones that are used again.
-- **`"use client"` stands only where somebody clicks or types,** and as low as possible: `ExtendLoanForm`, and not the table around it. A plain link and `<details>` need none.
-- **A part that breaks** ends at `src/app/error.tsx`: the navigation stays, and one can try again. Do not catch errors in a component.
+- **`"use client"` stands only where the browser has something to do,** such as a click, typing or a timer, and as low as possible: `ExtendLoanForm`, and not the table around it. A plain link and `<details>` need none.
+- **A part that breaks** ends at `src/app/error.tsx`: the navigation stays, and one can try again. Do not catch errors in a component. Where the rest of the page has to stay, such as on a start page with many parts, `catchError` of `next/error` makes a boundary for one part: write it in `src/shared/blocks/`.
 - **A page is slow** when a part waits inside another one that it does not need, when it has no `<Suspense>` of its own, or when a list that everybody sees is asked again each time (section 6).
 
 ## 6. The host, and reading
@@ -170,6 +172,7 @@ export const loansModule = () => lending().loans;
 /** Who is signed in, or null. */
 export async function signedInPersonId(): Promise<string | null> {
   const token = (await cookies()).get("session")?.value ?? "";
+  // Pretended: this believes whoever writes the cookie. A real app asks its sessions here, whose token it is.
   return token.startsWith("token-of-") ? token.slice("token-of-".length) : null;
 }
 
@@ -192,10 +195,13 @@ export async function findMyLoans() {
 }
 ```
 
+- **The sign-in above is only pretended,** so that there is something to try. Before real people come, `signedInPersonId` asks where the sessions are kept, and nothing else changes. Until then the report says so.
 - **Who may see it is asked in every query,** and never only in a layout or in `src/proxy.ts`: a layout does not run again when one goes from page to page, and neither knows which data a page shows. A query without that question says above it why everybody may see this. `pnpm check` finds one that has neither.
 - **An app with a page to sign in** sends everybody else there, from the host: `export const signedInOrSent = async () => (await signedInPersonId()) ?? redirect("/sign-in");`. The queries ask with it, so they have no `null`, and no section says "sign in first". An action goes on with `signedInAction`: it answers, and what was typed stays.
+- **Who has a role,** such as the staff, gets a function and an action of their own: `signedInStaffId`, and `staffAction = actionFor(signedInStaffId)`. The check knows such a function by its name, which begins with `signedIn`.
 - **An id that leads nowhere** ends in the query: `if (isRejected(shown)) notFound();`, and `return shown.value;` below it. The components then never see a refusal. The status stays 200, because the page is on its way already: Next.js marks it `noindex`.
-- **What everybody sees, and only this app changes, is kept:** `"use cache"` and `cacheTag("equipment")` in the query, `updateTag("equipment")` in every action that changes it. What belongs to one person, or changes elsewhere too, is asked each time.
+- **What everybody sees, and only this app changes, is kept:** `"use cache"` and `cacheTag("equipment")` in the query, `updateTag("equipment")` in every action that changes it. What belongs to one person, or changes elsewhere too, is asked each time. A function with `"use cache"` cannot read the cookie: when only those who are signed in may see it, the query asks who is there, and then a second function below it, which is kept.
+- **What the browser asks for while somebody types,** such as the names in a long list, comes from a `route.ts` in `src/app/api/`, which asks a query. An action only changes.
 
 ## 7. Forms and actions
 
@@ -248,8 +254,8 @@ export const borrowEquipment = signedInAction(borrowSchema, async (asked, borrow
 ```
 
 - **An action is an address that anybody can call,** also without the page and with other values. `signedInAction` asks who is there and checks every value with the schema before a line of yours runs, so the id of the thing belongs into the schema too. Nothing about the person or the price comes from the browser. When everybody may call it, such as for signing up, it is an `openAction`.
-- **Three places check, each for its own reason.** The schema in the browser, so that nobody waits for a missing name. The same schema in the action, because the browser can be left out. The module, because only it knows the rules. Do not write a rule of the business into the schema: only what can be seen in the value itself, such as a day or a purpose that is missing.
-- **What is typed is text,** a number, a day and a price too. The schema makes of it what the module wants, so the action passes `asked` on as it is: `count: z.string().regex(/^[1-9]\d*$/, "A whole number, such as 2").transform(Number)`.
+- **The schema says what has to be filled in,** with `.min(1, "Say the name")`, also when the module refuses it too: all that is missing shows at once, and nothing is sent. The action checks with the same schema again, because the browser can be left out. What only the business knows, such as the longest loan or a name that is taken, stays in the module.
+- **What is typed is text,** a number, a day and a price too. The schema makes of it what the module wants, under the name that the module has for it, so the action passes `asked` on as it is: `z.object({ count: wholeNumber, priceSatang: satangFromBaht })`, both from `#shared/form/typed`, which has `bahtFromSatang` for the start values too. Others are made in the same way, with `.regex(…).transform(…)`.
 - **`RefusalWords` has a line for every reason** that the module can refuse with, and does not compile without it. What has no field stands above the button.
 - **What is shown next** stands last in the action: `updateTag(…)` for what a query keeps, `refresh()` for what is asked each time, and `redirect(…)` when the person goes on to another page.
 - `useActionForm` keeps what was typed after a refusal, goes to the first wrong field, sends once for two clicks, and is empty again after saving. Do not write any of this a second time, and do not use `useForm` yourself.
@@ -280,6 +286,7 @@ Components
 - used again: <those of src/shared/, and those of a feature that stand on several pages>
 - new: <each one, where it is, and why none of the others did>
 - moved to src/shared/: <each one, and who uses it now>
+Pretended: <what has only a stand-in, such as the sign-in, and where the real one goes in>
 Read first: <the files that a reviewer opens first>
 ```
 

@@ -29,6 +29,7 @@ export const loansModule = () => doorOverHttp<LoansModule>()(loansRoutes, server
 /** Who is signed in, or null. */
 export async function signedInPersonId(): Promise<string | null> {
   const token = await session();
+  // Pretended: this believes whoever writes the cookie, as the server of the example does. A real app asks the server whose token it is.
   return token.startsWith("token-of-") ? token.slice("token-of-".length) : null;
 }
 
