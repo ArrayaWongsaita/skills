@@ -23,6 +23,8 @@ FORMAT = [
     (header("covers: [src/../../pay.ts]"), 'covers "src/../../pay.ts" is outside the project'),
     (header("covers: [/etc/hosts]"), 'covers "/etc/hosts" is outside the project'),
     (header("covers: [.]"), 'covers "." is the whole project: name the files'),
+    (header("covers: [wiki/refund.md]"), 'covers "wiki/refund.md" is the wiki itself'),
+    (header("covers: [src/pay.ts]\ncovers: [src/refund.ts]"), 'field "covers" is there twice'),
     (header("checked: yesterday"), 'checked "yesterday" is not a date'),
     (header("checked: 2026-13-01"), 'checked "2026-13-01" is not a date'),
     (header() + "no heading here\n", "no heading"),

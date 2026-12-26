@@ -1,22 +1,34 @@
 #!/usr/bin/env python3
 """Written by the project-wiki skill. Do not edit this copy: the skill replaces it on update.
 
-The wiki keeps what the code cannot tell you, one page per part of the project.
+The wiki keeps what the code cannot tell you, one page per part of the project. This script knows which page is about
+which files, and which of those files changed after the page was last compared with them.
 
-    python3 wiki/wiki.py check    every problem, one per line
-    python3 wiki/wiki.py index    writes index.md again
+    python3 wiki/wiki.py for <path>...       the pages about these files or folders
+    python3 wiki/wiki.py check [page]...     every problem, one per line
+    python3 wiki/wiki.py checked <page>...   after you compared the page with the code: records that it is true now
+    python3 wiki/wiki.py index               writes index.md again
 
-A problem is one line: its kind, the file, and what is wrong.
+Problems:
+    recheck  a covered file changed, or the page was never checked: compare the two, fix the page, then run `checked`
+    gone     a covered file is not there: correct `covers`, or delete the page
+    old      a page without `covers` was checked more than 90 days ago: look at its sources again, then run `checked`
+    link     a relative link leads nowhere
+    format   the script cannot read the page, or it is too long
+    index    index.md does not match the pages: run `index`
+    secret   the page holds a key or a token: take it out, and tell the user, who has to replace it
 Exit codes: 0 nothing to do, 1 something to look at, 2 wrong use.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import posixpath
 import re
 import sys
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -24,7 +36,10 @@ HEADINGS = ("Rules", "Decisions", "Pitfalls", "Facts")
 FIELDS = ("summary", "covers", "checked")
 MAX_WORDS = 400
 MAX_SUMMARY = 120
+MAX_AGE_DAYS = 90  # for a page without `covers`
 INDEX = "index.md"
+RECORDS = "checked.json"  # {page: {covered path: fingerprint}}
+GENERATED = ("node_modules", "dist", "build", "out", "target", "coverage", "venv", "__pycache__")  # left out of a covered folder
 
 # The token shapes of the report-skill-issue skill: a match is a secret, whatever is around it.
 _START = r"(?<![A-Za-z0-9])"
@@ -46,6 +61,10 @@ PAGE_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)")
 LINK = re.compile(r"\]\(\s*(?:<([^<>\n]+)>|((?:[^()\s]|\([^()\s]*\))+))")  # one level of () inside, as in app/(auth)/page.tsx
 THAI = re.compile(r"[\u0E00-\u0E7F]")
+
+
+class WrongUse(Exception):
+    pass
 
 
 @dataclass
@@ -108,6 +127,8 @@ def _read_header(page: Page, text: str) -> None:
         start = re.match(r"([A-Za-z_-]+):(.*)", line)
         if start:
             key = start.group(1)
+            if key in fields:
+                page.problems.append(f'field "{key}" is there twice')
             fields[key] = start.group(2)
         elif key and line[:1] in ("", " ", "\t", "-", "]"):  # the value goes on
             fields[key] += "\n" + line
@@ -125,6 +146,8 @@ def _read_header(page: Page, text: str) -> None:
             page.problems.append(f'covers "{item}" is outside the project')
         elif covered == ".":
             page.problems.append(f'covers "{item}" is the whole project: name the files')
+        elif covered.split("/")[0] == page.path.parent.name:
+            page.problems.append(f'covers "{item}" is the wiki itself')
         else:
             page.covers.append(covered)
     page.checked = _plain(fields.get("checked", ""))
@@ -210,27 +233,178 @@ def write_text(path: Path, text: str) -> None:
         file.write(text)
 
 
-def check(wiki: Path) -> int:
+def _hash(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()[:16]
+
+
+def _file_fingerprint(path: str | Path) -> str:
+    try:
+        with open(path, "rb") as file:
+            return _hash(file.read().replace(b"\r\n", b"\n"))
+    except OSError:
+        return "unreadable"
+
+
+def fingerprint(project: Path, covered: str) -> str | None:
+    """A hash of the content that is the same in every clone; None when nothing is there."""
+    path = project / covered
+    if not path.is_dir():
+        return _file_fingerprint(path) if path.exists() else None
+    files = []
+    for folder, folders, names in os.walk(path):
+        folders[:] = [name for name in folders if name not in GENERATED and not name.startswith(".")]
+        files += [Path(folder, name) for name in names if not name.startswith(".")]
+    return _hash(os.fsencode("\n".join(sorted(f"{file.relative_to(path).as_posix()} {_file_fingerprint(file)}" for file in files))))
+
+
+def changes(project: Path, page: Page, recorded: dict) -> list[tuple[str, str]]:
+    """Why the page may no longer be true, as kinds of problem and details. `recorded` is what RECORDS holds."""
+    if not page.covers:
+        checked = _date(page.checked)
+        if not checked:
+            return [("recheck", "never checked")]
+        too_old = date.today() - checked > timedelta(days=MAX_AGE_DAYS)
+        return [("old", f"checked {page.checked}, more than {MAX_AGE_DAYS} days ago")] if too_old else []
+    known = recorded.get(page.name)
+    found = [] if known else [("recheck", "never checked")]
+    for covered in page.covers:
+        now = fingerprint(project, covered)
+        if now is None:
+            found.append(("gone", f"{covered} is not there{' (patterns are not supported)' if '*' in covered else ''}"))
+        elif known and covered not in known:
+            found.append(("recheck", f"{covered} was never checked"))
+        elif known and known[covered] != now:
+            found.append(("recheck", f"{covered} changed"))
+    return found
+
+
+def read_records(wiki: Path) -> dict | None:
+    """What RECORDS holds, or None when it cannot be read, as after a merge conflict."""
+    path = wiki / RECORDS
+    if not path.is_file():
+        return {}
+    try:
+        records = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        return None
+    return records if isinstance(records, dict) and all(isinstance(value, dict) for value in records.values()) else None
+
+
+def covering(found: list[Page], paths: list[str]) -> list[Page]:
+    """The pages that cover one of the paths, a folder above it, or something in it."""
+    def touch(covered: str, path: str) -> bool:
+        return path in (covered, ".") or path.startswith(covered + "/") or covered.startswith(path + "/")
+
+    return [page for page in found if any(touch(covered, path) for covered in page.covers for path in paths)]
+
+
+def _in_project(project: Path, path: str) -> str:
+    """The path relative to the project. It is read from the current folder, or from the project when it is only there."""
+    from_here, from_project = os.path.abspath(path), os.path.join(project, path)
+    chosen = from_project if os.path.exists(from_project) and not os.path.exists(from_here) else from_here
+    for candidate in (chosen, os.path.realpath(chosen)):  # the second for a path that goes through a link to the project
+        relative = Path(os.path.relpath(candidate, os.path.realpath(project))).as_posix()
+        if relative.split("/")[0] != "..":
+            return relative
+    raise WrongUse(f"{path} is outside the project")
+
+
+def _named(wiki: Path, found: list[Page], names: list[str]) -> list[Page]:
+    """The pages with these names: payment, payment.md or a path that ends in wiki/payment.md."""
+    chosen = []
+    for name in names:
+        bare = name[:-3] if name.endswith(".md") else name
+        page = next((page for page in found if bare == page.name or bare.endswith(f"{wiki.name}/{page.name}")), None)
+        if not page:
+            raise WrongUse(f'no page "{name}"')
+        chosen.append(page)
+    return chosen
+
+
+def _problems(wiki: Path, page: Page, recorded: dict, kinds: tuple[str, ...] = ()) -> list[str]:
+    """The page's problems, one line each: all of them, or only those of some kinds."""
+    found = [("format", detail) for detail in page.problems]
+    found += [("secret", kind) for kind in secrets(page)]
+    found += [("link", f"{target} is not there") for target in broken_links(page)]
+    found += changes(wiki.parent, page, recorded)
+    return [f"{kind}  {wiki.name}/{page.name}.md  {detail}" for kind, detail in found if not kinds or kind in kinds]
+
+
+def _ok(count: int) -> str:
+    return f"ok: {count} page{'' if count == 1 else 's'}"
+
+
+def name_pages(wiki: Path, paths: list[str]) -> int:
+    wanted = [_in_project(wiki.parent, path) for path in paths]
+    recorded = read_records(wiki) or {}
+    named = covering(pages(wiki), wanted)
+    for page in named:
+        reasons = "; ".join(detail for _, detail in changes(wiki.parent, page, recorded))
+        print("  ".join([f"{wiki.name}/{page.name}.md", page.summary] + ([f"recheck: {reasons}"] if reasons else [])))
+    if not named:
+        print("no page covers these files")
+    return 0
+
+
+def check(wiki: Path, names: list[str]) -> int:
     found = pages(wiki)
-    problems = []
-    for page in found:
-        file = f"{wiki.name}/{page.name}.md"
-        problems += [f"format  {file}  {detail}" for detail in page.problems]
-        problems += [f"secret  {file}  {kind}" for kind in secrets(page)]
-        problems += [f"link  {file}  {target} is not there" for target in broken_links(page)]
+    chosen = _named(wiki, found, names) if names else found
+    recorded = read_records(wiki)
+    problems = [f"format  {wiki.name}/{RECORDS}  cannot be read"] if recorded is None else []
+    for page in chosen:
+        problems += _problems(wiki, page, recorded or {})
     index = wiki / INDEX
     written = index.read_text(encoding="utf-8") if index.is_file() else ""
-    if (found or written) and written != index_text(found):
+    if not names and (found or written) and written != index_text(found):
         problems.append(f"index  {wiki.name}/{INDEX}  does not match the pages: run python3 {wiki.name}/wiki.py index")
-    print("\n".join(problems) if problems else f"ok: {len(found)} page{'' if len(found) == 1 else 's'}")
+    print("\n".join(problems) if problems else _ok(len(chosen)))
     return 1 if problems else 0
+
+
+def _write_date(path: Path) -> None:
+    """Set the `checked` line of the header and touch nothing else, line endings included."""
+    with open(path, encoding="utf-8", newline="") as file:
+        lines = file.read().splitlines(keepends=True)
+    end = next(number for number, line in enumerate(lines) if number and line.rstrip() == "---")
+    old = [number for number in range(1, end) if lines[number].startswith("checked:")]
+    start, stop = (old[0], old[0] + 1) if old else (end, end)
+    lines[start:stop] = [f"checked: {date.today().isoformat()}" + ("\r\n" if lines[0].endswith("\r\n") else "\n")]
+    with open(path, "w", encoding="utf-8", newline="") as file:
+        file.write("".join(lines))
+
+
+def record(wiki: Path, names: list[str]) -> int:
+    found = pages(wiki)
+    chosen = _named(wiki, found, names)
+    refused = [line for page in chosen for line in _problems(wiki, page, {}, ("format", "secret", "gone"))]
+    if refused:
+        print("\n".join([*refused, "nothing was written"]))
+        return 1
+    recorded = read_records(wiki) or {}
+    for page in chosen:
+        _write_date(page.path)
+        recorded[page.name] = {covered: fingerprint(wiki.parent, covered) for covered in page.covers}
+    known = {page.name for page in found if page.covers}
+    recorded = {name: prints for name, prints in recorded.items() if name in known}
+    write_text(wiki / RECORDS, json.dumps(recorded, indent=1, sort_keys=True, ensure_ascii=False) + "\n")
+    write_text(wiki / INDEX, index_text(found))
+    print(_ok(len(chosen)))
+    return 0
 
 
 def main(argv: list[str]) -> int:
     wiki = Path(os.path.abspath(__file__)).parent
-    command = argv[0] if argv else ""
-    if command == "check":
-        return check(wiki)
+    command, rest = (argv[0], argv[1:]) if argv else ("", [])
+    try:
+        if command == "for" and rest:
+            return name_pages(wiki, rest)
+        if command == "check":
+            return check(wiki, rest)
+        if command == "checked" and rest:
+            return record(wiki, rest)
+    except WrongUse as error:
+        print(error, file=sys.stderr)
+        return 2
     if command == "index":
         write_text(wiki / INDEX, index_text(pages(wiki)))
         return 0
