@@ -160,15 +160,15 @@ A worker built the whole repair shop on the third one, see below. Between the fi
 
 | Part | Files | What it settles once |
 |---|---|---|
-| `src/shared/form/` | `useActionForm`, `Form`, `TextField`, `TextAreaField`, `SelectField`, `CheckboxField`, `SubmitButton`, `useField` and `FormField` for a new kind of field, and the frame of an action | what was typed stays after a refusal, the first wrong field gets the focus, two clicks send once, the form is empty after saving, a broken connection says so |
-| `src/shared/blocks/` | `PageFrame`, `MainNav`, `PageHeader`, `BackLink`, `Section`, `Facts`, `EmptyState`, `Notice`, `TableSkeleton`, `ActionButton`, `ConfirmDialog`, `FormDialog` | the frame of every page, buttons that say what the action refused, and dialogs that close when their page is left |
+| `src/shared/form/` | `useActionForm`, `Form`, `TextField`, `TextAreaField`, `SelectField`, `CheckboxField`, `SubmitButton`, `useField` and `FormField` for a new kind of field, the frame of an action, `typed.ts` for what is typed as a number or a price, and `language.ts` | what was typed stays after a refusal, the first wrong field gets the focus, two clicks send once, the form is empty after saving, a broken connection says so |
+| `src/shared/blocks/` | `PageFrame`, `MainNav`, `PageHeader`, `BackLink`, `Section`, `Facts`, `EmptyState`, `Notice`, `TableSkeleton`, `Day`, `Money`, `ChoiceLinks`, `ActionButton`, `ConfirmDialog`, `FormDialog` | the frame of every page, buttons that say what the action refused, and dialogs that close when their page is left |
 | `src/shared/ui/` | nothing: `pnpm exec shadcn add …` makes them in the project | |
 | `src/shared/nextjs-responses.ts` | `doorOverHttp`, `apiAt` | the business in another program |
 | `scripts/` | `parts.mjs`, `check-parts.mjs` | the list, and the check |
 | `test/browser/` | `person.ts`, and `playwright.config.ts` beside `package.json` | tests see only what a person sees |
 | settings | `next.config.ts`, `tsconfig.nextjs.json`, `components.json`, `postcss.config.mjs`, `globals.css`, `architecture/stacks/nextjs.json`, `nextjs.eslint.mjs` | Cache Components, Partial Prefetching, React Compiler, typed routes |
 
-Words of a business, such as money or a day, are not in it: a project makes `Money` and `Day` when it needs them.
+The first design left `Money` and `Day` to each project. Then all six workers who had built the repair shop had written them again, and none of the six prices had a separator for thousands. So they are in the template, in the language that `language.ts` says.
 
 ## Contract 2.1
 
@@ -266,6 +266,9 @@ At the end the app of the second run was put into a project that the commands of
 | The checkbox was stretched, and the font pointed to itself | mended in the template |
 | The skill said "a plain `<form>`", and the check refused it | the skill names `ActionButton` |
 | A store that broke while one part of a page was loading took the whole page away, with its navigation | `src/app/error.tsx` in the template: the navigation stays, and one can try again |
+| All six workers wrote a day, a price, and the check of a typed number and a typed price by themselves, and five of them a component for links that filter. The sixth did not say which link was chosen | `Day`, `Money`, `ChoiceLinks` and `typed.ts` are in the template |
+| A worker let an empty form go to the server, because the skill said that the rules of the business belong to the module | the skill says that the schema has every field that has to be filled in |
+| The same worker handed `params` from the page to its components, which then fit no other page | the check refuses it |
 | The commands of the first section, run in an empty folder, left three packages out that the parts of shadcn need | they are named. A project made with exactly these commands passes `pnpm check`, `next build` and its first browser test |
 
 ### Speed

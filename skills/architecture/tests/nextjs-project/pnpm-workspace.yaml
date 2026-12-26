@@ -1,0 +1,4 @@
+# The install scripts of packages do not run, because nothing here needs them. pnpm warns about them instead of failing, so a stack can be added.
+strictDepBuilds: false
+allowBuilds:
+  esbuild: false

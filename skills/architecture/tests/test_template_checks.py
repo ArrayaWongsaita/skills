@@ -173,6 +173,10 @@ DECLARATIONS = {
         web(lint="architecture/stacks/nothing.mjs"),
         f'{WEB}: "lint" names a file with ESLint settings, and architecture/stacks/nothing.mjs is not there',
     ),
+    "checks that run beside the check": (
+        web(checks=["node -v"]) | {"package.json": '{"type": "module", "scripts": {"stacks": "node scripts/check-stacks.mjs", "all": "pnpm run stacks && pnpm run check", "check": "pnpm run typecheck"}}'},
+        f'{WEB}: nobody runs its "checks": begin the script "check" in package.json with "pnpm run stacks && "',
+    ),
     "checks that nobody runs": (
         web(checks=["node -v"]) | {"package.json": '{"type": "module", "scripts": {"stacks": "node scripts/check-stacks.mjs", "check": "pnpm run typecheck"}}'},
         f'{WEB}: nobody runs its "checks": begin the script "check" in package.json with "pnpm run stacks && "',
@@ -186,6 +190,14 @@ def test_a_wrong_declaration_stops_the_check_and_names_the_file(tmp_path, fault)
     code, out, err = run(make_project(tmp_path / "project", files), "node", "scripts/check-file-names.mjs")
     assert code == 1 and expected in err, out + err
     assert "    at " not in err, "a stack trace hides the message"
+
+
+def test_the_checks_may_run_in_a_script_that_the_check_calls(tmp_path):
+    scripts = {"check": "pnpm lint && pnpm --silent 'all:parts'", "all:parts": "pnpm run stacks", "stacks": "node scripts/check-stacks.mjs"}
+    root = make_project(tmp_path / "project", {"package.json": json.dumps({"type": "module", "scripts": scripts})})
+    sample = json.loads((root / WEB).read_text(encoding="utf-8"))
+    (root / WEB).write_text(json.dumps(sample | {"checks": ["node -v"]}), encoding="utf-8")
+    assert run(root, "node", "scripts/check-file-names.mjs") == (0, "file names ok\n", "")
 
 
 def test_every_check_of_a_stack_runs_and_each_that_fails_is_named(tmp_path):
