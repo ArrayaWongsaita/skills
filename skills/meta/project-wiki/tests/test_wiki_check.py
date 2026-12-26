@@ -122,8 +122,11 @@ def test_a_gitignore_counts_from_the_top_of_the_repository(project, tmp_path):
     assert project.run("check").stdout == "ok: 1 page\n"
 
 
-def test_an_ignored_folder_counts_when_covers_names_it(project):
-    project.write(".gitignore", "made/\n*.log\n")
+@pytest.mark.parametrize("ignore, rules", [
+    (".gitignore", "made/\n*.log\n"), (".gitignore", "*\n"), ("src/made/.gitignore", "*\n"), ("src/made/.gitignore", "*\n!.gitignore\n"),
+])
+def test_an_ignored_folder_counts_when_covers_names_it(project, ignore, rules):
+    project.write(ignore, rules)
     project.write("src/made/x.ts", "1\n")
     project.write("src/pay.log", "1\n")
     project.page("payment", covers="[src/made, src/pay.log]")

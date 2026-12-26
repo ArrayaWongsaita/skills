@@ -277,7 +277,8 @@ def _fits(names: tuple[str, ...], pattern: list[str]) -> bool:
 
 def files_in(project: Path, folder: Path) -> list[Path]:
     """The files of a covered folder that count: not what a .gitignore names, not LEFT_OUT, and no name that starts with a
-    dot. The .gitignore files are read here, because git may be missing or refuse to answer where an agent runs."""
+    dot. The .gitignore files are read here, because git may be missing or refuse to answer where an agent runs.
+    When they name everything in the folder, all of it counts: `covers` names the folder all the same."""
     top = next((above for above in (project, *project.parents) if (above / ".git").exists()), project)
     rules = {above: _ignore_rules(above) for above in folder.parents if above == top or top in above.parents}
 
@@ -291,12 +292,20 @@ def files_in(project: Path, folder: Path) -> list[Path]:
                     left_out = leaves_out
         return not left_out
 
-    files = []
-    for place, folders, names in os.walk(folder):
-        here = Path(place)
-        rules[here] = _ignore_rules(here)
-        folders[:] = [name for name in folders if counts(here / name, True)]
-        files += [here / name for name in names if counts(here / name, False)]
+    def walk(read_rules: bool) -> list[Path]:
+        files = []
+        for place, folders, names in os.walk(folder):
+            here = Path(place)
+            if read_rules:
+                rules[here] = _ignore_rules(here)
+            folders[:] = [name for name in folders if counts(here / name, True)]
+            files += [here / name for name in names if counts(here / name, False)]
+        return files
+
+    files = walk(True)
+    if not files:
+        rules.clear()
+        files = walk(False)
     return files
 
 

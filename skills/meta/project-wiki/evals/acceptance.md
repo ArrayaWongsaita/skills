@@ -11,7 +11,7 @@ uv run --no-project --python 3.12 --with pytest pytest skills/meta/project-wiki/
 | 1 | A page in the wrong form is named with the reason: header, fields, summary, `covers`, date, headings, length (also in Thai, which has no spaces), file name, a page in a subfolder | `test_wiki_pages.py` |
 | 2 | A broken relative link and a secret are named; the `secret` line gives only its kind; the patterns are those of `report-skill-issue` | `test_wiki_pages.py` |
 | 3 | `index.md` has one line per page, and `check` says when it does not match | `test_wiki_pages.py` |
-| 4 | A page is named after a covered file or folder changed, and until it is checked again; other line endings, what a `.gitignore` names, `node_modules` and dot files are not a change. A covered folder holds the files that `git ls-files` would list | `test_wiki_check.py` |
+| 4 | A page is named after a covered file or folder changed, and until it is checked again; other line endings, what a `.gitignore` names, `node_modules` and dot files are not a change. A covered folder holds the files that `git ls-files` would list, and all of its files when git would list none | `test_wiki_check.py` |
 | 5 | A page without `covers` is named after 90 days | `test_wiki_check.py` |
 | 6 | `for` names the pages of a file or folder, from a subfolder too, for an absolute path and for a file that is not there yet. It says which paths no page covers, and names the pages about other files in the same folder | `test_wiki_check.py` |
 | 7 | `checked` changes only the date line, refuses a page with a problem and then writes nothing at all | `test_wiki_check.py` |
@@ -23,9 +23,9 @@ uv run --no-project --python 3.12 --with pytest pytest skills/meta/project-wiki/
 | 13 | The commands in the block run as they are written; the block has fewer than 200 words, and blank lines where a formatter wants them | `test_setup.py` |
 | 14 | Scripts, commands, flags, kinds of problem, limits and the fields of the report in the texts are those of the scripts; the example page passes them, and the message for a worker holds what `for` prints | `test_skill_md.py` |
 
-Each script was also broken on purpose: 139 times before the review of the branch, and 70 times in the code written after it. The tests notice each of those breaks that changes what a user gets. The reviewer made 25 other breaks in the first version, and 18 of them went unnoticed; those behind a finding have a test now, the rest do not.
+Each script was also broken on purpose: 139 times before the review of the branch, and 75 times in the code written after it. The tests notice each of those breaks that changes what a user gets. The reviewer made 25 other breaks in the first version, and 18 of them went unnoticed; those behind a finding have a test now, the rest do not.
 
-By hand, on 2026-12-26: the tests on Linux (Alpine, Python 3.14); the files of a covered folder against `git ls-files` in 2,845 random trees; Prettier 3.10.2, Ruff 0.17.5, Black, flake8 and mypy on a project with a wiki, which leave `AGENTS.md`, `index.md`, `checked.json` and `wiki.py` as they are; `npm pack`, which leaves a local wiki out; setuptools, which refuses a package with `wiki/` beside it and builds with `agent-wiki/`.
+By hand, on 2026-12-26: the tests on Linux (Alpine, Python 3.14); the files of a covered folder against `git ls-files` in 1,154 random trees; Prettier 3.10.2, Ruff 0.17.5, Black, flake8 and mypy on a project with a wiki, which leave `AGENTS.md`, `index.md`, `checked.json` and `wiki.py` as they are; `npm pack`, which leaves a local wiki out; setuptools, which refuses a package with `wiki/` beside it and builds with `agent-wiki/`.
 
 ## Scenarios (manual, 2026-12-26)
 

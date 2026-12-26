@@ -41,7 +41,7 @@ Questions
 2. CLAUDE.md hides AGENTS.md from Claude Code. May I add the line `@AGENTS.md` to it?
 ```
 
-- **Commit or not:** ask when the repository is public or is handed to others, such as students, or when you cannot tell. Otherwise the wiki is committed with the project. A wiki that is kept out of git (`--local`) does not follow into a new worktree or clone, and other people's agents never see it.
+- **Commit or not:** ask when the repository is public or is handed to others, such as students, or when you cannot tell. Otherwise the wiki is committed with the project. A wiki that is kept out of git (`--local`) does not follow into a new worktree or clone, other people's agents never see it, and `git clean -x` deletes it.
 - **`CLAUDE.md`:** Claude Code reads `AGENTS.md` only when no `CLAUDE.md` is in the project or above it. Ask when one is there and does not import `AGENTS.md`.
 
 ## 4. After the answer
