@@ -134,7 +134,7 @@ Every test has one or more tags. `e2e/areas.json` says which code belongs to whi
 Further arguments after `--` go to Playwright. The script:
 
 1. lists all tests once as JSON; stops when a test has no tag of the map, because it would never be chosen;
-2. finds the changed files; app code gives tags, test code gives the spec files that `--only-changed` finds;
+2. finds the changed files; app code gives tags, test code gives the spec files that `--only-changed` finds. A sign-in setup or a data file of the tests, for which it finds none, needs a line in the map;
 3. stops when a file is in no area and not ignored, and names it, so that the agent adds the line;
 4. says which tests it chose and why, and runs them through `--test-list`.
 
