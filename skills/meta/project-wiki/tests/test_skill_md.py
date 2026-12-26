@@ -1,3 +1,4 @@
+import json
 import re
 import subprocess
 import sys
@@ -69,6 +70,28 @@ def test_the_example_page_passes_the_script(project):
     assert project.run("check").stdout == "ok: 1 page\n"
 
 
-def test_the_message_for_a_worker_keeps_it_out_of_the_wiki_and_asks_for_its_finds():
-    message = re.search(r"^```text\n(.*?)^```$", text("SKILL.md"), re.S | re.M).group(1)
-    assert "Do not edit wiki/" in message and "`Wiki:`" in message
+def test_every_field_of_the_report_is_explained(tmp_path):
+    report = json.loads(subprocess.run([sys.executable, str(SKILL_DIR / "scripts/setup.py"), str(tmp_path)], capture_output=True, text=True).stdout)
+    rows = dict(re.findall(r"^ *\| (`.*?`) \| (.*) \|$", text("references/start.md"), re.M))
+    assert set(re.findall(r"`(\w+)`", " ".join(rows))) == set(report)
+    assert {"`by`", "`add`", "`to`"} <= set(re.findall(r"`\w+`", rows["`hidden_from_claude`"]))
+
+
+@pytest.fixture
+def message() -> str:
+    """What the skill tells the main agent to send to a worker."""
+    return re.search(r"^```text\n(.*?)^```$", text("SKILL.md"), re.S | re.M).group(1)
+
+
+def test_the_message_for_a_worker_holds_what_the_script_printed(project, message):
+    for path in ("src/payment/webhook.ts", "src/payment/refund.ts"):
+        project.write(path, "x\n")
+    project.write("wiki/payment.md", re.search(r"^```markdown\n(---\n.*?)^```$", text("references/pages.md"), re.S | re.M).group(1))
+    project.run("checked", "payment")
+    project.write("src/payment/webhook.ts", "y\n")
+    assert project.run("for", "src/payment/webhook.ts").stdout in message
+
+
+def test_the_message_for_a_worker_keeps_it_out_of_the_wiki_and_asks_for_its_finds(message):
+    assert "leave wiki/ as it is" in message.lower() and "`wiki.py checked`" in message
+    assert "`Wiki:`" in message and "`Skill problem:`" in message

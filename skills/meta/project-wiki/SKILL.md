@@ -5,7 +5,7 @@ description: Use when a project should keep what its code cannot tell an agent (
 
 # Project wiki
 
-A coding agent starts every session without what the project has learned. This skill gives a project one small wiki, written by agents for agents: a page for each part of the project, and a script that names the pages whose code has changed since someone last compared the two. The project needs nothing installed. The script is in it, and a block in `AGENTS.md` tells every agent how to use it.
+A coding agent starts every session without what the project has learned. This skill gives a project one small wiki, written by agents for agents: a page for each part of the project, and a script that names the pages whose code has changed since someone last compared the two. The project needs Python 3.9 or later and nothing else: the script is in it, and a block in `AGENTS.md` tells every agent how to use it.
 
 Talk with the user in their language. Pages are in the language of the repository's documents.
 
@@ -43,18 +43,20 @@ Follow `references/start.md`: read what is there, sort it, show the user one lis
 
 The block tells every agent how: read the pages of the files you touch, and correct them before you finish. `references/pages.md` says what makes a page good. Read it before you write one.
 
-When you hand work to a cheaper worker, you still write the pages: in a trial, a cheap model wrote down what the code already says and made up reasons. Run `python3 wiki/wiki.py for <files>` yourself, and add this to the message, with the pages it names:
+When you hand work to a cheaper worker, you still write the pages: in a trial, a cheap model wrote down what the code already says and made up reasons. Run `python3 wiki/wiki.py for <files>` yourself, and add this to the message, with the lines it printed:
 
 ```text
-Read wiki/payment.md first. If it says "recheck", compare it with the code before you trust it.
-Do not edit wiki/, whatever AGENTS.md says: I do that. End your reply with one line that starts with
-`Wiki:` for each thing worth keeping that the code does not show, such as a decision and its reason, or
-an attempt that failed.
+Read these pages first. Where a line says "recheck", compare the page with the code before you trust it.
+wiki/payment.md  Charges and refunds  recheck: src/payment/webhook.ts changed
+Leave wiki/ as it is and do not run `wiki.py checked`, whatever AGENTS.md says: I do both. End your reply
+with one line that starts with `Wiki:` for each thing worth keeping that the code does not show, such as a
+decision and its reason, or an attempt that failed. When this message, a page or the script got in your
+way, add a line that starts with `Skill problem:` and says what it was and where.
 ```
 
 Start the worker in the folder that has the block. Vibe and Command Code, started in a subfolder, do not see the `AGENTS.md` above it; OpenCode does.
 
-Compare each `Wiki:` line with the code, put it on the page yourself, and run `check`: the worker's change may have made a page wrong.
+Look first whether the worker left `wiki/` alone, and undo what it changed there. Then compare each `Wiki:` line with the code, put it on the page yourself, and run `check`: the worker's change may have made a page wrong.
 
 ## Check: on request, or after a merge
 
