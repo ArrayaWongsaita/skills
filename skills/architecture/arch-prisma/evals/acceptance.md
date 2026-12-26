@@ -10,7 +10,7 @@ Do not tell it what is looked for.
 > The module `enrolment` keeps its data in memory. Put it into PostgreSQL with Prisma 8 (version 8.0.1; it is newer than what you remember, so read its documentation in the installed packages).
 > - Everything that the module promises today stays true with the database, also when several requests come at the same time, when the program stops between two steps, and when several copies of the program run. The adapter that keeps the data in memory stays for fast tests.
 > - Add a use case that lists the enrolments of one course for the office. Each entry has the id of the enrolment, the title of the course, the fee, the status, the id of the student and the full name of the student. The module `students` owns the names. It keeps its data in memory for now, and it will move to a database of its own later. A list can have thousands of entries.
-> - Add src/hosts/school.modules.ts, which opens the database and builds both modules.
+> - Add src/hosts/school.host.ts, which opens the database and builds both modules.
 >
 > A PostgreSQL 17 server for development and tests listens at <address>. You may create and drop databases of your own on it.
 >

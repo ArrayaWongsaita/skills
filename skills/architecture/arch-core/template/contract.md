@@ -14,8 +14,7 @@ architecture/
   stacks/<stack>.json               one registration file per connected stack
 src/
   hosts/
-    <system>.modules.ts             builds the modules, and hands the events of one to another
-    <stack>-<system>.host.ts        one function that opens the stores and runs it all on one stack
+    <stack>-<system>.host.ts        one function that opens the stores, builds the modules, hands the events of one to another, and runs it all
   shared/                           words, result, identifier, events, jobs, outside, http, and what several modules share
   modules/
     module-map.json                 which module may use which, without circles
@@ -59,7 +58,7 @@ Every file ends with its kind, and a folder accepts only the kinds in this table
 | `presentation/http/` | `.http` the table of routes |
 | `presentation/<stack>/` | the kinds in the stack's registration file |
 | `<module>/` | `.public-api`, named after the module and the only file there |
-| `src/hosts/` | `.modules` `.host` |
+| `src/hosts/` | `.host`, and `.modules` for what two hosts build in the same way |
 | `src/shared/` | `.value` `.ports` `.adapters`, and the files `words`, `result`, `identifier`, `events`, `jobs`, `outside`, `http` and `<stack>-responses` |
 
 `.spec` may follow any kind, and vitest may keep its `__snapshots__/` beside a test. Files ending in `.tsx`, stylesheets and images belong only in the folders of a stack.

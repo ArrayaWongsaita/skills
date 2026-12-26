@@ -57,12 +57,13 @@ import { prismaSessions } from "#modules/accounts/infrastructure/prisma/sessions
 import { ACCOUNTS, SignOutController } from "#modules/accounts/presentation/nestjs/sign-out.controller";
 import { prismaPoints } from "#modules/rewards/infrastructure/prisma/points.adapter";
 import { rewardsRoutes } from "#modules/rewards/presentation/http/rewards.http";
+import { createRewards } from "#modules/rewards/rewards.public-api";
 import { cardPayments, type CardService } from "#modules/tickets/infrastructure/external/payments.adapter";
 import { prismaSales } from "#modules/tickets/infrastructure/prisma/sales.adapter";
 import { ticketsRoutes } from "#modules/tickets/presentation/http/tickets.http";
+import { createTickets } from "#modules/tickets/tickets.public-api";
 import { byCookie, endpointsOf } from "#shared/nestjs-responses";
 import { openDatabase, ping } from "../prisma/database";
-import { createBoxOffice } from "./box-office.modules";
 import { createServer, runServer, type Running } from "./nestjs-server.host";
 
 type BoxOfficeParts = {
@@ -76,11 +77,14 @@ type BoxOfficeParts = {
 export async function runBoxOffice({ databaseUrl, cards, port, webApps, jobsEveryMilliseconds: everyMilliseconds = 1_000 }: BoxOfficeParts): Promise<Running> {
   const database = openDatabase(databaseUrl);
   const accounts = createAccounts({ sessions: prismaSessions(database) });
-  const { tickets, rewards } = createBoxOffice({
+  const rewards = createRewards({ points: prismaPoints(database) });
+  const tickets = createTickets({
     sales: prismaSales(database),
-    points: prismaPoints(database),
     payments: cardPayments(cards),
     ids: { nextSaleId: randomUUID },
+    listeners: {
+      "seat-sold": ({ saleId, buyerId }) => rewards.addPoints({ reference: saleId, customerId: buyerId }),
+    },
   });
   const server = await createServer({
     controllers: [endpointsOf("Tickets", tickets, ticketsRoutes), endpointsOf("Rewards", rewards, rewardsRoutes), SignOutController],

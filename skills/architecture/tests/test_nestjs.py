@@ -14,7 +14,7 @@ import scaffold
 from conftest import ARCH_DIR
 from test_prisma import SKILL as PRISMA_SKILL
 from test_prisma import emit, example as box_office_on_prisma, plan, replace, run, server, write  # noqa: F401 (server is a fixture)
-from test_template_checks import CONNECTED_MODULES
+from test_template_checks import REWARDS_MODULE
 
 SKILL = ARCH_DIR / "arch-nestjs"
 TESTS = Path(__file__).parent
@@ -65,7 +65,7 @@ def box_office(tmp_path_factory):
     """The examples of arch-application, arch-prisma and arch-nestjs in one project, with what tests/nestjs-example/ adds."""
     root = make_project(tmp_path_factory.mktemp("box-office") / "project")
     scaffold.scaffold_stack(root, PRISMA_SKILL, skip_install=True)
-    write(root, box_office_on_prisma() | CONNECTED_MODULES | example() | spec("nestjs-program.spec.ts"))
+    write(root, box_office_on_prisma() | REWARDS_MODULE | example() | spec("nestjs-program.spec.ts"))
     shutil.copytree(TESTS / "nestjs-example", root, dirs_exist_ok=True)
     emit(root)
     plan(root, "first")

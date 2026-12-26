@@ -590,9 +590,23 @@ DOMAIN_EXAMPLE = {f"{ORDERING}/domain/{name}": code for name, code in examples_i
 TICKETS = "src/modules/tickets"
 APPLICATION_EXAMPLE = {f"{TICKETS}/{path}": code for path, code in examples_in("arch-application").items() if not path.startswith("src/")}
 REWARDS = Path(__file__).parent / "rewards-module"
-CONNECTED_MODULES = {path: code for path, code in examples_in("arch-application").items() if path.startswith("src/")} | {
-    f"src/modules/rewards/{file.relative_to(REWARDS)}": file.read_text(encoding="utf-8") for file in REWARDS.rglob("*.ts")
-}
+REWARDS_MODULE = {f"src/modules/rewards/{file.relative_to(REWARDS)}": file.read_text(encoding="utf-8") for file in REWARDS.rglob("*.ts")}
+
+
+def connected_modules():
+    """The lines of arch-application that connect the two modules stand in the function of a host, so they have no path."""
+    lines, = re.findall(r"```typescript\n(const rewards = .*?)```", (ARCH_DIR / "arch-application/SKILL.md").read_text(encoding="utf-8"), re.DOTALL)
+    return {"src/hosts/box-office.modules.ts": f"""import {{ createRewards }} from "#modules/rewards/rewards.public-api";
+import {{ createTickets }} from "#modules/tickets/tickets.public-api";
+
+type Parts = Omit<Parameters<typeof createTickets>[0], "listeners"> & Parameters<typeof createRewards>[0];
+
+export function createBoxOffice({{ points, sales, payments, ids }}: Parts) {{
+{lines}return {{ rewards, tickets }};
+}}
+"""}
+
+
 IN_MEMORY = "infrastructure/in-memory/sales.adapter.ts"
 TICKETS_MODULE = Path(__file__).parent / "tickets-module"
 REST_OF_THE_APPLICATION_EXAMPLE = {
@@ -961,7 +975,7 @@ def test_the_application_example_passes_the_check_and_survives_clashes_and_break
     modules = json.loads((SAMPLE / MODULE_MAP).read_text(encoding="utf-8")) | {"tickets": [], "rewards": []}
     tests = {f"{TICKETS}/tickets.public-api.spec.ts": "application-example.spec.ts", "test/box-office.spec.ts": "box-office.spec.ts"}
     files = {MODULE_MAP: json.dumps(modules)} | {path: (Path(__file__).parent / name).read_text(encoding="utf-8") for path, name in tests.items()}
-    code, out, err = run(make_project(tmp_path / "project", APPLICATION_EXAMPLE | REST_OF_THE_APPLICATION_EXAMPLE | CONNECTED_MODULES | files), "pnpm", "run", "--silent", "check")
+    code, out, err = run(make_project(tmp_path / "project", APPLICATION_EXAMPLE | REST_OF_THE_APPLICATION_EXAMPLE | REWARDS_MODULE | connected_modules() | files), "pnpm", "run", "--silent", "check")
     assert code == 0, out + err
 
 

@@ -328,25 +328,18 @@ An event can go out twice, when marking it breaks. The receiver knows it by its 
 | gives something that this use case needs for its answer or its decision, such as a price | a call through a port (step 3 when it changes something) |
 | does something that follows from what happened, and may do it a moment later, such as points for a sale | an event |
 
-By event, neither module knows the other. The file in `src/hosts/` that builds the modules has one line for each kind of event, so what follows from what is read in one place:
+By event, neither module knows the other. The function of the host that builds the modules has one line for each kind of event, so what follows from what is read in one place:
 
 ```typescript
-// src/hosts/box-office.modules.ts
-import { createRewards } from "#modules/rewards/rewards.public-api";
-import { createTickets } from "#modules/tickets/tickets.public-api";
-
-type Stores = Omit<Parameters<typeof createTickets>[0], "listeners"> & Parameters<typeof createRewards>[0];
-
-export function createBoxOffice({ points, ...stores }: Stores) {
-  const rewards = createRewards({ points });
-  const tickets = createTickets({
-    ...stores,
-    listeners: {
-      "seat-sold": ({ saleId, buyerId }) => rewards.addPoints({ reference: saleId, customerId: buyerId }),
-    },
-  });
-  return { rewards, tickets };
-}
+const rewards = createRewards({ points });
+const tickets = createTickets({
+  sales,
+  payments,
+  ids,
+  listeners: {
+    "seat-sold": ({ saleId, buyerId }) => rewards.addPoints({ reference: saleId, customerId: buyerId }),
+  },
+});
 ```
 
 - The receiver remembers the reference together with its change. The same reference again is accepted and changes nothing, because an event can come twice.

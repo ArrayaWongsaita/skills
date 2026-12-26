@@ -1,4 +1,4 @@
-// The two modules of the examples, connected by src/hosts/box-office.modules.ts of arch-application/SKILL.md.
+// The two modules of the examples, connected by the lines of arch-application/SKILL.md.
 import { expect, it } from "vitest";
 import { createBoxOffice } from "#hosts/box-office.modules";
 import { inMemoryPoints } from "#modules/rewards/infrastructure/in-memory/points.adapter";
