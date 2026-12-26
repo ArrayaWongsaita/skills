@@ -219,12 +219,12 @@ export const common = (thing: Common) => thing;
         assert missing is None or f"'{missing}'" in out, f"{name}: {out}"
 
 
-def test_one_kind_is_taken_out_with_the_question_of_the_domain(project):
+def test_a_list_of_one_kind_has_it_from_its_where(project):
     (project / TICKETS / "infrastructure/prisma/paid-sales.adapter.ts").write_text("""import { allStoredAs, type Database } from "../../../../prisma/database";
-import { isPaid, type PaidSale, type Sale } from "../../domain/sale.entity";
+import type { PaidSale, Sale } from "../../domain/sale.entity";
 
 export const paidSales = async (database: Database): Promise<readonly PaidSale[]> =>
-  allStoredAs<Sale>(await database.orm.tickets.Sale.where({ status: "paid" }).all()).filter(isPaid);
+  allStoredAs<Sale>(await database.orm.tickets.Sale.where({ status: "paid" }).all()) as readonly PaidSale[];
 """, encoding="utf-8")
     code, out = run(project, "node_modules/.bin/tsc", "--noEmit", "--pretty", "false")
     assert code == 0, out
