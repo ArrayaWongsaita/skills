@@ -1,6 +1,6 @@
 ---
 name: arch-application
-description: Use when a module of an architecture project gets its first use case, store, job or event, or one unlike those that it has: one request that saves several things, a limit that two requests can reach at once, a call to a payment service, an outside API or another module, or something that ends only because time passes.
+description: Use when a module of an architecture project gets its first use case, store, job or event, or one unlike those that it has, such as one request that saves several things, a limit that two requests can reach at once, a call to a payment service, an outside API or another module, or something that ends only because time passes.
 ---
 
 # Application
