@@ -1,4 +1,5 @@
 // Who may import whom. The comment of a rule says what to do instead.
+const { basename } = require("node:path");
 const architecture = require("./scripts/architecture.cjs");
 
 const OWN = "^src/modules/$1";
@@ -55,14 +56,14 @@ const rulesForEveryFile = [
     outsideTests("^src/"), { path: "\\.examples\\.ts$" }),
   forbid("no-circle", "Move what both files need to a third file.",
     {}, { circular: true }),
-  forbid("every-import-is-found", "No file has this name. The short names are #shared/, #modules/ and #hosts/.",
+  forbid("every-import-is-found", "No file has this name. The short names are #shared/, #modules/, #hosts/ and #features/.",
     {}, { couldNotResolve: true, path: "^[#.]" }),
 ];
 
 // A package is known by its folder, or by the name in the import when it is not installed or only its "exports" say where its files are.
 // It keeps its types in @types/. A database is opened in a host, so a host may use its package.
-function rulesOf({ name, skill, layer, packages, ownFolders }) {
-  const folders = Object.keys(ownFolders).map((folder) => `^${folder}/`);
+function rulesOf({ name, skill, layer, packages, ownFolders, order, apart }) {
+  const folders = Object.entries(ownFolders).map(([folder, names]) => architecture.pathOfOwnFiles(folder, names));
   const home = [`^src/modules/[^/]+/${layer}/${name}/`, `^src/hosts/${name}-`, `^src/shared/${name}-responses\\.ts$`, ...folders];
   const outside = { path: "^src/", pathNot: [...home, ...(layer === "infrastructure" ? ["^src/hosts/"] : []), TESTS] };
   const packagePaths = packages.map((one) => (one.startsWith("node:") ? `^(${one}|${one.slice(5)})$` : `(^|node_modules/)(@types/)?${one}(/|$)`));
@@ -70,6 +71,14 @@ function rulesOf({ name, skill, layer, packages, ownFolders }) {
   const rules = [forbid(`nothing-else-relies-on-${name}`, advise("Move what others need to application/ or src/shared/."), outside, { path: home })];
   if (packages.length > 0) rules.push(forbid(`${name}-packages-stay-in-its-folders`, advise(`Use the package in ${layer}/${name}/, and pass on plain data.`), outside, { path: packagePaths }));
   if (folders.length > 0) rules.push(forbid(`${name}-folders-only-connect`, advise(`Import src/hosts/${name}-<system>.host.ts, ${layer}/${name}/ or src/shared/.`), { path: folders }, { path: "^src/", pathNot: [...home, "^src/shared/"] }));
+  order.slice(1).forEach((folder, place) => {
+    const above = order.slice(0, place + 1).map((one) => `^${one}/`);
+    rules.push(forbid(`${name}-${basename(folder)}-does-not-look-up`, advise(`Imports go one way: ${order.join(" > ")}. Pass it in, or move it down.`), { path: `^${folder}/` }, { path: above }));
+  });
+  for (const folder of apart) {
+    const advice = `Two folders in ${folder}/ do not know each other. Put them together where both are used, or move what both need down.`;
+    rules.push(forbid(`${name}-${basename(folder)}-stay-apart`, advise(advice), { path: `^${folder}/([^/]+)/` }, { path: `^${folder}/`, pathNot: `^${folder}/$1/` }));
+  }
   return rules;
 }
 

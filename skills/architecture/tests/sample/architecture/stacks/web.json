@@ -3,5 +3,9 @@
   "layer": "presentation",
   "packages": ["typescript", "pretend-framework"],
   "kinds": ["routes", "page"],
-  "ownFolders": { "src/pages": ["page", "layout"] }
+  "ownFolders": { "src": ["entry", "proxy"], "src/pages": ["page", "layout"], "src/features": ["[a-z-]+"] },
+  "order": ["src/pages", "src/features"],
+  "apart": ["src/features"],
+  "lint": "architecture/stacks/web.eslint.mjs",
+  "checks": ["node -e console.log('web-was-checked')"]
 }

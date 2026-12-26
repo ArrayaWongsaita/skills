@@ -36,7 +36,7 @@ function problemWithTestsOf(rule) {
 function problemWith(file, places, ownFolders) {
   if (file === "src/modules/module-map.json") return null;
   const isAsset = !CODE.includes(extname(file));
-  const ownFolder = ownFolders.find(([folder]) => file.startsWith(`${folder}/`));
+  const ownFolder = ownFolders.find(([folder, names]) => new RegExp(architecture.pathOfOwnFiles(folder, names)).test(file));
   if (ownFolder) {
     const [folder, names] = ownFolder;
     const isExpected = new RegExp(`(^|\\.)(${names.join("|")})\\.tsx?$`).test(basename(file));
@@ -66,7 +66,7 @@ try {
     return problem ? [`${file}: ${problem}`] : [];
   });
   if (problems.some((problem) => problem.endsWith(NO_FOLDER))) {
-    const folders = [...places.map(({ folder }) => folder), ...ownFolders.map(([folder]) => folder)];
+    const folders = [...places.map(({ folder }) => folder), ...ownFolders.flatMap(([folder, names]) => (folder === "src" ? names.map((name) => `src/${name}.ts`) : [folder]))];
     problems.push(`Files belong in ${folders.join(", ")}. A new stack registers itself in architecture/stacks/.`);
   }
   if (problems.length > 0) throw new Error(problems.join("\n"));

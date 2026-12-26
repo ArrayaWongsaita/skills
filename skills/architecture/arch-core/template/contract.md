@@ -1,6 +1,6 @@
 # Architecture contract
 
-Contract version: 2.0.0
+Contract version: 2.1.0
 
 The rules of this project. `pnpm check` tests them as far as a tool can; Limits says what it does not see.
 
@@ -26,12 +26,13 @@ src/
       presentation/
         http/                       what HTTP means for this module, for every HTTP stack
         <stack>/                    routes, controllers, pages or commands
+  <folder>/                         a folder of a stack's own, such as `app/` and `features/` of Next.js: what people see
 test/                               tests that run the whole program
 ```
 
 A module without business rules has no `domain/`. `module-map.json` lists every module with the modules it may use, such as `{ "catalog": [], "ordering": ["catalog"] }`.
 
-Inside a module, import with a relative path. Everywhere else use the short names from `tsconfig.json`: `#shared/…`, `#modules/…`, `#hosts/…`.
+Inside a module, import with a relative path. Everywhere else use the short names from `tsconfig.json`: `#shared/…`, `#modules/…`, `#hosts/…`, and `#features/…` in a web app that has this folder.
 
 ## Where to look
 
@@ -111,7 +112,7 @@ The spec of a rule is a table that can be held against the task: when, and what 
 
 ## Stacks
 
-A stack connects by adding files: its registration, `src/shared/<stack>-responses.ts`, `presentation/<stack>/` in each module, and `src/hosts/<stack>-<system>.host.ts`. Its packages come in with `pnpm add`. No existing file changes, apart from what `pnpm add` writes and, for a database, the host that opens it.
+A stack connects by adding files: its registration, `src/shared/<stack>-responses.ts`, `presentation/<stack>/` in each module, and `src/hosts/<stack>-<system>.host.ts`. Its packages come in with `pnpm add`. No existing file changes, apart from what `pnpm add` and `pnpm pkg set` write and, for a database, the host that opens it.
 
 `architecture/stacks/<stack>.json`:
 
@@ -121,9 +122,13 @@ A stack connects by adding files: its registration, `src/shared/<stack>-response
 | `layer` | `presentation` or `infrastructure` |
 | `packages` | npm packages that only this stack's folders may import; a host may also open a database package |
 | `kinds` | the file kinds of `<layer>/<stack>/` |
-| `ownFolders` | optional: folders under `src/` that the framework insists on, each with the names of its code files |
+| `ownFolders` | optional: the stack's own folders under `src/`, each with the names of its code files; `src` itself for files that the framework wants there |
+| `order` | optional: some of these folders, in the order in which imports go. Each uses itself and those after it, never one before it |
+| `apart` | optional: those of these folders whose own folders do not import each other |
+| `lint` | optional: a file with ESLint settings for the files of the stack |
+| `checks` | optional: commands that `pnpm check` runs first |
 
-Nothing outside a stack relies on its files, and its own folders only connect: they import the stack's own hosts, its presentation and shared files.
+Nothing outside a stack relies on its files, and its own folders show or connect: they import the stack's own hosts, its presentation and shared files.
 
 ## HTTP
 

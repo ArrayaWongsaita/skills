@@ -1,12 +1,12 @@
 // What the project says about itself: which module may use which, and which stacks are connected.
-// Both checkers read it here, so a mistake in these files stops them with the name of the file.
+// Every checker reads it here, so a mistake in these files stops them with the name of the file.
 const { existsSync, readdirSync, readFileSync } = require("node:fs");
 const { basename } = require("node:path");
 
 const MODULES = "src/modules";
 const MODULE_MAP = `${MODULES}/module-map.json`;
 const STACKS = "architecture/stacks";
-const FIELDS = ["skill", "layer", "packages", "kinds", "ownFolders"];
+const FIELDS = ["skill", "layer", "packages", "kinds", "ownFolders", "order", "apart", "lint", "checks"];
 
 const isListOfText = (value) => Array.isArray(value) && value.every((item) => typeof item === "string");
 
@@ -39,7 +39,13 @@ function moduleMap() {
   return map;
 }
 
-function problemWith({ name, skill, layer, packages, kinds, ownFolders, ...others }) {
+/** What the own files of a stack are called. `src` stands for the files that a framework wants directly there, and for nothing below. */
+const pathOfOwnFiles = (folder, names) => (folder === "src" ? `^src/(${names.join("|")})\\.tsx?$` : `^${folder}/`);
+
+/** `pnpm run stacks` runs the "checks" of the stacks. A package.json that the project wrote itself may not know it yet. */
+const somebodyRunsTheChecks = () => Object.entries(readJson("package.json").scripts ?? {}).some(([script, command]) => script !== "stacks" && command.includes("stacks"));
+
+function problemWith({ name, skill, layer, packages, kinds, ownFolders, order, apart, lint, checks, ...others }) {
   const unknown = Object.keys(others)[0];
   if (unknown) return `"${unknown}" is not a field. The fields are ${FIELDS.join(", ")}`;
   if (["http", "in-memory", "external"].includes(name)) return `"${name}" is a folder of the contract, so a stack cannot use this name`;
@@ -47,18 +53,26 @@ function problemWith({ name, skill, layer, packages, kinds, ownFolders, ...other
   if (!["presentation", "infrastructure"].includes(layer)) return `"layer" is "presentation" or "infrastructure"`;
   if (!isListOfText(packages)) return `"packages" is a list of npm packages, or []`;
   if (!isListOfText(kinds) || kinds.length === 0) return `"kinds" lists the file kinds of ${layer}/${name}/`;
-  const badFolder = Object.entries(ownFolders).find(([folder, names]) => !folder.startsWith("src/") || !isListOfText(names));
+  const badFolder = Object.entries(ownFolders).find(([folder, names]) => !`${folder}/`.startsWith("src/") || !isListOfText(names));
   if (badFolder) return `"ownFolders" gives a list of file names for each folder under src/, and "${badFolder[0]}" does not`;
+  const notAList = Object.entries({ order, apart, checks }).find(([, value]) => !isListOfText(value));
+  if (notAList) return `"${notAList[0]}" is a list of texts`;
+  for (const [field, folders] of Object.entries({ order, apart })) {
+    const stranger = folders.find((folder) => folder === "src" || !(folder in ownFolders));
+    if (stranger) return `"${field}" names ${stranger}, which is not one of its "ownFolders"`;
+  }
+  if (lint && !existsSync(lint)) return `"lint" names a file with ESLint settings, and ${lint} is not there`;
+  if (checks.length > 0 && !somebodyRunsTheChecks()) return 'nobody runs its "checks": begin the script "check" in package.json with "pnpm run stacks && "';
 }
 
 function stacks() {
   if (!existsSync(STACKS)) return [];
   return readdirSync(STACKS).filter((file) => file.endsWith(".json")).map((file) => {
-    const stack = { ownFolders: {}, ...readJson(`${STACKS}/${file}`), name: basename(file, ".json") };
+    const stack = { ownFolders: {}, order: [], apart: [], checks: [], ...readJson(`${STACKS}/${file}`), name: basename(file, ".json") };
     const problem = problemWith(stack);
     if (problem) throw new Error(`${STACKS}/${file}: ${problem}`);
     return stack;
   });
 }
 
-module.exports = { moduleMap, stacks };
+module.exports = { moduleMap, stacks, pathOfOwnFiles };

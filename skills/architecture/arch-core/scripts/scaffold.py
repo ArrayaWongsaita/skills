@@ -12,7 +12,8 @@ scripts that the project wrote differently. The contract goes to docs/architectu
 the script.
 When the contract's MAJOR version differs from the project's, nothing is touched without --upgrade-major. A project whose
 MAJOR is ahead of the skill's needs the skill updated.
---from does the same with the template of a stack skill, which holds only the stack's own files. The report is JSON on stdout.
+--from does the same with the template of a stack skill, which holds only the stack's own files. The project's contract has to be
+of the MAJOR version that the skill was written for, and not older. The report is JSON on stdout.
 """
 
 import argparse
@@ -33,7 +34,7 @@ DESTINATIONS = {"contract.md": "docs/architecture/contract.md"}  # template path
 CONTRACT = "contract.md"
 REVIEWED = "reviewed-against.json"  # in a skill: the contract version it was written for
 PACKAGE_FILES = ("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml")  # a new or updated one needs an install
-VERSION_LINE = re.compile(r"^Contract version:\s*(\d+)\.\d+\.\d+", re.MULTILINE)
+VERSION_LINE = re.compile(r"^Contract version:\s*(\d+\.\d+\.\d+)", re.MULTILINE)
 PNPM_MISSING = "pnpm is needed to install the checkers: install Node.js 22.18 or later from https://nodejs.org and pnpm from https://pnpm.io/installation"
 
 
@@ -62,25 +63,32 @@ def load_versions(template_dir: Path) -> dict[str, list[str]]:
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
-def contract_major(text: str) -> int | None:
+def contract_version(text: str) -> str | None:
     found = VERSION_LINE.search(text)
-    return int(found.group(1)) if found else None
+    return found.group(1) if found else None
 
 
-def _project_major(project_contract: Path) -> int | None:
+def _numbers(version: str) -> tuple[int, ...]:
+    return tuple(int(number) for number in version.split("."))
+
+
+def _project_version(project_contract: Path) -> str | None:
     """None when the project has no contract yet. Another document in its place is the project's own, so it stops the script."""
     if not project_contract.is_file():
         return None
-    major = contract_major(project_contract.read_text(encoding="utf-8", errors="replace"))
-    if major is None:
+    version = contract_version(project_contract.read_text(encoding="utf-8", errors="replace"))
+    if version is None:
         raise ScaffoldError(f"{DESTINATIONS[CONTRACT]} is another document, without a line `Contract version: …`: move it or rename it, then run again. Nothing was changed.")
-    return major
+    return version
 
 
 def _check_major(project_contract: Path, template_text: str, upgrade_major: bool) -> None:
-    project_major = _project_major(project_contract)
-    skill_major = contract_major(template_text)
-    if project_major is None or skill_major is None or project_major == skill_major:
+    project_version = _project_version(project_contract)
+    skill_version = contract_version(template_text)
+    if project_version is None or skill_version is None:
+        return
+    project_major, skill_major = _numbers(project_version)[0], _numbers(skill_version)[0]
+    if project_major == skill_major:
         return
     if project_major > skill_major:
         raise ScaffoldError(f"the project's contract is MAJOR {project_major}, ahead of this skill's {skill_major}: update the skill (npx skills update) and run again")
@@ -99,19 +107,17 @@ def find_skill(name: str) -> Path:
     return folder
 
 
-def _check_reviewed_major(project_contract: Path, skill: Path) -> None:
+def _check_reviewed_version(project_contract: Path, skill: Path) -> None:
+    """A skill may need what a MINOR version added, so an older project is stopped too."""
     if not project_contract.is_file():
         raise ScaffoldError(f"the project has no {DESTINATIONS[CONTRACT]}: run scaffold.py on it without --from first")
-    project_major = _project_major(project_contract)
+    project_version = _project_version(project_contract)
     reviewed = json.loads((skill / REVIEWED).read_text(encoding="utf-8"))["contract"]
-    skill_major = int(reviewed.split(".")[0])
-    if project_major == skill_major:
+    has, needs = _numbers(project_version)[:2], _numbers(reviewed)[:2]
+    if has[0] == needs[0] and has >= needs:
         return
-    older = f"update the skill {skill.name}" if skill_major < project_major else "run scaffold.py on the project without --from first"
-    raise ScaffoldError(
-        f"the project's contract is MAJOR {project_major} but {skill.name} was written for MAJOR {skill_major}: {older}. "
-        f"Nothing was changed."
-    )
+    advice = f"update the skill {skill.name}" if has > needs else "run scaffold.py on the project without --from first"
+    raise ScaffoldError(f"the project's contract is {project_version} but {skill.name} was written for {reviewed}: {advice}. Nothing was changed.")
 
 
 def package_differences(project_text: str, template_text: str) -> dict[str, list[str]]:
@@ -170,7 +176,7 @@ def scaffold(project: Path, template_dir: Path = TEMPLATE_DIR, skip_install: boo
 
 
 def scaffold_stack(project: Path, skill: Path, skip_install: bool = False) -> dict:
-    _check_reviewed_major(project / DESTINATIONS[CONTRACT], skill)
+    _check_reviewed_version(project / DESTINATIONS[CONTRACT], skill)
     return _bring_up_to_date(project, template_files(skill / "template"), load_versions(skill / "template"), skip_install)
 
 

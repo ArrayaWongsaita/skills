@@ -25,6 +25,7 @@ Commit what the script brought by itself, also for a stack, before you write a l
 
 | Check | Looks at |
 |---|---|
+| `stacks` | what a connected stack brings, such as a look at how the components of a web app are made and used |
 | `typecheck` | types, and that every route table fits its module: the fields, and a status for every rejection |
 | `names` | the kind at the end of each file name, the folder it is in, and what `module-map.json` and `architecture/stacks/` declare |
 | `arch` | which file imports which |
@@ -46,7 +47,7 @@ A stack is a web framework, a command line or a database. When a skill for it is
 python3 <skill>/scripts/scaffold.py <project-folder> --from <name of the stack's skill, or the path of its folder>
 ```
 
-They are the registration in `architecture/stacks/` and the configuration that only this stack reads. Then add the stack's packages with `pnpm add` and follow its skill. When no skill is installed for the stack, write the registration yourself, as the contract describes under Stacks.
+A project whose contract is older than the skill is brought up to date first, with the command above; the script says so. The files are the registration in `architecture/stacks/` and the configuration that only this stack reads. Then add the stack's packages with `pnpm add` and follow its skill. When no skill is installed for the stack, write the registration yourself, as the contract describes under Stacks.
 
 ## Which skill for which work
 

@@ -198,11 +198,11 @@ def test_a_stack_adds_its_own_files_and_nothing_else(template, project, stack_sk
     assert {path: path.read_text(encoding="utf-8") for path in before} == before
 
 
-@pytest.mark.parametrize(("reviewed", "advice"), [("0.1.0", "update the skill arch-web"), ("2.0.0", "without --from first")])
-def test_a_stack_written_for_another_major_stops_before_touching_anything(template, project, stack_skill, no_install, reviewed, advice):
+@pytest.mark.parametrize(("reviewed", "advice"), [("0.1.0", "update the skill arch-web"), ("1.3.0", "without --from first"), ("2.0.0", "without --from first")])
+def test_a_stack_written_for_another_contract_stops_before_touching_anything(template, project, stack_skill, no_install, reviewed, advice):
     scaffold.scaffold(project, template)
     (stack_skill / "reviewed-against.json").write_text(json.dumps({"contract": reviewed}), encoding="utf-8")
-    with pytest.raises(ScaffoldError, match=advice):
+    with pytest.raises(ScaffoldError, match=f"contract is 1.2.0 but arch-web was written for {reviewed}: .*{advice}"):
         scaffold.scaffold_stack(project, stack_skill)
     assert not (project / "architecture").exists()
 

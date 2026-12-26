@@ -20,6 +20,9 @@
       "#shared/*": [
         "./src/shared/*"
       ],
+      "#features/*": [
+        "./src/features/*"
+      ],
       "#modules/*": [
         "./src/modules/*"
       ],
