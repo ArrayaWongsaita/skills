@@ -37,6 +37,6 @@ One line is one thing, in one or two sentences that a reader can act on.
 
 - Change the sentence that is no longer true. Do not add a line below it, a date or "updated": git has the history.
 - No work status: what is left to do, what waits for review, who does what. It is wrong within days, and nobody comes back for it.
-- Link a document instead of repeating it: `[ADR 4](../docs/adr/0004.md)`.
+- Link a document instead of repeating it, under the heading its content belongs to: `Why a webhook: [ADR 4](../docs/adr/0004.md)`.
 - Up to 400 words. When a page grows over that, split it by part, not by heading.
 - The file name says the part, in lower-case English letters with dashes, such as `payment.md` or `print-export.md`.
