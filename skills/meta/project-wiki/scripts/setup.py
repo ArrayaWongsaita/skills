@@ -4,13 +4,16 @@
     setup.py <project> [--name wiki] [--local]
 
 It writes `<name>/wiki.py`, always as the skill's copy, and a block in the project's AGENTS.md. It never changes text
-outside the block, and never touches a page. A later run finds the wiki by its script, so --name is for the first run.
---local keeps the wiki out of git through `info/exclude`, and AGENTS.md too when git does not track it. When git tracks
-AGENTS.md, the block is left out. A project that was set up with --local stays local until those lines are removed.
+outside the block, and never touches a page. A later run finds the wiki by its files, so --name is for the first run.
 
-The report is JSON on stdout: the files `created`, `updated` and `unchanged`; `excluded`, the lines in `info/exclude`;
-`hidden_from_claude`, a CLAUDE.md that keeps Claude Code from reading AGENTS.md; `block_left_out`.
-Exit codes: 0 done, 1 refused and nothing written (stderr says why), 2 wrong use.
+--local keeps the wiki on this computer: `<name>/.gitignore` hides that whole folder from git. An AGENTS.md that git does
+not track is hidden too, by a line in the repository's `info/exclude`. When git would show the change to AGENTS.md all the
+same, the block is left out. A wiki with that .gitignore stays local on every later run.
+
+The report is JSON on stdout: the files `created`, `updated` and `unchanged`; `local`; `excluded`, the line in
+`info/exclude`; `block_left_out`; `hidden_from_claude`, the file `by` which Claude Code does not read AGENTS.md, with the
+line to `add` and the file `to` which it goes.
+Exit codes: 0 done, 1 refused before anything was written, or stopped by the system (stderr says why), 2 wrong use.
 """
 from __future__ import annotations
 
@@ -23,23 +26,24 @@ import sys
 from pathlib import Path
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "template"
-MARK = "Written by the project-wiki skill"  # in the script's first line: tells it from another wiki.py
+MARKS = {"wiki.py": "Written by the project-wiki skill", "index.md": "One line per page, written by `wiki.py`"}  # a wiki of ours
 BEGIN, END = "<!-- BEGIN:project-wiki", "<!-- END:project-wiki -->"
 AGENTS = "AGENTS.md"
 CLAUDE_FILES = ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md")
+HIDE_ALL = b"*\n"  # the .gitignore of a local wiki; npm reads it too
 
 
 class Refused(Exception):
     pass
 
 
-def git(project: Path, *args: str) -> str | None:
-    """What git prints; None when it fails, or when there is no git or no repository."""
+def run_git(project: Path, *args: str) -> tuple[bool, str]:
+    """Whether git did it, and what it printed: the answer, or the reason why not."""
     try:
-        run = subprocess.run(["git", "-C", str(project), *args], capture_output=True, text=True, encoding="utf-8")
+        run = subprocess.run(["git", "-C", str(project), *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
     except FileNotFoundError:
-        return None
-    return run.stdout.rstrip("\n") if run.returncode == 0 else None
+        return False, "git is not installed"
+    return run.returncode == 0, (run.stderr if run.returncode else run.stdout).rstrip("\n")
 
 
 def put_block(text: str, block: str) -> str:
@@ -58,9 +62,19 @@ def put_block(text: str, block: str) -> str:
     return text[:start] + block + text[end + len(END):]
 
 
-def hidden_from_claude(project: Path, home: Path) -> str | None:
-    """The file that keeps Claude Code from reading the project's AGENTS.md. None when there is none, or when a file it
-    does read imports AGENTS.md."""
+def with_block(path: Path, name: str) -> bytes:
+    """What AGENTS.md holds after the run."""
+    block = (TEMPLATE / "agents-block.md").read_text(encoding="utf-8").strip().replace("{wiki}", name)
+    try:
+        text = path.read_bytes().decode("utf-8") if path.is_file() else ""
+    except UnicodeDecodeError:
+        raise Refused(f"{AGENTS} is not UTF-8 text") from None
+    return put_block(text, block).encode("utf-8")
+
+
+def hidden_from_claude(project: Path, home: Path) -> dict | None:
+    """The file that keeps Claude Code from reading the project's AGENTS.md, and the line that mends it. None when there is
+    none, or when a file it does read imports AGENTS.md. An import is read from the folder of the file it is in."""
     agents = (project / AGENTS).resolve()
     hiding = []
     for folder in (project, *project.parents):
@@ -72,13 +86,17 @@ def hidden_from_claude(project: Path, home: Path) -> str | None:
             if path.resolve() == agents or any((path.parent / target).resolve() == agents for target in imports):
                 return None
             hiding.append(path)
-    return Path(os.path.relpath(hiding[0], project)).as_posix() if hiding else None
+    if not hiding:
+        return None
+    to = hiding[0] if hiding[0].is_relative_to(project) else project / CLAUDE_FILES[0]
+    return {"by": Path(os.path.relpath(hiding[0], project)).as_posix(),
+            "add": "@" + Path(os.path.relpath(project / AGENTS, to.parent)).as_posix(), "to": to.relative_to(project).as_posix()}
 
 
 def wiki_name(project: Path, wanted: str | None) -> str:
     """The name of the wiki's folder: the one that is there, or the wanted one when that is free."""
-    ours = sorted(path.parent.name for path in project.glob("*/wiki.py")
-                  if MARK in path.read_text(encoding="utf-8", errors="replace"))
+    ours = sorted({path.parent.name for file, mark in MARKS.items() for path in project.glob(f"*/{file}")
+                   if path.is_file() and mark in path.read_text(encoding="utf-8", errors="replace")})
     if wanted is None and len(ours) > 1:
         raise Refused(f"this project has more than one wiki: {', '.join(ours)}. Name the one to use with --name")
     name = wanted or (ours[0] if ours else "wiki")
@@ -87,35 +105,77 @@ def wiki_name(project: Path, wanted: str | None) -> str:
     if ours:
         raise Refused(f"the wiki of this project is in {ours[0]}/. To give it another name, rename that folder first")
     folder = project / name
-    if os.path.lexists(folder) and not (folder.is_dir() and not any(folder.iterdir())):
+    if os.path.lexists(folder) and not (folder.is_dir() and {path.name for path in folder.iterdir()} <= {".gitignore"}):
         raise Refused(f"{name} is there already and is not a wiki of this skill: choose another name with --name")
     return name
 
 
+def place_in_repository(project: Path) -> str | None:
+    """The project's folder in its git repository, as `app/`; empty for the repository itself, None when there is none."""
+    if not any((folder / ".git").exists() for folder in (project, *project.parents)):
+        return None
+    done, answer = run_git(project, "rev-parse", "--show-prefix")
+    if not done:
+        raise Refused(f"git has to say what it would show, and it does not answer here: {answer}")
+    return answer
+
+
+def is_tracked(project: Path) -> bool:
+    """Whether git tracks AGENTS.md, also under a name in another case (one file on macOS) or as the file that a link leads to.
+    When git complains, its complaint counts as a yes."""
+    names = (f":(icase){AGENTS}", f":(literal){(project / AGENTS).resolve()}")
+    return any(run_git(project, "ls-files", "--", name)[1] for name in names)
+
+
+def hide_agents_file(project: Path, place: str) -> list[str] | None:
+    """Keep an untracked AGENTS.md out of git: the line in info/exclude that does it, if it needs one. None when it cannot
+    be done, and then info/exclude is as it was."""
+    def hidden() -> bool:
+        return run_git(project, "check-ignore", "-q", AGENTS)[0]
+
+    line = "/" + re.sub(r"[\\*?[\]]", r"\\\g<0>", place + AGENTS)  # git reads a line as a pattern
+    exclude = project / run_git(project, "rev-parse", "--git-path", "info/exclude")[1]
+    before = exclude.read_bytes() if exclude.is_file() else None
+    text = before or b""
+    if hidden():
+        return [line] if line.encode("utf-8") in text.splitlines() else []
+    try:
+        exclude.parent.mkdir(exist_ok=True)
+        exclude.write_bytes(text + (b"" if not text or text.endswith(b"\n") else b"\n") + line.encode("utf-8") + b"\n")
+    except OSError:
+        return None
+    if hidden():
+        return [line]
+    if before is None:  # a .gitignore of the project takes the file back in
+        exclude.unlink()
+    else:
+        exclude.write_bytes(before)
+    return None
+
+
 def set_up(project: Path, wanted: str | None, local: bool) -> dict:
     name = wiki_name(project, wanted)
-    prefix = git(project, "rev-parse", "--show-prefix")
-    exclude, lines = None, []
-    if prefix is not None:
-        exclude = Path(git(project, "rev-parse", "--path-format=absolute", "--git-common-dir"), "info", "exclude")
-        lines = exclude.read_text(encoding="utf-8").splitlines() if exclude.is_file() else []
-    local = local or f"/{prefix}{name}/" in lines
-    if local and git(project, "ls-files", "--", name):
-        raise Refused(f"git tracks {name}/, so it cannot be local. Take it out of git first, or leave out --local")
-    left_out = local and bool(git(project, "ls-files", "--", AGENTS))
+    ignore = project / name / ".gitignore"
+    local = local or (ignore.is_file() and ignore.read_bytes().split() == HIDE_ALL.split())
+    if not (project / AGENTS).resolve().is_relative_to(project):
+        raise Refused(f"{AGENTS} is a link to a file outside the project, and the block fits this project only. "
+                      f"Give the project an {AGENTS} of its own first")
+    place = place_in_repository(project) if local else None
+    if place is not None and run_git(project, "ls-files", "--", f":(literal){name}")[1]:
+        raise Refused(f"git tracks files in {name}/, so the wiki cannot stay on this computer only. Take them out of git first, "
+                      f"or share the wiki: without --local, and without {name}/.gitignore")
 
-    files = {}
-    if not left_out:
-        path = project / AGENTS
-        block = (TEMPLATE / "agents-block.md").read_text(encoding="utf-8").strip().replace("{wiki}", name)
-        try:
-            text = path.read_bytes().decode("utf-8") if path.is_file() else ""
-        except UnicodeDecodeError:
-            raise Refused(f"{AGENTS} is not UTF-8 text") from None
-        files[AGENTS] = put_block(text, block).encode("utf-8")
+    left_out, excluded = place is not None and is_tracked(project), []
+    agents_text = b"" if left_out else with_block(project / AGENTS, name)
+    if place is not None and not left_out:
+        excluded = hide_agents_file(project, place)
+        left_out = excluded is None
+
+    # In this order, so that a run that is stopped leaves neither a visible page nor a block without its script.
+    files = {f"{name}/.gitignore": HIDE_ALL} if local else {}
     files[f"{name}/wiki.py"] = (TEMPLATE / "wiki.py").read_bytes()
-    excluded = [f"/{prefix}{name}/", *([] if left_out else [f"/{prefix}{AGENTS}"])] if local and exclude else []
-
+    if not left_out:
+        files[AGENTS] = agents_text
     report = {"created": [], "updated": [], "unchanged": []}
     for file, content in files.items():
         path = project / file
@@ -124,18 +184,15 @@ def set_up(project: Path, wanted: str | None, local: bool) -> dict:
         if before != content:
             path.parent.mkdir(exist_ok=True)
             path.write_bytes(content)
-    missing = [line for line in excluded if line not in lines]
-    if missing:
-        exclude.parent.mkdir(exist_ok=True)
-        exclude.write_text("".join(f"{line}\n" for line in [*lines, *missing]), encoding="utf-8")
-    return {**report, "excluded": excluded, "hidden_from_claude": hidden_from_claude(project, Path.home()), "block_left_out": left_out}
+    return {**{kind: sorted(names) for kind, names in report.items()}, "local": local, "excluded": excluded or [],
+            "block_left_out": left_out, "hidden_from_claude": None if left_out else hidden_from_claude(project, Path.home())}
 
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="setup.py", description="Put a wiki for coding agents into a project, or bring it up to date.")
     parser.add_argument("project", type=Path)
     parser.add_argument("--name", help="the wiki's folder, for the first run (default: wiki)")
-    parser.add_argument("--local", action="store_true", help="keep the wiki out of git")
+    parser.add_argument("--local", action="store_true", help="keep the wiki on this computer, out of git")
     args = parser.parse_args(argv)
     if not args.project.is_dir():
         parser.error(f"no folder {args.project}")
@@ -143,7 +200,7 @@ def main(argv: list[str]) -> int:
         parser.error("--name takes the name of one folder: letters, digits, dots, dashes and underscores")
     try:
         report = set_up(args.project.resolve(), args.name, args.local)
-    except Refused as reason:
+    except (Refused, OSError) as reason:
         print(reason, file=sys.stderr)
         return 1
     print(json.dumps(report, indent=1, ensure_ascii=False))

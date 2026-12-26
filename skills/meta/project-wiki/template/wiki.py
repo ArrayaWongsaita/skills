@@ -1,4 +1,6 @@
-#!/usr/bin/env python3
+# flake8: noqa
+# fmt: off
+# type: ignore
 """Written by the project-wiki skill. Do not edit this copy: the skill replaces it on update.
 
 The wiki keeps what the code cannot tell you, one page per part of the project. This script knows which page is about

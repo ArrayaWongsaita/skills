@@ -46,16 +46,17 @@ Questions
 
 ## 4. After the answer
 
-1. Run `python3 <skill>/scripts/setup.py <project>`, with `--local` when the user wants the wiki on this computer only, and with `--name agent-wiki` when the project already has another `wiki` folder. It prints a report:
+1. Run `python3 <skill>/scripts/setup.py <project>`, with `--local` when the user wants the wiki on this computer only. Add `--name agent-wiki` when the project already has another `wiki` folder, or is a Python package that is built from its root: setuptools takes `wiki/` for a second package. It prints a report:
 
    | In the report | What to do |
    |---|---|
-   | `created`, `updated` | Nothing. `AGENTS.md` got the block; its other text is as it was |
-   | `hidden_from_claude` | With the user's yes, add the line `@AGENTS.md` to the file it names. When that file is above the project, make a `CLAUDE.md` in the project that holds only this line. Never make a `CLAUDE.local.md` |
-   | `excluded` | The lines that keep the wiki out of git, in `.git/info/exclude`. To share the wiki later, delete them and run `setup.py` again |
-   | `block_left_out` | Git tracks `AGENTS.md`, so a local wiki is not mentioned there and no agent will look for it. Ask the user: share the wiki after all, or tell each agent about it themselves |
+   | `created`, `updated`, `unchanged` | Nothing. `AGENTS.md` got the block; its other text is as it was |
+   | `local` | True when git does not see the wiki, because its `.gitignore` holds `*`. To share it later, delete that file and the line in `excluded`, and run `setup.py` again |
+   | `excluded` | The line in `.git/info/exclude` that keeps a new `AGENTS.md` out of git |
+   | `block_left_out` | Git would show a change of `AGENTS.md`, so the block of a local wiki is not in it and no agent will look for the wiki. Ask the user: share the wiki after all, or tell each agent about it themselves. The rules for every task would show there too, so write them only when the user says yes to that |
+   | `hidden_from_claude` | Claude Code does not read `AGENTS.md`, because of the file in `by`. With the user's yes, put the line in `add` into the file in `to`, and make that file when it is not there. When the wiki is local, say first that git will show this change. Never make a `CLAUDE.local.md` |
 
-   When it refuses, it says why and has written nothing.
+   When it stops, it says why. Solve that, and run it again.
 2. Write the rules in `AGENTS.md`, outside the block.
 3. Write the pages as `pages.md` says. Compare each with its files, then run `python3 wiki/wiki.py checked <page>`.
 4. Run `python3 wiki/wiki.py check` until it prints `ok`.

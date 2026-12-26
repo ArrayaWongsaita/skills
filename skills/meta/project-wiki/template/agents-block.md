@@ -1,4 +1,5 @@
 <!-- BEGIN:project-wiki (written by the project-wiki skill; edit outside this block) -->
+
 ## Project wiki
 
 `{wiki}/` keeps what the code cannot tell you: rules, decisions with their reasons, and what went wrong before.
@@ -9,4 +10,5 @@
 - **Add a line only** for what the next agent would get wrong after reading the code: a rule from the user, a decision and its reason, an attempt that failed. Most tasks add nothing.
 - **Never in the wiki:** work status, secrets, what the code or a document already says, or a reason nobody gave you: write "reason not known" instead.
 - Project knowledge goes here, not in your private memory: other agents cannot read that.
+
 <!-- END:project-wiki -->
