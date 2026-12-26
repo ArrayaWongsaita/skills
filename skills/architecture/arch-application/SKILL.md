@@ -269,11 +269,23 @@ export function pretendedCards() {
 The use case saves the intent. What goes on with the stored sale is a `.step`: it gets the sale and not its id, so there is nothing to look up and nothing to refuse that cannot happen. The use case calls it at once, and a job calls it again for each sale that was left open:
 
 ```typescript
+// application/finish-open-sales.use-case.ts
+import { forEachInTurn } from "#shared/jobs";
+import { finishSale } from "./finish-sale.step";
+import type { TicketsNeeds } from "./tickets.ports";
+
+export async function finishOpenSales(needs: TicketsNeeds): Promise<void> {
+  await forEachInTurn(await needs.sales.unfinishedSales(), (sale) => finishSale(sale, needs));
+}
+```
+
+The door has one line for each use case, also for a job, and under the same name: so the name among the routes or the jobs leads to the file.
+
+```typescript
 // tickets.public-api.ts
 import { publishEvents } from "#shared/events";
-import { forEachInTurn } from "#shared/jobs";
 import { buySeat, type BuySeatRequest } from "./application/buy-seat.use-case";
-import { finishSale } from "./application/finish-sale.step";
+import { finishOpenSales } from "./application/finish-open-sales.use-case";
 import type { TicketsNeeds } from "./application/tickets.ports";
 
 export type Tickets = ReturnType<typeof createTickets>;
@@ -281,13 +293,11 @@ export type Tickets = ReturnType<typeof createTickets>;
 export function createTickets(needs: TicketsNeeds) {
   return {
     buySeat: (request: BuySeatRequest) => buySeat(request, needs),
-    finishOpenSales: async () => forEachInTurn(await needs.sales.unfinishedSales(), (sale) => finishSale(sale, needs)),
+    finishOpenSales: () => finishOpenSales(needs),
     publishEvents: () => publishEvents(needs.sales, needs.listeners),
   };
 }
 ```
-
-A function of the door has the name of its use case, so the name among the routes leads to the file. A job has one function there, and nothing else that only the job needs.
 
 `seatReserved` goes on with the sale that an earlier try left, so `buySeat` can be asked again after any breakdown, and twice at once. A sale that is already paid gives its first answer here, because the box office has no rule against asking twice. When the task has one, such as once per customer or not enrolled yet, the domain refuses a finished one with that reason, with its id and receipt in the details, and only an unfinished one goes on.
 
@@ -297,7 +307,7 @@ After a decline, asking `buySeat` again is a new purchase. Say so in the report.
 
 A sale without an answer holds its seat until someone asks again, and the buyer may never do that. So a job of the host calls `finishOpenSales`, which goes on with every sale that the store lists as unfinished; one that fails does not hold up the others. It calls `finishSale` and never `buySeat`: when the sale was declined a moment ago, that would start a new one and charge a buyer who did not ask.
 
-**What the answer does not need, only the job does.** A buyer who gives a seat back is owed the money: the request saves that and answers, and the step that pays it back is called by the job alone. Tried in the request as well, a breakdown there answers 500 for something that is stored.
+**What the answer does not need, only the job does.** A buyer who gives a seat back is owed the money: the request saves that and answers, and only the job pays it back. Tried in the request as well, a breakdown there answers 500 for something that is stored.
 
 What time ends by itself, such as a copy that is kept until noon, needs a job too, but no request may depend on it: every decision first brings what it found up to date (`arch-domain`, section 3). The job is for the case that nobody asks, so that the next one in line hears of it. It is one use case, which lists what is due and calls `change` for each with a decision that does only this: `await forEachInTurn(await copies.keptUntil(now), (copy) => copies.change(copy, (found) => keepEnded(found, now)))`. A list that shows such a thing gives what the port found to the same function, and counts afterwards. Otherwise it says that a copy is left, and the next request is refused.
 
