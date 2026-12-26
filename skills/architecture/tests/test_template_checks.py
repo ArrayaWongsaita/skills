@@ -179,7 +179,7 @@ IMPORTS = {
     "domain uses the HTTP helpers": (
         f"{ORDERING}/domain/i.rule.ts", USES.format("textFrom", "#shared/http"), "domain-knows-only-domain"),
     "domain tells an event": (
-        f"{ORDERING}/domain/j.rule.ts", USES.format("tell", "#shared/events"), "domain-knows-only-domain"),
+        f"{ORDERING}/domain/j.rule.ts", USES.format("publishEvents", "#shared/events"), "domain-knows-only-domain"),
     "domain does the work of a job": (
         f"{ORDERING}/domain/k.rule.ts", USES.format("forEachInTurn", "#shared/jobs"), "domain-knows-only-domain"),
     "a rule uses an example of the tests": (
@@ -267,7 +267,7 @@ ALLOWED_IMPORTS = {
     f"{ORDERING}/application/job.use-case.ts": USES.format("forEachInTurn", "#shared/jobs"),
     f"{ORDERING}/application/finish.step.ts": USES.format("accept", "#shared/result"),
     f"{ORDERING}/application/start.use-case.ts": USES.format("used", "./finish.step"),
-    f"{ORDERING}/application/event.use-case.ts": USES.format("tell", "#shared/events"),
+    f"{ORDERING}/application/event.use-case.ts": USES.format("publishEvents", "#shared/events"),
     f"{ORDERING}/domain/probe.rule.spec.ts": """import { randomUUID } from "node:crypto";
 import { inMemoryOrders } from "../infrastructure/in-memory/orders.adapter";
 

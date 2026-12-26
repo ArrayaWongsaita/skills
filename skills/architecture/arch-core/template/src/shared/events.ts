@@ -15,7 +15,7 @@ export type Outbox<Event> = {
 };
 export type StoredEvent<Event> = { readonly position: number; readonly event: Event };
 
-/** Sends every event that waits. One that fails stays, and so do all later ones. */
+/** Sends every event that waits. One that fails or is refused stays, and so do all later ones: it goes out again. */
 export async function publishEvents<Event extends Named>(outbox: Outbox<Event>, listeners: ListenersOf<Event>): Promise<void> {
   for (const stored of await outbox.unpublishedEvents()) {
     await tell(listeners, stored.event);
@@ -23,8 +23,8 @@ export async function publishEvents<Event extends Named>(outbox: Outbox<Event>, 
   }
 }
 
-/** Throws when a listener answers with a refusal, so that the event stays and goes out again. `Promise.all` gives several answers. */
-export async function tell<Event extends Named>(listeners: ListenersOf<Event>, event: Event): Promise<void> {
+/** With `Promise.all` a line of the host gives several answers. */
+async function tell<Event extends Named>(listeners: ListenersOf<Event>, event: Event): Promise<void> {
   const listener = listeners[event.name as Event["name"]] as (event: Event) => Promise<unknown>;
   for (const answer of [await listener(event)].flat()) {
     if (isRefusal(answer)) throw new Error(`${event.name} was refused: ${answer.reason}`);

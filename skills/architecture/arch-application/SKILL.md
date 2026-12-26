@@ -343,7 +343,7 @@ const tickets = createTickets({
 ```
 
 - The receiver remembers the reference together with its change. The same reference again is accepted and changes nothing, because an event can come twice.
-- The line hands the event on and returns the answer; what to do with it is for the receiver. `tell` throws when the answer is a refusal, so the event stays and goes out again.
+- The line hands the event on and returns the answer; what to do with it is for the receiver. After an answer that is a refusal the event stays, and goes out again.
 - Two receivers of one event stand in one line, with `Promise.all([…, …])`. When one of them fails, both get the event again.
 
 ## 6. Tests and the report
