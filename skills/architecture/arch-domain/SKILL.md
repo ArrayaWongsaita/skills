@@ -55,6 +55,7 @@ function isSellable(count: number): boolean {
 
 - Every number has a most, also when the task names none. Above 9,007,199,254,740,991 whole numbers are no longer exact, so choose a most that keeps every sum and product far below it.
 - Rules and entities use `SeatCount`, never `number`, for what came from outside. A plain number then does not compile.
+- One unit has one type: `Satang` for a price, a fee and what is paid back, in `src/shared/` when several modules use it. With a type for each use, the code casts one into the other.
 - Arithmetic gives a plain number again. The function that calculates stands in the file that owns the type of the result, and knows only the arithmetic, such as `halfOf(price)`. When half goes back is said by a rule, with its limit. When the result has a limit, as 5 + 5 seats has, it goes through `…From` again, as in `seatsTogether`. When it has none, such as a total or a fee, the function casts it: the mosts of its parts keep it exact, and a refusal that can never come is one more line to think about.
 - A text that a person writes, such as a name or a reason, is checked the same way: not blank, and not longer than a most. An `Identifier` needs no check: one that does not exist is not found.
 - One function in the domain turns the whole request into values or refuses, as `seatsHeld` does below.
