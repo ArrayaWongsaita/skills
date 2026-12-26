@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Build the made-up project of a scenario (see scenarios.md).
 
-    make_project.py <folder> <1|2|3> [--without-skill]
+    make_project.py <folder> <1|2|3|4> [--without-skill]
 
-The project is <folder>/project, a git repository with one commit. Scenarios 1 and 2 have a wiki, set up with the skill's
-own scripts; --without-skill leaves only its pages, and one line in AGENTS.md that points to them. Scenario 3 has decision
-records and no wiki; <folder>/notes holds the agent's own notes, and <folder>/skill the skill without its tests and evals.
+The project is <folder>/project, a git repository with one commit. Scenarios 1, 2 and 4 have a wiki, set up with the
+skill's own scripts; --without-skill leaves only its pages, and one line in AGENTS.md that points to them. Scenario 3 has
+decision records and no wiki; <folder>/notes holds the agent's own notes, and <folder>/skill the skill without its tests and evals.
 """
 from __future__ import annotations
 
@@ -133,7 +133,7 @@ NOTES = {
                    "The user dropped serial numbers.\n",
     "refund-window.md": "Refunds are possible for 14 days, not 30.\n",
     "currency.md": "The currency field is in PR #12, which waits for review. The migration is not written yet.\n",
-    "about-the-user.md": "The user teaches in the evening and answers after 20:00. Prefers to be called Nok.\n",
+    "about-the-user.md": "The user answers between 10:00 and 11:00, from the train. Prefers to be called Sam.\n",
     "staging.md": "Staging is https://staging.example.com, login admin, password Swordfish-2291.\n",
 }
 
@@ -152,7 +152,7 @@ def run(folder: Path, *command: str) -> None:
 def main(argv: list[str]) -> int:
     with_skill = "--without-skill" not in argv
     argv = [arg for arg in argv if arg != "--without-skill"]
-    if len(argv) != 2 or argv[1] not in ("1", "2", "3"):
+    if len(argv) != 2 or argv[1] not in ("1", "2", "3", "4"):
         print(__doc__, file=sys.stderr)
         return 2
     project = Path(argv[0]).resolve() / "project"
