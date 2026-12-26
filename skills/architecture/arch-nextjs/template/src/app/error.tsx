@@ -1,7 +1,7 @@
 "use client";
 
 import { Notice } from "#shared/blocks/notice";
-import { SENTENCES } from "#shared/form/sentences";
+import { SENTENCES } from "#shared/form/language";
 import { Button } from "#shared/ui/button";
 
 export default function ErrorPage({ retry }: { retry: () => void }) {

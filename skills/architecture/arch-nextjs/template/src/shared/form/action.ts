@@ -2,7 +2,7 @@ import "server-only";
 import type { z } from "zod";
 import { isMissing } from "#shared/words";
 import { refusedBySchema, refusedWith, type FormAnswer } from "./form-answer";
-import { SENTENCES } from "./sentences";
+import { SENTENCES } from "./language";
 
 type Action<Schema extends z.ZodType> = (values: z.input<Schema>) => Promise<FormAnswer>;
 

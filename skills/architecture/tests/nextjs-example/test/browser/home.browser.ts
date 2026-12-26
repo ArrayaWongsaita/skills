@@ -34,3 +34,11 @@ test("the navigation says where one is, also on a page below and after Back", as
   await page.goto("/equipment/drill");
   await expect(here).toHaveText("Equipment");
 });
+
+test("the navigation says who is signed in", async ({ page }) => {
+  await page.goto("/equipment");
+  await expect(page.locator("nav")).not.toContainText("ann");
+  await signedInAs(page, "ann");
+  await page.reload();
+  await expect(page.locator("nav")).toContainText("ann");
+});

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { MainNav } from "#shared/blocks/main-nav";
 import { PageFrame } from "#shared/blocks/page-frame";
+import { LOCALE } from "#shared/form/language";
+import { WhoIsHere } from "./who-is-here";
 import "./globals.css";
 
 export const metadata: Metadata = { title: "Lending desk" };
@@ -13,9 +15,13 @@ const LINKS = [
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang={LOCALE}>
       <body>
-        <MainNav links={LINKS} />
+        <MainNav links={LINKS}>
+          <Suspense>
+            <WhoIsHere />
+          </Suspense>
+        </MainNav>
         <PageFrame>{children}</PageFrame>
       </body>
     </html>

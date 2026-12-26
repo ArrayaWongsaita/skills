@@ -17,7 +17,7 @@ type EquipmentFormProps = {
   readonly saveLabel: string;
 };
 
-const NOTHING_YET: EquipmentFields = { name: "", kind: "", dailyFee: "", note: "" };
+const NOTHING_YET: EquipmentFields = { name: "", kind: "", dailyFeeSatang: "", note: "" };
 
 export function EquipmentForm({ startValues = NOTHING_YET, saveAction, saveLabel }: EquipmentFormProps) {
   const form = useActionForm(equipmentSchema, { startValues, action: saveAction });
@@ -25,7 +25,7 @@ export function EquipmentForm({ startValues = NOTHING_YET, saveAction, saveLabel
     <Form form={form}>
       <TextField form={form} name="name" label="Name" />
       <SelectField form={form} name="kind" label="Kind" options={KINDS} />
-      <TextField form={form} name="dailyFee" label="Fee for a day (baht)" />
+      <TextField form={form} name="dailyFeeSatang" label="Fee for a day (baht)" />
       <TextAreaField form={form} name="note" label="Note" hint="What a borrower has to know." />
       <SubmitButton form={form}>{saveLabel}</SubmitButton>
     </Form>

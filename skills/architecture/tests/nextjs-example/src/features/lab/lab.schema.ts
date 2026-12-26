@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { wholeNumber } from "#shared/form/typed";
 
-const part = z.object({ name: z.string().min(1, "Name it"), count: z.string().regex(/^\d+$/, "A whole number").transform(Number) });
+const part = z.object({ name: z.string().min(1, "Name it"), count: wholeNumber });
 
 /** What no field can show stands above the button: what is wrong with the ticket, and the rule about all parts together. */
 export const partsSchema = z

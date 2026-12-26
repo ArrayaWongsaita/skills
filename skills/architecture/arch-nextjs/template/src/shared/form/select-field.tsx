@@ -3,7 +3,7 @@
 import type { FieldValues } from "react-hook-form";
 import { NativeSelect, NativeSelectOption } from "#shared/ui/native-select";
 import { FormField } from "./form-field";
-import { SENTENCES } from "./sentences";
+import { SENTENCES } from "./language";
 import type { FieldProps } from "./use-field";
 
 type SelectFieldProps<Values extends FieldValues> = FieldProps<Values> & {

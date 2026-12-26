@@ -79,9 +79,10 @@ test("retired equipment has no form", async ({ page }) => {
   await expect(whatIsSeen(page).field("Purpose")).toHaveCount(0);
 });
 
-test("equipment that is not there is a page that is not found", async ({ page }) => {
+test("equipment that is not there: a sentence, and the navigation stays", async ({ page }) => {
   await page.goto("/equipment/nothing-like-this");
-  await expect(whatIsSeen(page).text("This page could not be found.")).toBeVisible();
+  await expect(whatIsSeen(page).text("There is nothing at this address")).toBeVisible();
+  await expect(whatIsSeen(page).link("Equipment")).toBeVisible();
 });
 
 test("nobody signed in: a sentence instead of loans, and no form", async ({ page }) => {

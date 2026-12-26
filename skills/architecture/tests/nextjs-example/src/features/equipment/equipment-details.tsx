@@ -4,6 +4,7 @@ import { Fact, Facts } from "#shared/blocks/facts";
 import { FormDialog } from "#shared/blocks/form-dialog";
 import { Money } from "#shared/blocks/money";
 import { PageHeader } from "#shared/blocks/page-header";
+import { bahtFromSatang } from "#shared/form/typed";
 import { Button } from "#shared/ui/button";
 import { Skeleton } from "#shared/ui/skeleton";
 import { ChangeEquipmentForm } from "./equipment-form";
@@ -19,7 +20,7 @@ export async function EquipmentDetails({ equipmentId, children }: { equipmentId:
     <>
       <PageHeader title={name}>
         <FormDialog trigger={<Button variant="outline">Change</Button>} title="Change equipment">
-          <ChangeEquipmentForm equipmentId={equipmentId} name={name} kind={kind} note={note} dailyFee={String(dailyFeeSatang / 100)} />
+          <ChangeEquipmentForm equipmentId={equipmentId} name={name} kind={kind} note={note} dailyFeeSatang={bahtFromSatang(dailyFeeSatang)} />
         </FormDialog>
         {status === "offered" && (
           <ConfirmDialog trigger={<Button variant="destructive">Retire</Button>} title={`Retire ${name}?`} confirmLabel="Retire" confirmAction={retireEquipment.bind(null, { equipmentId })}>

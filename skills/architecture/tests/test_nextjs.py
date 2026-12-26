@@ -28,12 +28,12 @@ API_REFERENCE = "references/in-front-of-an-api.md"
 TESTS = Path(__file__).parent
 PACKAGES = TESTS / "nextjs-project"
 EXAMPLE = TESTS / "nextjs-example"
-# Text between tags, and a text in quotes that begins with a capital letter. In the shared parts that is something a person reads.
+# Text between tags, a text in quotes that begins with a capital letter, and a language such as "en-GB". In the shared parts a person reads that.
 WHAT_A_PERSON_READS = """
 const ts = require("typescript"), { readFileSync } = require("node:fs");
 for (const file of process.argv.slice(1)) {
   const visit = (node) => {
-    if ((ts.isJsxText(node) && /\\p{L}/u.test(node.text)) || (ts.isStringLiteral(node) && /^\\p{Lu}/u.test(node.text))) console.log(`${file.split("/").at(-1)}: ${node.text.trim()}`);
+    if ((ts.isJsxText(node) && /\\p{L}/u.test(node.text)) || (ts.isStringLiteral(node) && /^(\\p{Lu}(?!\\p{Lu})|[a-z]{2}-[A-Z]{2}$)/u.test(node.text))) console.log(`${file.split("/").at(-1)}: ${node.text.trim()}`);
     ts.forEachChild(node, visit);
   };
   visit(ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
@@ -135,7 +135,7 @@ def new_project(tmp_path_factory):
 @pytest.fixture(scope="session")
 def lending_desk(tmp_path_factory):
     root = make_lending_desk(tmp_path_factory.mktemp("lending-desk") / "project")
-    write(root, ours("test", "nextjs-form.spec.ts", "nextjs-door.spec.ts", "nextjs-api.spec.ts", "nextjs-other-program.ts") | dict(blocks(API_REFERENCE)[1:2]))
+    write(root, ours("test", "nextjs-form.spec.ts", "nextjs-typed.spec.ts", "nextjs-door.spec.ts", "nextjs-api.spec.ts", "nextjs-other-program.ts") | dict(blocks(API_REFERENCE)[1:2]))
     return root
 
 
@@ -191,14 +191,14 @@ def test_the_connect_commands_bring_the_parts_and_the_scripts_of_these_tests(tmp
         assert written and {names.get(name, name): does for name, does in written.items()}.items() <= ours.items()
 
 
-def test_what_the_parts_say_by_themselves_stands_in_one_file():
+def test_the_language_of_an_app_stands_in_one_file():
     """An app in another language changes this file, and scaffold.py still brings all the others up to date."""
     src = SKILL / "template/src"
-    parts = [src / "app/error.tsx", *sorted((src / "shared/blocks").iterdir()), *sorted((src / "shared/form").iterdir())]
+    parts = [src / "app/error.tsx", src / "app/not-found.tsx", *sorted((src / "shared/blocks").iterdir()), *sorted((src / "shared/form").iterdir())]
     code, out = run(PACKAGES, "node", "-e", WHAT_A_PERSON_READS, *map(str, parts))
     assert code == 0, out
     said = [line.split(": ", 1) for line in out.splitlines()]
-    assert said and {file for file, _ in said} == {"sentences.ts"}, out
+    assert said and {file for file, _ in said} == {"language.ts"}, out
 
 
 def written_since_git_add(root):

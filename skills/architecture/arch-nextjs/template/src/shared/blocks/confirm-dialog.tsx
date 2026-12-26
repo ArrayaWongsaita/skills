@@ -3,7 +3,7 @@
 import { useState, useTransition, type ReactNode } from "react";
 import { answerOf } from "#shared/form/answer-of";
 import { messageOf, type FormAnswer } from "#shared/form/form-answer";
-import { SENTENCES } from "#shared/form/sentences";
+import { SENTENCES } from "#shared/form/language";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "#shared/ui/alert-dialog";
 import { Button } from "#shared/ui/button";
 import { FieldError } from "#shared/ui/field";

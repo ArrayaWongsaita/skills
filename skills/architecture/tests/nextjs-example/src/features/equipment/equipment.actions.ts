@@ -12,7 +12,7 @@ const ADD_REFUSALS: RefusalWords<EquipmentModule["addEquipment"], EquipmentField
   "name-is-too-long": { field: "name", says: "At most 60 letters" },
   "name-is-taken": { field: "name", says: "Another piece of equipment has this name" },
   "kind-is-unknown": { field: "kind", says: "Choose a kind" },
-  "fee-is-invalid": { field: "dailyFee", says: "Between 1 and 10,000 baht" },
+  "fee-is-invalid": { field: "dailyFeeSatang", says: "Between 1 and 10,000 baht" },
 };
 const CHANGE_REFUSALS: RefusalWords<EquipmentModule["changeEquipment"], EquipmentFields> = {
   ...ADD_REFUSALS,
@@ -23,15 +23,15 @@ const RETIRE_REFUSALS: RefusalWords<EquipmentModule["retireEquipment"]> = {
   "equipment-is-retired": { says: "Somebody has retired it already." },
 };
 
-export const addEquipment = signedInAction(equipmentSchema, async ({ dailyFee, ...asked }) => {
-  const added = await equipmentModule().addEquipment({ ...asked, dailyFeeSatang: dailyFee });
+export const addEquipment = signedInAction(equipmentSchema, async (asked) => {
+  const added = await equipmentModule().addEquipment(asked);
   if (isRejected(added)) return refusedWith(ADD_REFUSALS[added.reason]);
   updateTag("equipment");
   redirect(`/equipment/${added.value.equipmentId}`);
 });
 
-export const changeEquipment = signedInAction(changedEquipmentSchema, async ({ dailyFee, ...asked }) => {
-  const changed = await equipmentModule().changeEquipment({ ...asked, dailyFeeSatang: dailyFee });
+export const changeEquipment = signedInAction(changedEquipmentSchema, async (asked) => {
+  const changed = await equipmentModule().changeEquipment(asked);
   if (isRejected(changed)) return refusedWith(CHANGE_REFUSALS[changed.reason]);
   updateTag("equipment");
 });

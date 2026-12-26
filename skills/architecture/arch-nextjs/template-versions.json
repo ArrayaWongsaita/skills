@@ -3,7 +3,6 @@
   "84f301a8c2ac36cb390b9cdcbd495128794ba98e96a786c4ce66f0f17961cce9"
  ],
  "architecture/stacks/nextjs.json": [
-  "53bef3a4f0d20ed798f6411c6d7262c81906ef2a1dc94c0207e049613624f076",
   "1299671ec43b385e3c045bc59d457790cd17819cabf7f7f7c966d3a2284441bf"
  ],
  "components.json": [
@@ -25,14 +24,16 @@
   "327c9b518060964d998cf323fbf71e8b219c947904b282e5148a30e0f730adae"
  ],
  "src/app/error.tsx": [
-  "e119e16d2660362599790b8b62220fead1e1d25c1d0df15351f3705ad52467e8",
-  "9b756bf776b89242da6ed56e1d121cfdbd0fa5622c5b9c2be661ab51eaa651ce"
+  "de15a2ae5be4222e525a813e1d09fa799018d23122ee0371abf39b8f76d2d663"
  ],
  "src/app/globals.css": [
   "2963f68d3d7ca6864d217c98d326804eb8f8d0c76ef3e7be9bad17d5140087ec"
  ],
  "src/app/layout.tsx": [
-  "541460857425f83201eb23359b6b51239258dd9918af92940c3fe3b143a16ce2"
+  "258493ac6c6359da1cff5c17e01bcb7d053ace5fc5140bddd92f67e5861f1446"
+ ],
+ "src/app/not-found.tsx": [
+  "90f3c6a1cebfc607b39c3758a9abdb6756084dd4348296d0c44330997e0fdeb9"
  ],
  "src/app/page.tsx": [
   "d4e2c35bbef0751f3b179b0024d17da0b4af04d0908571a0d57efdf54a77c28b"
@@ -41,15 +42,19 @@
   "4dc26573bd08bd8432d9f483e9dfd59dd9a7bd2843e48d0542d94be3ecf083e2"
  ],
  "src/shared/blocks/action-button.tsx": [
-  "fbc1aedf88b073fb95f5b5c2624fadad8f10d180d7a9a6d36232619a0dfc0c37",
   "0e76b1571ac9e83e59d63b1c4b3ca0483d7b1ea056a49f6778a943c0002adb14"
  ],
  "src/shared/blocks/back-link.tsx": [
   "29671f12bc9790246586f8aae2372ef526109b306295d65746871fdd86a294d1"
  ],
+ "src/shared/blocks/choice-links.tsx": [
+  "b552d0a05821d3714e4550a03ad3a2743370ce31a8f30ec556721e59fbd45239"
+ ],
  "src/shared/blocks/confirm-dialog.tsx": [
-  "9ac7ed113c2e81c5aeece8feea6242925476020705731068f971c68ce7c125cd",
-  "f12409e246c2f5cc00c1a449d3658418fa8adf7220a998ea53a4c6312980055c"
+  "e0d8854b170b8aab2fcd3ab021cac3a2d8879fe001a22d1b007f67ad49427915"
+ ],
+ "src/shared/blocks/day.tsx": [
+  "4042cf16fa4ec0e65bb945884c1c271fc1e5cce60e5b0b23accd12c85024a021"
  ],
  "src/shared/blocks/empty-state.tsx": [
   "987058cb8b2f87631a4651b4c57a3b57c89d3b95a9759c6d3a0afab952f63a23"
@@ -61,7 +66,13 @@
   "39040fbd9d80b97eb10875daf0f26d62038a20ac1238149e39742dd3efdd2437"
  ],
  "src/shared/blocks/main-nav.tsx": [
-  "efdbbb7effa96e1aa8b0209ee275a16ed99cec00e2b4bb6ecba37d0515e64dca"
+  "28069bb7eaa64ac4803c581f606cc21602874a88d95447d98bde7f83b13a9f86"
+ ],
+ "src/shared/blocks/marked-link.tsx": [
+  "2f7b27d7b99fa2e8243b30ba2c442539b6bff52e4cb31a9a8640884eb56232d4"
+ ],
+ "src/shared/blocks/money.tsx": [
+  "e83f3213d461f6d486bd91719bc56bd6376d24bf395010dccdedc25086233460"
  ],
  "src/shared/blocks/notice.tsx": [
   "4a48ff4f74d59d0e16af7bf4654ae3e9cf68c8538bcf007d4d3dac8e5435379a"
@@ -82,36 +93,31 @@
   "bed6b8b5e94b9004363455e47368ae3dec8de2722ed9892f898c87bce0225720"
  ],
  "src/shared/form/action.ts": [
-  "07be1d4f4c6636db2d6f00407f15bd4808c10d15e467ba62816427ac71ba0f65",
-  "ec60f627996d133f5105f9786599468bed151c94d803cd37f20d4cd29864bf7b"
+  "08638e91575f86e67fc5c2e1580118599dee14a10a93f079b4e75c511634b2fc"
  ],
  "src/shared/form/after-saving.ts": [
   "508883ec1a2feeebcb4c312bb057423fd8985e93b59cf1fe6fa2c1d2df9031a5"
  ],
  "src/shared/form/answer-of.ts": [
-  "904f92b81d852711e9a51745c38d7eb8560c73acb3c973ffae2472a20e3fe874",
-  "60019188554b56aaef8a6b40a31ba7496a04914012a8a3108a64ef5f40cb4894"
+  "be6e2e12405c1d21695800663e6e721f8e621a91ee1d7c277bf7316c9a016181"
  ],
  "src/shared/form/checkbox-field.tsx": [
   "1ff9d982cf0f4c4ef07c120aea468b2300aca3f0e2d98d152e6f93cde6f3af68"
  ],
  "src/shared/form/form-answer.ts": [
-  "cdd48ed9388d3cc92b3c4767d0c97dd01c6ef7eeab8f6192bb8ae93b16cd0fc4",
   "19547da1c092110286dc5a71515e1da3ad1f3823a1d76026e28d58ef0bb9b393"
  ],
  "src/shared/form/form-field.tsx": [
   "051ad1bb1727956d83c6c1f3af19b2cdc051f253c1509e20fa7ce3769a5ef533"
  ],
  "src/shared/form/form.tsx": [
-  "1d8e51a0acbbd2675e30a4100100a8e16b9afce986070ef25e13d35f8a1152d0",
   "54a84b06f7ab065f53ce7ed0235bc5bf281d2ac3e28859458f89a521b4a9520b"
  ],
- "src/shared/form/select-field.tsx": [
-  "8dec0d24aec2da4bc19ff20316a1d7fd7320877877c22380f8ad2c300be9fa56",
-  "07c13a6fcf1d9e73276328c1ad6a6d89cb9be76e308cba3bf28d238a20f3bc53"
+ "src/shared/form/language.ts": [
+  "008f6e00257587777f9d30d9e0116de5d3df2f49b52ed55081bec9b2cb977249"
  ],
- "src/shared/form/sentences.ts": [
-  "a4c04e3000a6efd99ef317be648718ab49d71806410ccc49ddac73eb06cbe6b7"
+ "src/shared/form/select-field.tsx": [
+  "5403a245b0c316741da3d62150925280703512f4873192f7c4beb680cff0af01"
  ],
  "src/shared/form/submit-button.tsx": [
   "e6fd148561d28da27ed9abec85524bc95d82ed19bcee493603c1637420d0e998"
@@ -122,15 +128,16 @@
  "src/shared/form/text-field.tsx": [
   "b21f7900df0c2bef62b834aacab47fbb2344859259b7d01644ec13de8ac03cbf"
  ],
+ "src/shared/form/typed.ts": [
+  "a6726ab772ac5ea337291bcb686c086832ed99c091c93d33d31b0d86d54b3f7b"
+ ],
  "src/shared/form/use-action-form.ts": [
-  "94e973e50d2972072e1bdcdbc4c4fef4d456de261494179cefecc6b50611ddee",
   "c1dc42951a3e7066798b845649848bc242b758b908ead259b08ce0b8b351ae03"
  ],
  "src/shared/form/use-field.ts": [
   "1fff81dd011d882b57d6a5ba4763f4e9b2a4313901c470547d6dfacc76b5403f"
  ],
  "src/shared/nextjs-responses.ts": [
-  "6e164c165e3fa917c994b723db3bcacf41623d15c3fd73c4627787485eff27a4",
   "7a19a65444c67e0785c4f49cf8d7789639bbf9226c2fbac21bf05a03c43f2062"
  ],
  "test/browser/home.browser.ts": [
