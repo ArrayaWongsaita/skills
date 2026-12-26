@@ -1,0 +1,63 @@
+{
+  "name": "architecture-nextjs-tests",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "names": "node scripts/check-file-names.mjs",
+    "arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long",
+    "lint": "eslint src",
+    "leftovers": "node scripts/check-leftovers.mjs",
+    "faults": "node scripts/plant-faults.mjs",
+    "stacks": "node scripts/check-stacks.mjs",
+    "check": "pnpm run stacks && pnpm run typecheck && pnpm run names && pnpm run arch && pnpm run lint && pnpm run leftovers && pnpm run test",
+    "dev": "next dev",
+    "parts": "node scripts/parts.mjs",
+    "browser": "next build && playwright test",
+    "build:web": "next build",
+    "start:web": "next start",
+    "build": "esbuild src/hosts/nestjs-lending-start.host.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/lending-desk.js",
+    "start": "node dist/lending-desk.js"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "7.0.29",
+    "@nestjs/common": "12.7.6",
+    "@nestjs/core": "12.7.6",
+    "@nestjs/platform-node": "12.7.6",
+    "class-variance-authority": "0.7.1",
+    "cn": "0.5.2",
+    "lucide-react": "1.96.0",
+    "next": "16.5.3",
+    "radix-ui": "1.9.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-hook-form": "7.94.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "server-only": "0.0.1",
+    "shadcn": "4.24.1",
+    "tw-animate-css": "1.5.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "^26.6.11",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "babel-plugin-react-compiler": "1.0.0",
+    "dependency-cruiser": "^18.9.0",
+    "esbuild": "0.28.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

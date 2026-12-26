@@ -1,0 +1,18 @@
+{
+  "skill": "arch-nextjs",
+  "layer": "presentation",
+  "packages": ["next", "react", "react-dom", "react-hook-form", "@hookform/resolvers", "radix-ui", "lucide-react", "class-variance-authority", "cn", "server-only"],
+  "kinds": ["component"],
+  "ownFolders": {
+    "src": ["proxy", "instrumentation", "instrumentation-client"],
+    "src/app": ["page", "layout", "route", "loading", "error", "not-found", "[a-z0-9-]+"],
+    "src/features": ["[a-z0-9-]+", "queries", "actions", "schema", "labels"],
+    "src/shared/ui": ["[a-z0-9-]+"],
+    "src/shared/blocks": ["[a-z0-9-]+"],
+    "src/shared/form": ["[a-z0-9-]+"],
+    "src/api": ["api"]
+  },
+  "order": ["src/app", "src/features", "src/shared/blocks", "src/shared/form", "src/shared/ui"],
+  "apart": ["src/features"],
+  "checks": ["next typegen"]
+}

@@ -1,0 +1,119 @@
+{
+ "architecture/stacks/nextjs.json": [
+  "96b44da5da14af82495c0aa8dcc0e244fe168d33ce38cc584e553e5d850230ad"
+ ],
+ "components.json": [
+  "87199008f1bdebb33c07cf8484264e435f22f34a9d847b95d05e9ff4fcee74c9"
+ ],
+ "next.config.ts": [
+  "b4415f357885c5e9baaee05878f691a455e57fbfed515f9479996c82071e8b2d"
+ ],
+ "playwright.config.ts": [
+  "3ec3fce8b35bf31d08c6f30c035cceb5622046f370fd193940fa69f9c04f7e68"
+ ],
+ "postcss.config.mjs": [
+  "b783348d5618047d0f37e12acd15c5a2c5f02809d8711e0764c9cea52750346c"
+ ],
+ "src/app/error.tsx": [
+  "e119e16d2660362599790b8b62220fead1e1d25c1d0df15351f3705ad52467e8"
+ ],
+ "src/app/globals.css": [
+  "5f12a794b08c87cff60f1b246f7b8fb6d615b13c9e4f87d867056d20e31b9237"
+ ],
+ "src/app/layout.tsx": [
+  "541460857425f83201eb23359b6b51239258dd9918af92940c3fe3b143a16ce2"
+ ],
+ "src/app/page.tsx": [
+  "d4e2c35bbef0751f3b179b0024d17da0b4af04d0908571a0d57efdf54a77c28b"
+ ],
+ "src/app/web.d.ts": [
+  "4dc26573bd08bd8432d9f483e9dfd59dd9a7bd2843e48d0542d94be3ecf083e2"
+ ],
+ "src/shared/blocks/action-button.tsx": [
+  "fbc1aedf88b073fb95f5b5c2624fadad8f10d180d7a9a6d36232619a0dfc0c37"
+ ],
+ "src/shared/blocks/back-link.tsx": [
+  "ee844aa21e417167fa74dd4efb642b4d73758e0ffcc9dc54ac7fee6b091cbfa3"
+ ],
+ "src/shared/blocks/confirm-dialog.tsx": [
+  "9ac7ed113c2e81c5aeece8feea6242925476020705731068f971c68ce7c125cd"
+ ],
+ "src/shared/blocks/empty-state.tsx": [
+  "987058cb8b2f87631a4651b4c57a3b57c89d3b95a9759c6d3a0afab952f63a23"
+ ],
+ "src/shared/blocks/facts.tsx": [
+  "8fecaa3483cf115bd5285ec78790890a2a355bc2b8a690a0249be7e8d2d96a88"
+ ],
+ "src/shared/blocks/form-dialog.tsx": [
+  "39040fbd9d80b97eb10875daf0f26d62038a20ac1238149e39742dd3efdd2437"
+ ],
+ "src/shared/blocks/main-nav.tsx": [
+  "3ad1e4defc4bcb88cd983f3b775955abf88aa7753e00fff611e7c6a5f1184277"
+ ],
+ "src/shared/blocks/notice.tsx": [
+  "4a48ff4f74d59d0e16af7bf4654ae3e9cf68c8538bcf007d4d3dac8e5435379a"
+ ],
+ "src/shared/blocks/page-frame.tsx": [
+  "2b50dc75b6b4d577c988997b73aab1914028cf645b1afae6eeb2d3c9758c4762"
+ ],
+ "src/shared/blocks/page-header.tsx": [
+  "291590018161974556281edafc14ef8681f3493505bf162b0ed0630409562b14"
+ ],
+ "src/shared/blocks/section.tsx": [
+  "bd48ad338107d01ae51501d17238124a6db0e2d55e39f771e67adcf0ff731395"
+ ],
+ "src/shared/blocks/table-skeleton.tsx": [
+  "f43e06198d9bec176fd1c41dd870649a7852283e3b6eb8f2474fc5dae89ba8e3"
+ ],
+ "src/shared/blocks/use-open.ts": [
+  "bed6b8b5e94b9004363455e47368ae3dec8de2722ed9892f898c87bce0225720"
+ ],
+ "src/shared/form/action.ts": [
+  "07be1d4f4c6636db2d6f00407f15bd4808c10d15e467ba62816427ac71ba0f65"
+ ],
+ "src/shared/form/after-saving.ts": [
+  "508883ec1a2feeebcb4c312bb057423fd8985e93b59cf1fe6fa2c1d2df9031a5"
+ ],
+ "src/shared/form/answer-of.ts": [
+  "904f92b81d852711e9a51745c38d7eb8560c73acb3c973ffae2472a20e3fe874"
+ ],
+ "src/shared/form/checkbox-field.tsx": [
+  "1ff9d982cf0f4c4ef07c120aea468b2300aca3f0e2d98d152e6f93cde6f3af68"
+ ],
+ "src/shared/form/form-answer.ts": [
+  "cdd48ed9388d3cc92b3c4767d0c97dd01c6ef7eeab8f6192bb8ae93b16cd0fc4"
+ ],
+ "src/shared/form/form-field.tsx": [
+  "051ad1bb1727956d83c6c1f3af19b2cdc051f253c1509e20fa7ce3769a5ef533"
+ ],
+ "src/shared/form/form.tsx": [
+  "1d8e51a0acbbd2675e30a4100100a8e16b9afce986070ef25e13d35f8a1152d0"
+ ],
+ "src/shared/form/select-field.tsx": [
+  "8dec0d24aec2da4bc19ff20316a1d7fd7320877877c22380f8ad2c300be9fa56"
+ ],
+ "src/shared/form/submit-button.tsx": [
+  "e6fd148561d28da27ed9abec85524bc95d82ed19bcee493603c1637420d0e998"
+ ],
+ "src/shared/form/text-area-field.tsx": [
+  "bbbd066f82fd2d19676757953e58bdf7dac0a70fdfc05540ae68794b985eb464"
+ ],
+ "src/shared/form/text-field.tsx": [
+  "b21f7900df0c2bef62b834aacab47fbb2344859259b7d01644ec13de8ac03cbf"
+ ],
+ "src/shared/form/use-action-form.ts": [
+  "94e973e50d2972072e1bdcdbc4c4fef4d456de261494179cefecc6b50611ddee"
+ ],
+ "src/shared/form/use-field.ts": [
+  "1fff81dd011d882b57d6a5ba4763f4e9b2a4313901c470547d6dfacc76b5403f"
+ ],
+ "test/browser/home.browser.ts": [
+  "ca32d3a2a4f46bbcc1606e268bf547af6098177964539a75ebeb4fef78df6d71"
+ ],
+ "test/browser/person.ts": [
+  "826aebd5804e020a83af2adc4715bc85fa7f8064e4b17ebd333fc1829d3b08c7"
+ ],
+ "tsconfig.nextjs.json": [
+  "eb865dbe7a14762f7255be5d90c5098ac57b0229aa9336800c1ef868597bf480"
+ ]
+}

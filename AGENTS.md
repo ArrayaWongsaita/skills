@@ -34,8 +34,8 @@ uv run --no-project --python 3.12 --with pytest pytest skills/meta/cmd-delegate/
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/foreman/tests -q
 # project-wiki
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/project-wiki/tests -q
-# architecture (pnpm): run the pnpm lines first; the checks need all three node_modules. The PostgreSQL tests need Docker, and are skipped without it
-pnpm --dir skills/architecture/arch-core/template install --frozen-lockfile && pnpm --dir skills/architecture/tests/prisma-project install --frozen-lockfile && pnpm --dir skills/architecture/tests/nestjs-project install --frozen-lockfile
+# architecture (pnpm): run the pnpm line first; the checks need all four node_modules. The PostgreSQL tests need Docker and the browser tests need Chrome: they are skipped without it
+pnpm --dir skills/architecture/arch-core/template install --frozen-lockfile && pnpm --dir skills/architecture/tests/prisma-project install --frozen-lockfile && pnpm --dir skills/architecture/tests/nestjs-project install --frozen-lockfile && pnpm --dir skills/architecture/tests/nextjs-project install --frozen-lockfile
 uv run --no-project --python 3.12 --with pytest pytest skills/architecture/tests -q
 ```
 
