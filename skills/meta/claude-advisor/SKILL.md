@@ -52,8 +52,8 @@ QUESTION
 | Verdict | What you do |
 |---|---|
 | `go` | Go on |
-| `change` | Make the changes and run the check named with each point. After `done`, ask `done` once more, then go on whatever it says |
-| `stop` | Change nothing more and ask the user. If nobody is there, end your turn and say why |
+| `change` | Make the changes and run the check named with each point. After `done`, ask `done` once more. If that second answer is `change` again, make the changes, list what is left in your report, and do not ask a third time |
+| `stop` | Change nothing more and ask the user. If nobody is there, end your turn and say why. `stop` always holds, also the second time |
 
 You stay in charge. If a file or a test contradicts a point, do not follow it and do not drop it in silence: ask the same point once more and name the conflict.
 
@@ -80,6 +80,7 @@ The last lines say `status=` and `cause=`. After any failure go on and report th
 | `claude-not-found`, `not-logged-in` | The user must install Claude Code or run `claude` and log in |
 | `usage-limit` | The Claude plan is used up until the time shown |
 | `wrong-model`, `wrong-tools` | Something other than the expected read-only Claude answered. The answer was thrown away; tell the user |
+| `git-failed`, `files-failed` | The work could not be shown to Claude, for the reason in brackets. Fix that if it is yours to fix, then ask again |
 | `no-answer` | Claude gave no usable answer. Ask once more, then go on |
 
 `status=skipped` means a small edit after a `go`: it is not reviewed again.

@@ -18,6 +18,7 @@ import rules
 import snapshot
 from ask_claude import Answer, ask
 from history import HistoryError, Session, Step, cut_middle, render
+from masking import mask_step
 from records import Config, ConfigError, Records, load_config, write_default_config
 from secrets_scan import scrub
 
@@ -29,16 +30,22 @@ VIBE_TIMEOUT = 280  # Vibe stops a shell command after 300 seconds at most
 WAITING = "Asking Claude, up to {} minutes. Change no file until the answer is here."
 NEXT = ("Next: `plan` before the first write, `stuck` when the same check failed twice after a fix, "
         "`done` when the work is saved and checked, before you say it is finished.")
+ASK_USER = ("Ask the user; if nobody is there, end your turn and say why. "
+            "In a `foreman` job, mark the unit `blocked` and go on with the others.")
 AFTER = {
     "go": "Go on.",
     "change": "Make these changes and run each check. After `done`, ask `done` once more.",
-    "stop": "Change nothing more. Ask the user; if nobody is there, end your turn and say why.",
+    "stop": f"Change nothing more. {ASK_USER}",
 }
+AFTER_FOLLOW_UP = ("Make these changes and run each check. This was the last look at this review: "
+                   "list what is left in your report. Do not ask about this again.")
 CAUSES = {
     "not-turned-on": "The user did not turn claude-advisor on in this session. Go on without it.",
     "no-session": "This session's history was not found, so there is no advice here.",
     "no-question": "Give the question on stdin.",
     "limit": "No consult is left for this point; the last one is kept for `done`. Only the user raises the limit.",
+    "git-failed": "git could not show the work, so Claude was not asked.",
+    "files-failed": "A file this script needs could not be read or written.",
     "raise-needs-user": "Only the user raises the limit, and the user has written nothing since the last change.",
 }
 
@@ -125,7 +132,10 @@ class Consult:
         found = next((r for r in self.log if r["kind"] == "on"), None)
         if found:
             return found
-        self.add("on", **_where_it_stands())
+        try:
+            self.add("on", **_where_it_stands())
+        except snapshot.SnapshotError as error:
+            raise Refused("git-failed", str(error)) from error
         return self.start()
 
     def set_limit(self, text: str) -> None:
@@ -143,15 +153,37 @@ class Consult:
         print(f"advisor on, {self.used()} used\n{NEXT}")
 
     def ask(self, point: str, question: str) -> int:
+        try:
+            return self._ask(point, question)
+        except snapshot.SnapshotError as error:
+            self.add("call", point=point, status="failed", cause="git-failed")
+            raise Refused("git-failed", str(error)) from error
+
+    def _base(self, folder: Path, start: dict, last: dict | None) -> tuple[str | None, bool]:
+        """The tree to compare with, and whether the last one was lost: git removes old snapshots by itself."""
+        if last is None or not start["tree"]:
+            return start["tree"], False
+        if last.get("tree") and snapshot.exists(folder, last["tree"]):
+            return last["tree"], False
+        return start["tree"], True
+
+    def _ask(self, point: str, question: str) -> int:
         start = self.start()
         folder, tree = Path(start["folder"]), None
         done = rules.calls(self.log, "done")
-        base, base_at = (done[-1].get("tree"), done[-1]["at"]) if done else (start["tree"], 0)
+        base_at = done[-1]["at"] if done else 0
+        base, lost = self._base(folder, start, done[-1] if done else None)
         changed = lines = None
+        remarks = []
         if start["tree"]:
-            tree = snapshot.take(folder)
+            unread: list[str] = []
+            tree = snapshot.take(folder, unread)
             changed = snapshot.changed(folder, base, tree)
-            lines = snapshot.line_count(folder, base, tree)
+            inner = snapshot.nested(folder)
+            # Work that the diff cannot show is never "a small edit".
+            lines = None if inner or unread or lost else snapshot.line_count(folder, base, tree)
+            remarks += [f"Not shown, a repository of its own: {snapshot.name_list(inner)}"] if inner else []
+            remarks += [f"Not shown, no permission to read: {snapshot.name_list(unread)}"] if unread else []
         follow_up = rules.is_follow_up(point, self.session, self.log)
         decision = rules.decide(point, self.args.tier, self.session, self.log, self.config, changed, lines)
         if decision.action != "ask":
@@ -166,9 +198,13 @@ class Consult:
         steps = self.session.steps
         if decision.tier == "quick" and follow_up:
             last = rules.calls(self.log, point)[-1]
-            base, base_at = last.get("tree"), last["at"]
+            base_at = last["at"]
+            base, lost = self._base(folder, start, last)
             steps = tuple(s for s in steps if s.kind == "user" or s.at > base_at)
-        text = self._input(point, question, steps, base_at, self._diff(folder, base, tree, start), folder)
+        if lost:
+            remarks.append("The last snapshot is gone, so this is everything since the start.")
+        diff = "\n".join([*remarks, self._diff(folder, base, tree, start)])
+        text = self._input(point, question, steps, base_at, diff, folder)
         model, effort = self.config.tiers[decision.tier]
         timeout = VIBE_TIMEOUT if os.environ.get("VIBE_SESSION") else TIMEOUT
         print(WAITING.format(timeout // 60), flush=True)
@@ -177,10 +213,10 @@ class Consult:
 
     def _diff(self, folder: Path, base: str | None, tree: str | None, start: dict) -> str:
         if not base or not tree:
-            return "Files edited (no git here): " + (", ".join(_edited(self.session.steps)) or "none seen")
+            return "Files edited (no git here): " + (snapshot.name_list(_edited(self.session.steps)) or "none seen")
         text = snapshot.diff(folder, base, tree, self.config.diff) or "No file changed."
         if base == start["tree"] and start.get("early"):
-            text = f"Already changed when the advisor was turned on: {', '.join(start['early'])}\n{text}"
+            text = f"Already changed when the advisor was turned on: {snapshot.name_list(start['early'])}\n{text}"
         return text
 
     def _input(self, point: str, question: str, steps: tuple[Step, ...], since: int, diff: str, folder: Path) -> str:
@@ -191,8 +227,9 @@ class Consult:
             except OSError:
                 continue
             if text and text != "@AGENTS.md":
-                parts.append((f"The project's {name}", cut_middle(text, RULE_FILE_LIMIT)))
-        parts.append(("The session so far", render(steps, since, self.config.limits)))
+                parts.append((f"The project's {name}", cut_middle(scrub(text, os.environ)[0], RULE_FILE_LIMIT)))
+        parts.append(("The session so far", render([mask_step(s, os.environ) for s in steps], since,
+                                                      self.config.limits)))
         parts.append(("What changed in the files", diff))
         advice = []
         for record in rules.calls(self.log):
@@ -229,7 +266,8 @@ class Consult:
         if answer.status != "done":
             print(_not_reviewed(point))
             return 1
-        print(f"{AFTER[answer.verdict]}\n{NEXT}")
+        ends = follow_up and answer.verdict == "change"
+        print(f"{AFTER_FOLLOW_UP if ends else AFTER[answer.verdict]}\n{NEXT}")
         return 0
 
     def summary(self) -> None:
@@ -250,8 +288,13 @@ class Consult:
                   if done else "No `done` review.")
             return
         folder = Path(start["folder"])
-        base = done[-1]["tree"] if done else start["tree"]
-        names = ", ".join(snapshot.changed(folder, base, snapshot.take(folder))) or "nothing"
+        base, lost = self._base(folder, start, done[-1] if done else None)
+        if lost:
+            print("What changed after the last review is not known: git removed that snapshot.")
+            return
+        inner = snapshot.nested(folder)
+        names = snapshot.name_list(snapshot.changed(folder, base, snapshot.take(folder))) or "nothing"
+        names += f". Never shown, repositories of their own: {snapshot.name_list(inner)}" if inner else ""
         print(f"Changed after the last review: {names}" if done else f"No `done` review. Changed: {names}")
 
 
@@ -279,7 +322,7 @@ def _advice(answer: Answer) -> str:
 
 def _not_reviewed(point: str) -> str:
     if point == "stuck":
-        return "Not advised. Ask the user; if nobody is there, end your turn and say why."
+        return f"Not advised. {ASK_USER}"
     return "This point is not reviewed. Go on, and say \"not reviewed\" in the report."
 
 
@@ -331,7 +374,9 @@ def main() -> int:
     except ConfigError as error:
         print(f"advise.py: {error}", file=sys.stderr)
         return 2
-    except Refused as refused:
+    except (Refused, snapshot.SnapshotError, OSError) as error:
+        refused = error if isinstance(error, Refused) else Refused(
+            "git-failed" if isinstance(error, snapshot.SnapshotError) else "files-failed", str(error))
         print(CAUSES[refused.cause] + (f" ({refused.why})" if refused.why else ""))
         point = f" point={args.point}" if args.point else ""
         print(f"status=failed exit=1 cause={refused.cause}{point}")

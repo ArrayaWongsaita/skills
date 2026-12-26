@@ -11,11 +11,13 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from snapshot import SECRET_FILES
+
 TOOLS = ("Read", "Grep", "Glob")
 # Listed by Claude Code itself: the first carries the answer, the second does nothing.
 HARMLESS = {*TOOLS, "StructuredOutput", "DeferredToolPlaceholder"}
 KEEP = {"CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN"}
-SETTINGS = {"permissions": {"deny": ["Read(**/.env)", "Read(**/.env.*)", "Read(**/*.pem)", "Read(**/*.key)"]}}
+SETTINGS = {"permissions": {"deny": [f"Read(**/{name})" for name in SECRET_FILES]}}
 SCHEMA = {
     "type": "object",
     "properties": {

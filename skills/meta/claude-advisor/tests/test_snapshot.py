@@ -118,3 +118,85 @@ def test_binary_and_non_utf8_files_do_not_break_it(repo):
 
 def test_no_git_gives_none(tmp_path):
     assert snapshot.top_folder(tmp_path) is None
+
+
+def test_a_file_replaced_by_a_link_is_shown(repo):
+    start = snapshot.start_tree(repo)
+    (repo / "a.ts").unlink()
+    (repo / "a.ts").symlink_to("b.ts")
+    (repo / "z.ts").write_text("LAST\n")
+    text = snapshot.diff(repo, start, snapshot.take(repo), 60_000)
+    assert "-one" in text and "+b.ts" in text and "+LAST" in text
+
+
+def test_a_line_ending_rule_does_not_hide_the_work(repo):
+    git(repo, "config", "core.autocrlf", "input")
+    git(repo, "config", "core.safecrlf", "true")
+    (repo / "w.ts").write_bytes(b"x\r\n")
+    (repo / "z.ts").write_text("z\n")
+    assert snapshot.changed(repo, snapshot.start_tree(repo), snapshot.take(repo)) == ["w.ts", "z.ts"]
+
+
+def test_work_that_git_cannot_save_is_an_error_not_an_empty_diff(repo):
+    git(repo, "config", "filter.gone.clean", "no-such-program")
+    git(repo, "config", "filter.gone.required", "true")
+    (repo / ".gitattributes").write_text("*.big filter=gone\n")
+    (repo / "x.big").write_text("x\n")
+    with pytest.raises(snapshot.SnapshotError, match="x.big"):
+        snapshot.take(repo)
+
+
+def test_an_unreadable_file_is_named_and_the_rest_is_saved(repo):
+    (repo / "closed.ts").write_text("c\n")
+    (repo / "closed.ts").chmod(0)
+    (repo / "z.ts").write_text("z\n")
+    unread = []
+    now = snapshot.take(repo, unread)
+    assert unread == ["closed.ts"] and snapshot.changed(repo, snapshot.start_tree(repo), now) == ["z.ts"]
+
+
+@pytest.mark.parametrize("committed", [True, False])
+def test_a_nested_repository_is_found_and_hides_nothing_else(repo, committed):
+    (repo / "app").mkdir()
+    git(repo / "app", "init", "-q")
+    (repo / "app" / "in.ts").write_text("i\n")
+    if committed:
+        git(repo / "app", "add", "-A")
+        git(repo / "app", "commit", "-qm", "x")
+    (repo / "z.ts").write_text("z\n")
+    assert snapshot.changed(repo, snapshot.start_tree(repo), snapshot.take(repo)) == ["z.ts"]
+    assert snapshot.nested(repo) == ["app"]
+
+
+def test_a_clean_submodule_is_not_reported(repo, tmp_path):
+    other = tmp_path / "other"
+    other.mkdir()
+    git(other, "init", "-q")
+    (other / "o.ts").write_text("o\n")
+    git(other, "add", "-A")
+    git(other, "commit", "-qm", "x")
+    git(repo, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(other), "lib")
+    git(repo, "commit", "-qm", "sub")
+    assert snapshot.nested(repo) == []
+    (repo / "lib" / "o.ts").write_text("changed\n")
+    assert snapshot.nested(repo) == ["lib"]
+
+
+def test_a_submodule_setting_does_not_break_the_diff(repo, tmp_path):
+    test_a_clean_submodule_is_not_reported(repo, tmp_path)
+    git(repo, "config", "diff.submodule", "log")
+    start = snapshot.start_tree(repo)
+    git(repo / "lib", "commit", "-qam", "more")
+    assert "Subproject commit" in snapshot.diff(repo, start, snapshot.take(repo), 60_000)
+
+
+def test_a_lost_snapshot_is_noticed(repo):
+    assert snapshot.exists(repo, snapshot.start_tree(repo)) is True
+    assert snapshot.exists(repo, "0" * 40) is False
+
+
+def test_a_long_list_of_names_is_cut():
+    names = [f"node_modules/p{i}/index.js" for i in range(20_000)]
+    text = snapshot.name_list(["a.ts", *names])
+    assert text.startswith("a.ts, ") and len(text) < 2_500 and "more" in text and "node_modules" in text
+    assert snapshot.name_list(["a", "b"]) == "a, b"

@@ -39,12 +39,12 @@ def _user_wrote_after(session: Session, at: int) -> bool:
 
 
 def may_raise(session: Session, records: Sequence[dict]) -> bool:
-    """Free before the first consult; after it, one raise for each new message from the user."""
+    """Free before the first consult, unless the user turned the advisor off. Then one raise for each new message."""
     asked = calls(records)
-    if not asked:
+    changes = [r for r in records if r["kind"] == "limit"]
+    if not asked and not (changes and changes[-1]["limit"] == 0):
         return True
-    changes = [r["at"] for r in records if r["kind"] == "limit"]
-    return _user_wrote_after(session, max([asked[0]["at"], *changes]))
+    return _user_wrote_after(session, max(r["at"] for r in [*asked[:1], *changes]))
 
 
 def is_follow_up(point: str, session: Session, records: Sequence[dict]) -> bool:

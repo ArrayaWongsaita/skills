@@ -114,3 +114,9 @@ def test_limit_zero_refuses_everything():
 
 def test_failed_calls_are_not_counted():
     assert ask("plan", [call("plan", "", at=i, status="failed") for i in range(9)]).action == "ask"
+
+
+def test_off_holds_until_the_user_writes_again():
+    off = [{"kind": "limit", "at": 5, "limit": 0}]
+    assert not may_raise(session(USER), off)
+    assert may_raise(session(USER, Step("user", at=6, text="on again")), off)

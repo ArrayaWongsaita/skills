@@ -54,7 +54,7 @@ def test_command_is_exact():
     assert args == ["claude", "-p", "--restricted", "--strict-mcp-config", "--tools", "Read,Grep,Glob", "--settings",
                     "--permission-prompts", "none", "--no-session-persistence", "--output-format", "stream-json",
                     "--verbose", "--json-schema", "--model", "opus", "--effort", "high"]
-    assert settings == {"permissions": {"deny": ["Read(**/.env)", "Read(**/.env.*)", "Read(**/*.pem)", "Read(**/*.key)"]}}
+    assert settings == {"permissions": {"deny": ["Read(**/.env*)", "Read(**/*.pem)", "Read(**/*.key)"]}}
     assert schema["properties"]["verdict"]["enum"] == ["go", "change", "stop"]
     assert schema["properties"]["points"]["maxItems"] == 5
     assert schema["required"] == ["verdict", "points"]

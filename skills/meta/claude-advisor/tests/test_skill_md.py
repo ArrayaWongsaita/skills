@@ -42,7 +42,7 @@ def test_command_uses_a_quoted_heredoc_and_the_longest_timeout_of_each_program()
 def test_every_cause_is_explained():
     code = read("scripts/advise.py") + read("scripts/ask_claude.py")
     causes = {"not-turned-on", "no-session", "no-question", "limit", "raise-needs-user", "claude-not-found",
-              "not-logged-in", "usage-limit", "wrong-model", "wrong-tools", "no-answer"}
+              "not-logged-in", "usage-limit", "wrong-model", "wrong-tools", "no-answer", "git-failed", "files-failed"}
     for cause in causes:
         assert f'"{cause}"' in code and f"`{cause}`" in read("SKILL.md"), cause
 
@@ -60,3 +60,8 @@ def test_agents_md_lists_the_test_command():
 
 def test_the_skill_is_short_enough_to_follow():
     assert len(read("SKILL.md").splitlines()) <= 120
+
+
+def test_stop_always_holds():
+    assert "whatever it says" not in read("SKILL.md")
+    assert "`stop` always holds" in read("SKILL.md")

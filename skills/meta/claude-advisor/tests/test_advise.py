@@ -249,6 +249,9 @@ def test_files_changed_before_it_was_turned_on_are_marked(world):
 def test_limit_zero_turns_it_off_and_on_again(world):
     assert "limit is now 0" in world.run("--limit", "0").stdout
     assert "cause=limit" in world.ask("done").stdout and world.asked == []
+    assert "cause=raise-needs-user" in world.run("--on").stdout
+    time.sleep(0.01)
+    world.user("turn claude-advisor on again")
     assert "advisor on, 0/5 used" in world.run("--on").stdout
 
 
@@ -352,3 +355,74 @@ def test_plan_end_to_end_with_a_marker(world, program_name):
     assert "MARKED WISH" in world.asked[0] and "+NEWFILE" in world.asked[0]
     write(first.stdout, user="build it")
     assert "cause=not-turned-on" in run("--point", "plan", question="x").stdout
+
+
+def test_a_key_that_is_cut_in_the_middle_is_masked_first(world):
+    key = "-----BEGIN PRIVATE KEY-----\n" + "KEYBODY\n" * 300 + "-----END PRIVATE KEY-----"
+    world.tool("bash", output="log line\n" * 100 + key, command="cat x")
+    world.write("AGENTS.md", "rule\n" * 1000 + key + "\nrule" * 2500)
+    world.ask("plan", key)
+    assert "KEYBODY" not in world.asked[0]
+
+
+def test_the_follow_up_ends_the_review(world):
+    world.answers("change", {"problem": "p", "check": "c"})
+    world.write("one.ts", "x\n" * 20)
+    first, second = world.ask("done").stdout, world.ask("done").stdout
+    assert "ask `done` once more" in first
+    assert "ask `done` once more" not in second and "Do not ask about this again" in second
+
+
+def test_git_trouble_has_a_cause_and_is_in_the_summary(world):
+    world.git("config", "filter.gone.clean", "no-such-program")
+    world.git("config", "filter.gone.required", "true")
+    world.run("--on")
+    world.write(".gitattributes", "*.big filter=gone\n")
+    world.write("x.big", "x\n")
+    run = world.ask("done")
+    assert run.returncode == 1 and "cause=git-failed" in run.stdout and "x.big" in run.stdout
+    assert world.asked == [] and "Traceback" not in run.stderr
+    (world.project / "x.big").unlink()
+    assert "done: not reviewed (git-failed)" in world.run("--summary").stdout
+
+
+def test_a_moved_project_has_a_cause(world):
+    world.run("--on")
+    world.project.rename(world.root / "moved")
+    run = world.ask("done", cwd=world.root / "moved")
+    assert "cause=git-failed" in run.stdout and "Traceback" not in run.stderr
+
+
+def test_a_lost_snapshot_falls_back_to_the_start(world):
+    world.write("one.ts", "PART1\n" * 20)
+    world.ask("done")
+    world.git("gc", "-q", "--prune=now")
+    world.write("two.ts", "PART2\n" * 20)
+    run = world.ask("done")
+    assert "status=done" in run.stdout, run.stdout + run.stderr
+    assert "+PART1" in world.asked[1] and "+PART2" in world.asked[1] and "since the start" in world.asked[1]
+    assert world.run("--summary").returncode == 0
+
+
+def test_a_nested_repository_is_named_and_never_skipped(world):
+    world.write("one.ts", "x\n" * 20)
+    world.ask("done")
+    (world.project / "app").mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=world.project / "app", check=True)
+    world.write("app/in.ts", "x\n")
+    assert "status=done" in world.ask("done").stdout
+    assert "Not shown, a repository of its own: app" in world.asked[1]
+
+
+def test_many_new_files_do_not_flood_the_input(world):
+    (world.project / "node_modules").mkdir()
+    for i in range(3000):
+        world.write(f"node_modules/package-with-a-long-name-{i}.js", "y\n" * 30)
+    world.run("--on")
+    world.ask("plan")
+    assert len(world.asked[0]) < 80_000
+
+
+def test_a_foreman_is_told_not_to_stop_the_job(world):
+    world.fails("API Error: 529")
+    assert "foreman" in world.ask("stuck").stdout
