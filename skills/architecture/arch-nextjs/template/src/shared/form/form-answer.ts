@@ -20,6 +20,11 @@ export function refusedBySchema({ issues }: $ZodError): FormAnswer {
   return { fieldErrors };
 }
 
+/** All that was refused, for a place that has no fields, such as a single button. */
+export function messageOf(answer: FormAnswer): string | undefined {
+  return answer && (answer.formError ?? Object.values(answer.fieldErrors).join(". "));
+}
+
 /** `place` is the number of the row, from 0, for words that stand at `parts.*.count`. */
 export function refusedWith({ field, says }: { readonly field?: string; readonly says: string }, place: string | number = "*"): FormAnswer {
   if (field) return { fieldErrors: { [field.replace("*", String(place))]: says } };

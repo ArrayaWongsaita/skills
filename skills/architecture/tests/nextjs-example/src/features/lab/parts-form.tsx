@@ -23,12 +23,12 @@ export function PartsForm() {
         <div key={id} className="flex gap-2">
           <TextField form={form} name={`parts.${place}.name`} label="Part" />
           <TextField form={form} name={`parts.${place}.count`} label="Count" />
-          <Button variant="outline" onClick={() => remove(place)}>
+          <Button type="button" variant="outline" onClick={() => remove(place)}>
             Remove
           </Button>
         </div>
       ))}
-      <Button variant="outline" onClick={() => append(NO_PART)}>
+      <Button type="button" variant="outline" onClick={() => append(NO_PART)}>
         Add part
       </Button>
       <SubmitButton form={form}>Save parts</SubmitButton>

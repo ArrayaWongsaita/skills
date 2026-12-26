@@ -28,6 +28,17 @@ API_REFERENCE = "references/in-front-of-an-api.md"
 TESTS = Path(__file__).parent
 PACKAGES = TESTS / "nextjs-project"
 EXAMPLE = TESTS / "nextjs-example"
+# Text between tags, and a text in quotes that begins with a capital letter. In the shared parts that is something a person reads.
+WHAT_A_PERSON_READS = """
+const ts = require("typescript"), { readFileSync } = require("node:fs");
+for (const file of process.argv.slice(1)) {
+  const visit = (node) => {
+    if ((ts.isJsxText(node) && /\\p{L}/u.test(node.text)) || (ts.isStringLiteral(node) && /^\\p{Lu}/u.test(node.text))) console.log(`${file.split("/").at(-1)}: ${node.text.trim()}`);
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
+}
+"""
 START_CHROME = 'const { chromium } = require("@playwright/test"); chromium.launch({ channel: "chrome" }).then((chrome) => chrome.close())'
 
 
@@ -178,6 +189,16 @@ def test_the_connect_commands_bring_the_parts_and_the_scripts_of_these_tests(tmp
         written = json.loads((tmp_path / "package.json").read_text(encoding="utf-8"))["scripts"]
         names = {"build": "build:web", "start": "start:web"}
         assert written and {names.get(name, name): does for name, does in written.items()}.items() <= ours.items()
+
+
+def test_what_the_parts_say_by_themselves_stands_in_one_file():
+    """An app in another language changes this file, and scaffold.py still brings all the others up to date."""
+    src = SKILL / "template/src"
+    parts = [src / "app/error.tsx", *sorted((src / "shared/blocks").iterdir()), *sorted((src / "shared/form").iterdir())]
+    code, out = run(PACKAGES, "node", "-e", WHAT_A_PERSON_READS, *map(str, parts))
+    assert code == 0, out
+    said = [line.split(": ", 1) for line in out.splitlines()]
+    assert said and {file for file, _ in said} == {"sentences.ts"}, out
 
 
 def written_since_git_add(root):

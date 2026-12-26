@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { basename } from "node:path";
 import { parseArgs } from "node:util";
 import ts from "typescript";
-import { docOf, filesIn, isDefault, isExported, partsOf, sourceOf } from "./parts.mjs";
+import { filesIn, isDefault, isExported, partsOf, sourceOf } from "./parts.mjs";
 
 /** With `--relative`, because the project can be a folder of a larger repository. */
 function filesChangedSince(commit) {
@@ -19,6 +19,7 @@ const isCounted = (file) => !changed || changed.has(file);
 const PAGES = filesIn("src/app");
 const FEATURES = filesIn("src/features");
 const SHARED = [...filesIn("src/shared/blocks"), ...filesIn("src/shared/form")];
+const ELSEWHERE = ["src/shared", "src/hosts", "src/api"].flatMap(filesIn);
 const HAND_MADE = {
   button: "Button of #shared/ui/button",
   input: "a field of #shared/form, or Input of #shared/ui/input",
@@ -26,7 +27,7 @@ const HAND_MADE = {
   textarea: "TextAreaField of #shared/form",
   form: "Form of #shared/form/form, ActionButton of #shared/blocks/action-button for a single button, or Form of next/form for a search",
   table: "Table of #shared/ui/table",
-  dialog: "Dialog of #shared/ui/dialog",
+  dialog: "FormDialog or ConfirmDialog of #shared/blocks",
   h1: "PageHeader of #shared/blocks/page-header",
   dl: "Facts of #shared/blocks/facts",
 };
@@ -42,10 +43,19 @@ function visit(node, look) {
   ts.forEachChild(node, (child) => visit(child, look));
 }
 
+/** What stands above it, in any kind of comment. */
+const aboveOf = (node) => node.getFullText().slice(0, node.getLeadingTriviaWidth());
+
 // 1. Made by hand, or put together a second time
-for (const file of [...PAGES, ...FEATURES]) {
+function hasNoType({ attributes }) {
+  const names = attributes.properties.map((one) => one.name?.getText() ?? "...");
+  return names.includes("onClick") && !names.some((name) => ["type", "asChild", "..."].includes(name));
+}
+for (const file of [...PAGES, ...FEATURES, ...SHARED]) {
   visit(sourceOf(file), (node) => {
     const tag = ts.isJsxOpeningLikeElement(node) && node.tagName.getText();
+    if (tag === "Button" && hasNoType(node)) say(file, node, 'write <Button type="button" …>. Without it, Enter in a form presses this button');
+    if (SHARED.includes(file)) return;
     if (HAND_MADE[tag]) say(file, node, `<${tag}> by hand. Use ${HAND_MADE[tag]}`);
     if (ts.isCallExpression(node) && node.expression.getText() === "useForm") say(file, node, "use useActionForm of #shared/form/use-action-form");
     if (ts.isImportDeclaration(node) && OVERLAY.test(node.moduleSpecifier.text)) say(file, node, "use FormDialog or ConfirmDialog of #shared/blocks. For another kind, make one there that every feature can use");
@@ -56,9 +66,9 @@ for (const file of [...PAGES, ...FEATURES]) {
 const isType = (node) => ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node);
 const valuesOf = (node) => (ts.isVariableStatement(node) ? node.declarationList.declarations.map(({ initializer }) => initializer ?? node) : [node]);
 const isMadeAction = (value) => ts.isCallExpression(value) && /Action$/.test(value.expression.getText());
-for (const file of [...PAGES, ...FEATURES]) {
+for (const file of [...PAGES, ...FEATURES, ...ELSEWHERE]) {
   if (file.endsWith(".actions.ts")) {
-    for (const node of sourceOf(file).statements.filter((one) => isExported(one) && !isType(one))) {
+    for (const node of sourceOf(file).statements.filter((one) => ts.isExportAssignment(one) || (isExported(one) && !isType(one)))) {
       if (!valuesOf(node).every(isMadeAction)) say(file, node, "make it with signedInAction(schema, …) of the host, or with openAction(schema, …) when everybody may call it");
     }
   } else {
@@ -68,12 +78,23 @@ for (const file of [...PAGES, ...FEATURES]) {
   }
 }
 
-// 3. A query that forgets to ask who looks
+// 3. A query that forgets to ask who looks, and data that comes past the queries. A route.ts is for other programs, and asks in its own way
 for (const file of [...PAGES, ...FEATURES].filter((name) => name.endsWith(".queries.ts"))) {
   for (const node of sourceOf(file).statements.filter((one) => isExported(one) && (ts.isFunctionDeclaration(one) || ts.isVariableStatement(one)))) {
     const name = node.name?.text ?? node.declarationList.declarations[0].name.getText();
     const asks = /\bsignedIn\w*\(/.test(node.getText());
-    if (!asks && !/everybody/i.test(docOf(node))) say(file, node, `${name}: ask who is signed in, or say above it why everybody may see this`);
+    if (!asks && !/everybody/i.test(aboveOf(node))) say(file, node, `${name}: ask who is signed in, or say above it why everybody may see this`);
+  }
+}
+function valuesFrom({ importClause }) {
+  if (!importClause || importClause.isTypeOnly) return [];
+  const { name, namedBindings } = importClause;
+  const several = namedBindings && ts.isNamedImports(namedBindings) ? namedBindings.elements.filter((one) => !one.isTypeOnly).map((one) => one.propertyName ?? one.name) : [namedBindings?.name];
+  return [name, ...several].filter(Boolean).map(({ text }) => text);
+}
+for (const file of [...PAGES, ...FEATURES].filter((name) => !/\.(queries|actions)\.ts$|\/route\.ts$/.test(name))) {
+  for (const node of sourceOf(file).statements.filter((one) => ts.isImportDeclaration(one) && /^#hosts\/|\/hosts\//.test(one.moduleSpecifier.text))) {
+    for (const name of valuesFrom(node).filter((one) => !one.startsWith("signedIn"))) say(file, node, `ask ${name} in a <subject>.queries.ts or <subject>.actions.ts, which have to ask who is signed in`);
   }
 }
 
@@ -116,6 +137,8 @@ function piecesOf(node) {
 }
 const isComponent = (node) => ts.isFunctionDeclaration(node) && /^[A-Z]/.test(node.name?.text ?? "");
 const isPage = ({ file, node }) => PAGES.includes(file) && isDefault(node);
+/** Somebody looked at both, and says above one of them why the other one is not enough. */
+const areToldApart = (one, other) => [[one, other], [other, one]].some(([{ node }, { node: { name } }]) => new RegExp(`\\b${name.text}\\b`).test(aboveOf(node)));
 // The later one of two is named: a page before a feature, a feature before a shared part, and what was changed before what was there.
 const components = [...SHARED, ...FEATURES, ...PAGES]
   .flatMap((file) => sourceOf(file).statements.filter(isComponent).map((node) => ({ file, node, ...piecesOf(node) })))
@@ -123,10 +146,10 @@ const components = [...SHARED, ...FEATURES, ...PAGES]
   .sort((one, other) => isCounted(one.file) - isCounted(other.file));
 components.forEach((one, place) => {
   for (const other of components.slice(place + 1)) {
-    if (isPage(one) && isPage(other)) continue;
+    if ((isPage(one) && isPage(other)) || areToldApart(one, other)) continue;
     const both = [...one.pieces].filter((piece) => other.pieces.has(piece)).length;
     const share = both / Math.min(one.pieces.size, other.pieces.size);
-    if (share >= ALIKE) say(other.file, other.node, `${other.node.name.text} is ${Math.round(share * 100)}% the same as ${one.node.name.text} in ${one.file}. Make one of them, with props or \`children\` for what differs`);
+    if (share >= ALIKE) say(other.file, other.node, `${other.node.name.text} is ${Math.round(share * 100)}% the same as ${one.node.name.text} in ${one.file}. Make one of them, with props or \`children\` for what differs. When they change for different reasons, say why above ${other.node.name.text}, with the name ${one.node.name.text}`);
   }
 });
 

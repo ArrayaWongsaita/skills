@@ -23,6 +23,8 @@ def odd(shown, imports=""):
 PRICE_LIST = "\n".join(f'      <li key={{{n}}} className="row-{n}">{{names[{n}]}} costs {{prices[{n}]}} baht</li>' for n in range(8))
 PRICES = "export function {}({{ names, prices }}: {{ names: string[]; prices: number[] }}) {{\n  return (\n    <ul className=\"{}\">\n" + PRICE_LIST.replace("{", "{{").replace("}", "}}") + "\n    </ul>\n  );\n}}\n"
 
+DAYS = "export function {}({{ day, count }}: {{ day: string; count: number }}) {{\n  return (\n    <>\n" + "\n".join(f"      <p>{{{{day}}}} is day {n} of {{{{count + {n}}}}}</p>" for n in range(8)) + "\n    </>\n  );\n}}\n"
+
 # Pages are lists of sections, so two of them look alike: that is how they are meant.
 TWO_SECTIONS = """import {{ Suspense }} from "react";
 import {{ Days }} from "#features/loans/days";
@@ -54,6 +56,10 @@ ALLOWED = {
     "src/proxy.ts": 'import { NextResponse } from "next/server";\n\nexport const proxy = () => NextResponse.next();\n',
     "src/instrumentation.ts": "export function register() {}\n",
     "src/instrumentation-client.ts": "export {};\n",
+    "src/mdx-components.tsx": "export function useMDXComponents() {\n  return {};\n}\n",
+    f"{LOANS}/days-alike.tsx": DAYS.format("DaysOnLoan") + "\n// Why not DaysOnLoan: what is said about a repair will change, and a loan stays as it is.\n" + DAYS.format("DaysInRepair"),
+    f"{LOANS}/days-counted.tsx": 'import { DaysInRepair, DaysOnLoan } from "./days-alike";\n\nexport const DAYS_COUNTED = [DaysInRepair, DaysOnLoan];\n',
+    f"{LOANS}/days.queries.ts": 'import "server-only";\nimport { loansModule } from "#hosts/nextjs-lending.host";\n\n// Why nobody is asked: everybody may know how many there are.\nexport const askForDays = () => loansModule();\n',
     f"{LOANS}/loans-chart.tsx": '"use client";\n\nexport function LoansChart() {\n  return <p>chart</p>;\n}\n',
     f"{LOANS}/loans-chart-later.tsx": 'import dynamic from "next/dynamic";\n\nexport const LoansChart = dynamic(() => import("./loans-chart").then((file) => file.LoansChart));\n',
     f"{BLOCKS}/density.tsx": '"use client";\n\nimport { createContext } from "react";\n\nexport const Density = createContext("wide");\n',
@@ -62,7 +68,7 @@ ALLOWED = {
     f"{LOANS}/days.spec.tsx": 'import { expect, it } from "vitest";\nimport { Days } from "./days";\n\nit("has days", () => expect([<button key="1">Go</button>, Days]).toHaveLength(2));\n',
     f"{LOANS}/days.actions.ts": '"use server";\n\nimport { openAction } from "#shared/form/action";\nimport { giveBackSchema } from "./loans.schema";\n\nexport type Days = number;\nexport const countDays = openAction(giveBackSchema, async () => undefined);\n',
     "src/app/api/days/route.ts": 'export { GET } from "../more/route";\n',
-    "src/app/api/more/route.ts": 'export const GET = () => Response.json([]);\n',
+    "src/app/api/more/route.ts": 'import { loansModule } from "#hosts/nextjs-lending.host";\n\nexport const GET = () => Response.json(Object.keys(loansModule()));\n',
     "src/app/days/page.tsx": 'import { Days } from "#features/loans/days";\nimport { PageHeader } from "#shared/blocks/page-header";\n\nexport default function DaysPage() {\n  return (\n    <>\n      <PageHeader title="Days" />\n      <Days />\n    </>\n  );\n}\n',
     "src/app/people/[personId]/page.tsx": TWO_SECTIONS.format(name="PersonPage", folder="people", of="person", first="Days", second="MyLoans"),
     "src/app/teams/[teamId]/page.tsx": TWO_SECTIONS.format(name="TeamPage", folder="teams", of="team", first="MyLoans", second="Days"),
@@ -85,9 +91,15 @@ PARTS = {
         'import { useForm } from "react-hook-form";\nexport function Odd() {\n  const form = useForm();\n  return <p>{form.formState.isDirty}</p>;\n}\n',
         "3: use useActionForm of #shared/form/use-action-form",
     ),
+    "<dialog> by hand": (f"{LOANS}/odd-dialog-tag.tsx", odd("<dialog />"), "2: <dialog> by hand. Use FormDialog or ConfirmDialog of #shared/blocks"),
+    "a button that Enter presses": (f"{LOANS}/odd-press.tsx", odd("<Button onClick={() => undefined}>Go</Button>", 'import { Button } from "#shared/ui/button";\n'), '3: write <Button type="button" …>. Without it, Enter in a form presses this button'),
+    "a button in a shared part that Enter presses": (f"{BLOCKS}/odd-press.tsx", "/** Odd. */\n" + odd("<Button onClick={() => undefined}>Go</Button>").replace("export", 'import { Button } from "#shared/ui/button";\nexport', 1), '4: write <Button type="button" …>'),
     "a dialog put together in a feature": (f"{LOANS}/odd-dialog.tsx", odd("<Dialog />", 'import { Dialog } from "#shared/ui/dialog";\n'), "1: use FormDialog or ConfirmDialog of #shared/blocks"),
     "an action without the frame": (f"{LOANS}/odd.actions.ts", '"use server";\nexport async function odd(loanId: string) {\n  return loanId;\n}\n', "2: make it with signedInAction(schema, …) of the host"),
     "an action without the frame beside a page": ("src/app/odd/odd.actions.ts", '"use server";\nexport const odd = async (loanId: string) => loanId;\n', "2: make it with signedInAction(schema, …) of the host"),
+    "an action as the default export": (f"{LOANS}/odd-default.actions.ts", '"use server";\nasync function odd(loanId: string) {\n  return loanId;\n}\nexport default odd;\n', "5: make it with signedInAction(schema, …) of the host"),
+    "an action in a shared file": ("src/shared/blocks/odd-action.ts", '"use server";\nexport const odd = async (loanId: string) => loanId;\n', "1: an action stands in the <subject>.actions.ts of its feature"),
+    "an action in a host": ("src/hosts/nextjs-odd.host.ts", '"use server";\nexport const odd = async (loanId: string) => loanId;\n', "1: an action stands in the <subject>.actions.ts of its feature"),
     "an action exported below": (f"{LOANS}/odd-below.actions.ts", '"use server";\nasync function odd(loanId: string) {\n  return loanId;\n}\nexport { odd };\n', "5: export it where it is written, and import it from there"),
     "a second address for a component": (f"{LOANS}/index.ts", 'export * from "./my-loans";\n', "1: export it where it is written, and import it from there"),
     "an action inside a component": (
@@ -95,12 +107,22 @@ PARTS = {
         'export function Odd() {\n  async function wipe() {\n    "use server";\n  }\n  return <p title={wipe.name}>odd</p>;\n}\n',
         "3: an action stands in the <subject>.actions.ts of its feature",
     ),
+    "a component that asks a module": (
+        f"{LOANS}/odd-asks.tsx",
+        'import { loansModule, signedInPersonId, type LoanView } from "#hosts/nextjs-lending.host";\nexport async function OddAsks() {\n  const loans: readonly LoanView[] = await loansModule().listLoans({ borrowerId: (await signedInPersonId()) ?? "" });\n  return <p>{loans.length}</p>;\n}\n',
+        "1: ask loansModule in a <subject>.queries.ts or <subject>.actions.ts",
+    ),
+    "a page that asks a module": (
+        "src/app/odd-asks/page.tsx",
+        'import * as host from "../../hosts/nextjs-lending.host";\nexport default function OddPage() {\n  return <p>{Object.keys(host.loansModule()).length}</p>;\n}\n',
+        "1: ask host in a <subject>.queries.ts or <subject>.actions.ts",
+    ),
     "a query that does not ask who looks": (
         f"{LOANS}/odd.queries.ts",
         'import { loansModule } from "#hosts/nextjs-lending.host";\nexport const findAll = () => loansModule();\n',
         "2: findAll: ask who is signed in, or say above it why everybody may see this",
     ),
-    "a second component with the same text": (f"{LOANS}/odd-twice.tsx", PRICES.format("OddPrices", "gap-2") + PRICES.format("OddCosts", "gap-4"), f"the same as OddPrices in {LOANS}/odd-twice.tsx. Make one of them"),
+    "a second component with the same text": (f"{LOANS}/odd-twice.tsx", PRICES.format("OddPrices", "gap-2") + PRICES.format("OddCosts", "gap-4"), f"the same as OddPrices in {LOANS}/odd-twice.tsx. Make one of them, with props or `children` for what differs. When they change for different reasons, say why above OddCosts, with the name OddPrices"),
     "a page with the text of a component": ("src/app/odd-prices/page.tsx", "export default " + PRICES.format("OddPricesPage", "gap-2").removeprefix("export "), f"the same as OddPrices in {LOANS}/odd-twice.tsx. Make one of them"),
     "a shared part without a line": (f"{BLOCKS}/odd.tsx", odd("<p>odd</p>"), " say in a comment /** … */ above Odd when to use it: `pnpm parts` shows it"),
     "a component that nobody uses": (f"{LOANS}/odd-lonely.tsx", odd("<p>odd</p>"), " no other file uses Odd: delete it, or only the word `export`"),

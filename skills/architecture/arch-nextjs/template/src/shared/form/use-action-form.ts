@@ -16,7 +16,8 @@ type FormSettings<Values> = {
   readonly onSaved?: () => void;
 };
 
-export type ActionForm<Values extends FieldValues> = UseFormReturn<Values> & { readonly isSending: boolean; readonly send: () => void };
+/** Without `watch` and `formState`: the React Compiler keeps their first answer. `useWatch` and `useFormState` of react-hook-form take `control`, and stay up to date. */
+export type ActionForm<Values extends FieldValues> = Omit<UseFormReturn<Values>, "watch" | "formState"> & { readonly isSending: boolean; readonly send: () => void };
 
 /** Checks with the schema in the browser, sends to a Server Action, and shows at the fields what the action refused. */
 export function useActionForm<Values extends FieldValues>(schema: $ZodType<unknown, Values>, { startValues, action, onSaved }: FormSettings<Values>): ActionForm<Values> {
@@ -24,11 +25,11 @@ export function useActionForm<Values extends FieldValues>(schema: $ZodType<unkno
   const afterSaving = useContext(AfterSaving);
   // Why a ref: a second click can come before React has drawn the disabled button.
   const turn = useRef<"open" | "sent" | "refused">("open");
+  // Why no `mode`: a message that comes when a field is left moves the button that is being pressed, and the click is lost.
   const form = useForm<Values>({
     resolver: zodResolver(schema, undefined, { raw: true }),
     values: startValues,
     resetOptions: { keepDirtyValues: true },
-    mode: "onTouched",
   });
 
   // Why: a form that stays on its page is ready for the next one. Without `keepDirtyValues: false`, resetOptions would keep what was typed.

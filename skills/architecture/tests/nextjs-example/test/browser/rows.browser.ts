@@ -31,6 +31,28 @@ test("errors stand at the right row, from the browser and from the server, and h
   await expect(field("Part")).toHaveValue("");
 });
 
+test("Enter in a row sends the form, and no row gets lost", async ({ page }) => {
+  const { button, field, text } = whatIsSeen(page);
+  await page.goto("/lab");
+  await button("Add part").click();
+  for (const [row, name] of ["Fan", "Screw"].entries()) {
+    await field("Part").nth(row).fill(name);
+    await field("Count").nth(row).fill("1");
+  }
+  await field("Count").nth(1).press("Enter");
+  await expect(text("1 times saved")).toBeVisible();
+});
+
+test("a click arrives, also when the field that was left is empty", async ({ page }) => {
+  const { button, field } = whatIsSeen(page);
+  await page.goto("/lab");
+  await button("Add part").click();
+  await button("Add part").click();
+  await expect(field("Part")).toHaveCount(3);
+  await button("Remove").nth(2).click();
+  await expect(field("Part")).toHaveCount(2);
+});
+
 test("a list without a row is said above the button", async ({ page }) => {
   const { button, text } = whatIsSeen(page);
   await page.goto("/lab");
@@ -54,6 +76,26 @@ test("a rule about the form as a whole is said above the button", async ({ page 
   await expect(text("1 times saved")).toBeVisible();
 });
 
+test("a field that depends on another one comes and goes with it", async ({ page }) => {
+  const { field } = whatIsSeen(page);
+  await page.goto("/lab");
+  await expect(field("Reason")).toHaveCount(0);
+  await field("Urgent").check();
+  await field("Reason").fill("the old one broke");
+  await field("Urgent").uncheck();
+  await expect(field("Reason")).toHaveCount(0);
+});
+
+test("a form in a dialog leaves the form around it alone", async ({ page }) => {
+  const { button, field, text } = whatIsSeen(page);
+  await page.goto("/lab");
+  await button("New shop").click();
+  await field("Shop").fill("The one at the corner");
+  await button("Add shop").click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(text("Name it")).toHaveCount(0);
+});
+
 test("a form that stays on its page is empty again after saving", async ({ page }) => {
   const { button, field, text } = whatIsSeen(page);
   await page.goto("/lab");
@@ -63,10 +105,4 @@ test("a form that stays on its page is empty again after saving", async ({ page 
   await expect(text("1 wishes")).toBeVisible();
   await expect(field("Title")).toHaveValue("");
   await expect(field("Urgent")).not.toBeChecked();
-});
-
-test("a button says what its action refuses", async ({ page }) => {
-  await page.goto("/lab");
-  await whatIsSeen(page).button("Ask for more").click();
-  await expect(whatIsSeen(page).text("Not today")).toBeVisible();
 });

@@ -5,7 +5,7 @@ import type { RefusalWords } from "#shared/form/form-answer";
 import { TextField } from "#shared/form/text-field";
 import { useActionForm } from "#shared/form/use-action-form";
 import { apiAt, doorOverHttp } from "#shared/nextjs-responses";
-import { borrowEquipment } from "./loans.actions";
+import { borrowEquipment, giveBackLoan } from "./loans.actions";
 import { borrowSchema, giveBackSchema, type BorrowFields } from "./loans.schema";
 
 type GiveBack = LoansModule["giveBackLoan"];
@@ -20,6 +20,14 @@ export function FieldThatTheFormDoesNotHave() {
 export function useFormWithoutAStartValue() {
   // @ts-expect-error "purpose" is missing
   return useActionForm(borrowSchema, { startValues: { equipmentId: "drill", from: "", until: "" }, action: borrowEquipment });
+}
+
+export function useWhatTheReactCompilerWouldKeep() {
+  const form = useActionForm(giveBackSchema, { startValues: { loanId: "l-1" }, action: giveBackLoan });
+  // @ts-expect-error useWatch({ control: form.control, name: "loanId" })
+  const loanId = form.watch("loanId") as unknown;
+  // @ts-expect-error useFormState({ control: form.control })
+  return { loanId, isDirty: form.formState.isDirty as unknown };
 }
 
 // @ts-expect-error "loan-is-over" has no words

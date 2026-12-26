@@ -96,7 +96,7 @@ export const signedInAction = actionFor(signedInToken);
 - **`gives`** has only what the app shows. The answer is checked, so an API that has changed is an error in the log, and not a page with holes.
 - **`refuses`** has the reasons that a person can do something about. The function gives a `Result` then, and `RefusalWords` works as with a module. Every other answer is an error.
 - **An API that says no reason,** only a status or a sentence, gets one place that makes a reason of it: `apiAt({ …, reasonOf: ({ status }) => (status === 409 ? "email-is-taken" : "") })`.
-- **`path`** fills `:loanId`. Do not build an address with `${loanId}`: an id such as `../users/1` would lead to another one.
+- **`path`** fills `:loanId`, and **`query`** is what stands behind the question mark: `ask("GET /loans", { query: { status }, gives: z.array(loan) })`. Do not build an address with `${loanId}`: an id such as `../users/1` would lead to another one.
 - **Who asks** the API knows from the token. The schema and the action do not pass the person on, and `signedInAction` still asks first, so that nobody else costs a request.
 - **A query with `"use cache"`** cannot read a cookie. What everybody may see is asked through a second `apiAt` with `headers: async () => ({})`.
 
@@ -104,6 +104,6 @@ export const signedInAction = actionFor(signedInToken);
 
 - **When others change the data too,** such as a second app, do not keep it, or only for as long as an old answer does no harm: `cacheLife("minutes")` beside `cacheTag`.
 - **`pnpm browser` needs the other program,** and `next build` too, when a page without parameters shows a list that is kept. Start it first.
-- **Parts of a page that ask the same** send one request, and the next page asks again. So every part asks for what it needs itself.
+- **Parts of a page that ask the same,** and its `generateMetadata`, send one request, and the next page asks again. So every part asks for what it needs itself.
 - **A request that takes longer than 10 seconds** is an error, so that no page waits for ever. `mostMilliseconds` beside `address` changes that.
 - The browser never talks to the other program: the token stays on the server.

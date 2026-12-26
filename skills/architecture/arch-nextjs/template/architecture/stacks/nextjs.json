@@ -4,7 +4,7 @@
   "packages": ["next", "react", "react-dom", "react-hook-form", "@hookform/resolvers", "radix-ui", "lucide-react", "class-variance-authority", "cn", "server-only"],
   "kinds": ["component"],
   "ownFolders": {
-    "src": ["proxy", "instrumentation", "instrumentation-client"],
+    "src": ["proxy", "instrumentation", "instrumentation-client", "mdx-components"],
     "src/app": ["page", "layout", "route", "loading", "error", "not-found", "[a-z0-9-]+"],
     "src/features": ["[a-z0-9-]+", "queries", "actions", "schema", "labels"],
     "src/shared/ui": ["[a-z0-9-]+"],

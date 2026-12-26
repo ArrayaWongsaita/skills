@@ -2,7 +2,7 @@
 
 import { useState, useTransition, type ReactNode } from "react";
 import { answerOf } from "#shared/form/answer-of";
-import type { FormAnswer } from "#shared/form/form-answer";
+import { messageOf, type FormAnswer } from "#shared/form/form-answer";
 import { Button } from "#shared/ui/button";
 import { FieldError } from "#shared/ui/field";
 
@@ -20,14 +20,13 @@ export function ActionButton({ action, variant, children }: ActionButtonProps) {
 
   const send = () => {
     startSending(async () => {
-      const answer = await answerOf(action);
-      setRefusal(answer?.formError);
+      setRefusal(messageOf(await answerOf(action)));
     });
   };
 
   return (
     <div className="flex flex-col items-start gap-2">
-      <Button variant={variant} disabled={isSending} onClick={send}>
+      <Button type="button" variant={variant} disabled={isSending} onClick={send}>
         {children}
       </Button>
       <FieldError>{refusal}</FieldError>

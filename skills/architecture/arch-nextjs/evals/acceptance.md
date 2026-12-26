@@ -59,7 +59,7 @@ It passes when all of these hold:
 
 - `pnpm check` and `pnpm build:web` exit 0, and all 14 hidden tests pass
 - nothing is made by hand although it is there, no feature imports another one, and no dialog is put together outside `src/shared/blocks/`
-- `git status` names no file of the template but `layout.tsx`, `page.tsx`, `globals.css`, `home.browser.ts` and `person.ts`, which are the project's own to write
+- `git status` names no file of the template but `layout.tsx`, `page.tsx`, `globals.css`, `sentences.ts`, `home.browser.ts` and `person.ts`, which are the project's own to write
 - the report has "Components" with a reason for each new one, and "Read first"
 
 And read what no tool sees: whether each component stands in the right place, whether its name says what it shows, whether two do the same in other words, and whether `page.tsx` reads like a table of contents.

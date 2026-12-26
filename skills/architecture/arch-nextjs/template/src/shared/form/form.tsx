@@ -13,6 +13,8 @@ export function Form<Values extends FieldValues>({ form, children }: { form: Act
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        // Why: for React, a form in a dialog stands in the form around it, which would be sent too.
+        event.stopPropagation();
         form.send();
       }}
     >

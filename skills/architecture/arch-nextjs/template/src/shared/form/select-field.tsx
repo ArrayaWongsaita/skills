@@ -3,6 +3,7 @@
 import type { FieldValues } from "react-hook-form";
 import { NativeSelect, NativeSelectOption } from "#shared/ui/native-select";
 import { FormField } from "./form-field";
+import { SENTENCES } from "./sentences";
 import type { FieldProps } from "./use-field";
 
 type SelectFieldProps<Values extends FieldValues> = FieldProps<Values> & {
@@ -16,7 +17,7 @@ export function SelectField<Values extends FieldValues>({ options, ...field }: S
     <FormField {...field}>
       {(input) => (
         <NativeSelect {...input}>
-          <NativeSelectOption value="">Choose…</NativeSelectOption>
+          <NativeSelectOption value="">{SENTENCES.choose}</NativeSelectOption>
           {Object.entries(options).map(([value, words]) => (
             <NativeSelectOption key={value} value={value}>
               {words}

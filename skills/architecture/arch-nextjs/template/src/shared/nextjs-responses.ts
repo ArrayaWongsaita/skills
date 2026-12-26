@@ -78,7 +78,7 @@ export function apiAt({ reasonOf = ({ body }) => refusalIn(body).reason, ...wher
     const { gives, refuses, path = {}, query = {}, body } = request;
     const [method = "", pattern = ""] = route.split(" ");
     const url = urlOf(where, pattern, path);
-    url.search = new URLSearchParams(query).toString();
+    for (const [name, value] of Object.entries(query)) url.searchParams.append(name, value);
 
     const answer = await send(route, url, { method, headers: await where.headers(), body }, where);
     if (answer.isOk) {

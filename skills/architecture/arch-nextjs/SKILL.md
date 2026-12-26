@@ -38,7 +38,7 @@ What comes with it, besides the settings of Next.js, Tailwind and shadcn:
 | `src/app/` | the frame of all pages. Yours to write: the name of the app and a `MainNav` in `layout.tsx`, and the colours in `globals.css` |
 | `src/shared/ui/` | what shadcn makes. Do not write there by hand |
 | `src/shared/blocks/` | parts put together from `ui/`: `MainNav`, `PageHeader`, `EmptyState`, `ActionButton`, `ConfirmDialog`, `FormDialog` and others |
-| `src/shared/form/` | `useActionForm`, `Form`, the fields, `SubmitButton`, and the frame of a Server Action |
+| `src/shared/form/` | `useActionForm`, `Form`, the fields, `SubmitButton`, and the frame of a Server Action. Yours to write: `sentences.ts`, what the parts say by themselves, such as "Cancel" |
 | `scripts/` | `pnpm parts`, the list of all components, and what `pnpm check` looks for in them |
 | `test/browser/` | what a person does, tried in a browser with `pnpm browser` |
 
@@ -56,7 +56,7 @@ Run it before you make a component, and again when you think that you need a sec
 | and fits | use it |
 | and nearly fits | give it `children` or a `variant`, when every other place can still use it as it is |
 | in a feature, and a second feature needs it for the same reason | move it to `src/shared/`, take the words of the business out, and use it in both places |
-| and only looks alike, but changes for another reason | leave both |
+| and only looks alike, but changes for another reason | leave both, and say why above the new one, with the name of the other |
 | not at all | make it, in the place that the next section says |
 
 `pnpm check` finds a component that was made by hand although it is there, one that is nearly the same as another, one that nobody uses, and one in `src/shared/` that does not say when to use it. Dialogs are put together in `src/shared/blocks/` only: `FormDialog` and `ConfirmDialog` are there, and another kind is made beside them.
@@ -139,7 +139,8 @@ export default function MyLoansPage() {
 ```
 
 - **The page itself is not `async`.** So its title is there at once, before any data. `params` and `searchParams` are promises: `{params.then(({ equipmentId }) => <EquipmentDetails equipmentId={equipmentId} />)}` inside a `<Suspense>`. What stands in the address can be missing or there twice: read it with `textFrom` of `#shared/http`.
-- **`metadata` is the title of the tab.** Where it comes from data, such as a name, write `generateMetadata`, and ask the same query as the section.
+- **`metadata` is the title of the tab.** Where it comes from data, such as a name, write `generateMetadata`, and ask the same query as the section: the page does not wait for it.
+- **A `Link` looks like one without a class,** and one that looks like a button is `<Button asChild><Link href="…">…</Link></Button>`.
 - **Every part that waits has its own `<Suspense>`,** with something of about its height, so that nothing jumps: `TableSkeleton`, or one `<Skeleton className="h-48 w-full" />` of `#shared/ui`.
 - **A section loads, a card shows.** `MyLoans` is an async component: it asks its query, says what happens without data, and hands plain values to components that know nothing about loading. Those are the ones that are used again.
 - **`"use client"` stands only where somebody clicks or types,** and as low as possible: `ExtendLoanForm`, and not the table around it. A plain link and `<details>` need none.
@@ -175,7 +176,7 @@ export async function signedInPersonId(): Promise<string | null> {
 export const signedInAction = actionFor(signedInPersonId);
 ```
 
-It is the only door to the business: components get the types of the views from it with `import type`, and only the queries and actions of a feature call it. When the business is in another program, such as a server of this project or an API, read `references/in-front-of-an-api.md`: only this file changes.
+It is the only door to the business: components get the types of the views from it with `import type`, and only the queries and actions of a feature ask its modules. Who is signed in, a component may ask too. When the business is in another program, such as a server of this project or an API, read `references/in-front-of-an-api.md`: only this file changes.
 
 ```ts
 // src/features/loans/loans.queries.ts
@@ -260,7 +261,8 @@ export const borrowEquipment = signedInAction(borrowSchema, async (asked, borrow
   </FormDialog>
   ```
 - **Adding and changing** have the same fields: `EquipmentForm` gets `startValues` and `saveAction`, and `ChangeEquipmentForm` is the same form with the id: `` saveAction={(values) => changeEquipment({ equipmentId, ...values })} ``.
-- **Rows that come and go:** `useFieldArray({ control: form.control, name: "parts" })`. A field of a row is `` name={`parts.${place}.count`} ``. In the words it is `field: "parts.*.count"`, and the action says which row: `refusedWith(PARTS_REFUSALS[noted.reason], noted.details.place)`. Put such a form in a `<Suspense>`: the library makes random ids for the rows, and `next build` stops at them otherwise.
+- **A field that depends on another one:** `const kind = useWatch({ control: form.control, name: "kind" })`, and `{kind === "other" && <TextField … />}`.
+- **Rows that come and go:** `useFieldArray({ control: form.control, name: "parts" })`. The buttons that add a row or take one away have `type="button"`: Enter in a field would press them otherwise. A field of a row is `` name={`parts.${place}.count`} ``. In the words it is `field: "parts.*.count"`, and the action says which row: `refusedWith(PARTS_REFUSALS[noted.reason], noted.details.place)`. Put such a form in a `<Suspense>`: the library makes random ids for the rows, and `next build` stops at them otherwise.
 - **A single button needs no form:** `<ActionButton action={startRepair.bind(null, { repairId })}>Start</ActionButton>`, and `ConfirmDialog` in the same way for what cannot be taken back. Both say what the action refuses. A search is a `Form` of `next/form`, so that its words stand in the address.
 
 ## 8. Tests and the report

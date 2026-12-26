@@ -1,6 +1,7 @@
 // `apiAt` of arch-nextjs with the API of its reference, against a small server. Run by test_nextjs.py.
 import type { IncomingMessage } from "node:http";
 import { expect, it, vi } from "vitest";
+import { z } from "zod";
 import { apiAt } from "#shared/nextjs-responses";
 import { loansApi } from "../src/api/loans.api";
 import { otherProgram } from "./nextjs-other-program";
@@ -49,6 +50,15 @@ it("writes an id so that it cannot lead to another address", async () => {
   await api.extendLoan({ loanId: "../users/1", until: "2026-03-12" });
   expect(seen.map(({ method, url }) => `${method} ${url}`)).toEqual(["PUT /loans/..%2Fusers%2F1/until"]);
   await expect(api.extendLoan({ loanId: "..", until: "2026-03-12" })).rejects.toThrow('cannot have the loanId ".."');
+});
+
+it("keeps what the address says behind the question mark, and writes a value so that it stays one", async () => {
+  const seen: (string | undefined)[] = [];
+  const address = await otherProgram((request, response) => (seen.push(request.url), response.end('"l-1"')));
+  const ask = apiAt({ address, headers: async () => ({}) });
+  await ask("GET /loans?status=open", { gives: z.string() });
+  await ask("GET /loans?status=open", { gives: z.string(), query: { words: "a&b=c" } });
+  expect(seen).toEqual(["/loans?status=open", "/loans?status=open&words=a%26b%3Dc"]);
 });
 
 it("asks for every request who it is", async () => {

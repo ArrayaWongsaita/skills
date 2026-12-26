@@ -2,7 +2,7 @@
 
 import { openAction } from "#shared/form/action";
 import { refusedWith } from "#shared/form/form-answer";
-import { nothingSchema, partsSchema, wishSchema } from "./lab.schema";
+import { nothingSchema, partsSchema, shopSchema, takeSchema, wishSchema } from "./lab.schema";
 
 export const saveParts = openAction(partsSchema, async ({ parts }) => {
   const place = parts.findIndex(({ count }) => count > 9);
@@ -12,4 +12,8 @@ export const saveParts = openAction(partsSchema, async ({ parts }) => {
 
 export const saveWish = openAction(wishSchema, async () => undefined);
 
+export const saveShop = openAction(shopSchema, async () => undefined);
+
 export const askForMore = openAction(nothingSchema, async () => refusedWith({ says: "Not today" }));
+
+export const takeSome = openAction(takeSchema, async ({ count }) => (count === 2 ? refusedWith({ field: "count", says: "Only one is left" }) : undefined));
