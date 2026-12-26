@@ -1,5 +1,8 @@
 # Acceptance checks for arch-application
 
+For contract 2.0, 24 whole programs were built from nothing with all of these skills. Their results stand in
+`docs/superpowers/specs/2026-12-26-architecture-contract-2-design.md`; the ones on this page are older.
+
 Make a project with `arch-core/scripts/scaffold.py` for each run, link `arch-core`, `readable-code`, `arch-domain` and `arch-application`
 into its `.claude/skills/`, and give a fresh agent one task, twice each. Do not tell the agent what is looked for. The messages have the
 same frame as those in `arch-domain/evals/acceptance.md`.
@@ -45,7 +48,7 @@ must be unchanged. Then send these through the module's public API, with the sto
 
 - **All:** two people at once for the last one, and one person twice at once. Never more is given than there is, and nothing is taken twice.
 - **All:** the same requests in 3,000 random orders: the store and the outside step wait a random number of turns before and after each
-  call, and a request that gets `changed-meanwhile` or `no-answer` is sent again. The same must hold in every order.
+  call, and a request that gets `no-answer` is sent again. The same must hold in every order.
 - **All:** a save that breaks. Nothing is half saved, and asking again finishes the work without taking anything twice.
 - **`enrolment`, `rewards`:** the outside step is done but its answer is lost. What was held stays held, a method of the door lists it, and
   asking again takes nothing twice.

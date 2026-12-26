@@ -1,5 +1,8 @@
 # Acceptance checks for arch-nestjs
 
+For contract 2.0, 24 whole programs were built from nothing with all of these skills. Their results stand in
+`docs/superpowers/specs/2026-12-26-architecture-contract-2-design.md`; the ones on this page are older.
+
 The start project has two finished modules in memory: `tickets`, the box office of `arch-application` with `showSale` and `listShows` added, and
 `rewards` from `tests/rewards-module/`. `src/shared/sessions.adapters.ts` has `personOf(token)` and `end(token)`. Copy the architecture skills into
 its `.agents/skills/` and `.claude/skills/`, and give a fresh agent this message. Do not tell it what is looked for.

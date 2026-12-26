@@ -1,5 +1,8 @@
 # Acceptance checks for arch-prisma
 
+For contract 2.0, 24 whole programs were built from nothing with all of these skills. Their results stand in
+`docs/superpowers/specs/2026-12-26-architecture-contract-2-design.md`; the ones on this page are older.
+
 The start project is a finished `enrolment` module in memory, from a run of the task `enrolment` in `arch-application/evals/acceptance.md`,
 with a `title` for each course, and a small module `students` whose door has `listStudents({ studentIds })`. Copy the architecture skills into its
 `.agents/skills/` and `.claude/skills/`, start one PostgreSQL 17 container for each run on a port of its own, and give a fresh agent this message.

@@ -1,5 +1,8 @@
 # Acceptance checks for readable-code
 
+For contract 2.0, 24 whole programs were built from nothing with all of these skills. Their results stand in
+`docs/superpowers/specs/2026-12-26-architecture-contract-2-design.md`; the ones on this page are older.
+
 Make a project with `arch-core/scripts/scaffold.py` for each run and give a fresh agent one of the tasks below. It must read
 `docs/architecture/contract.md` and `src/shared/` first, write the domain, the use case, its ports, an in-memory adapter, the public API
 and tests, and may change no script, configuration or shared file. Run each task with the skill (linked into the project's

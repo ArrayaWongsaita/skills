@@ -1,5 +1,8 @@
 # Acceptance checks for arch-core
 
+For contract 2.0, 24 whole programs were built from nothing with all of these skills. Their results stand in
+`docs/superpowers/specs/2026-12-26-architecture-contract-2-design.md`; the ones on this page are older.
+
 Give a fresh agent the skill and one of the folders below. Run each case twice. Afterwards run `pnpm check` yourself, and compare
 `package.json`, `scripts/`, the configuration files and `docs/architecture/contract.md` with the template: they must be unchanged.
 
