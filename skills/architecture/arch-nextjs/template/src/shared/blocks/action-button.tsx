@@ -24,8 +24,9 @@ export function ActionButton({ action, variant, children }: ActionButtonProps) {
     });
   };
 
+  // Why: in the header of a page the button stands at the right end, and a long message would push it away.
   return (
-    <div className="flex flex-col items-start gap-2">
+    <div className="flex flex-col items-start gap-2 in-[header]:items-end in-[header]:text-right">
       <Button type="button" variant={variant} disabled={isSending} onClick={send}>
         {children}
       </Button>

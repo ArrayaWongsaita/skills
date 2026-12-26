@@ -14,6 +14,6 @@ export const saveWish = openAction(wishSchema, async () => undefined);
 
 export const saveShop = openAction(shopSchema, async () => undefined);
 
-export const askForMore = openAction(nothingSchema, async () => refusedWith({ says: "Not today" }));
+export const askForMore = openAction(nothingSchema, async () => refusedWith({ says: "Not today: the desk is closed, and opens again tomorrow at nine." }));
 
 export const takeSome = openAction(takeSchema, async ({ count }) => (count === 2 ? refusedWith({ field: "count", says: "Only one is left" }) : undefined));

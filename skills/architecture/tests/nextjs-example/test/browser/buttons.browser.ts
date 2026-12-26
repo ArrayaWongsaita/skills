@@ -2,14 +2,28 @@ import { expect, test } from "@playwright/test";
 import { isForAnAction } from "./lending";
 import { whatIsSeen } from "./person";
 
+const CLOSED = "Not today: the desk is closed, and opens again tomorrow at nine.";
+
 test("a button says what its action refuses, also what belongs to a field", async ({ page }) => {
   const { button, text } = whatIsSeen(page);
   await page.goto("/lab");
   await button("Ask for more").click();
-  await expect(text("Not today")).toBeVisible();
+  await expect(text(CLOSED)).toBeVisible();
   await button("Take nine").click();
   await expect(text("At most 3 of them")).toBeVisible();
 });
+
+for (const width of [1000, 340]) {
+  test(`a button at the top of a page stays where it is when it is refused, ${width} wide`, async ({ page }) => {
+    const { button, text } = whatIsSeen(page);
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto("/lab");
+    const before = await button("Ask at the top").boundingBox();
+    await button("Ask at the top").click();
+    await expect(text(CLOSED)).toBeVisible();
+    expect(await button("Ask at the top").boundingBox()).toEqual(before);
+  });
+}
 
 test("a question cannot be cancelled once it is being sent, and begins anew the next time", async ({ page }) => {
   const { button, text } = whatIsSeen(page);

@@ -15,7 +15,9 @@ import { Button } from "#shared/ui/button";
 export default function LabPage({ searchParams }: PageProps<"/lab">) {
   return (
     <>
-      <PageHeader title="Lab" />
+      <PageHeader title="Lab">
+        <ActionButton action={askForMore}>Ask at the top</ActionButton>
+      </PageHeader>
       <ChoiceLinks name="order" choices={{ "": "By name", newest: "The newest first" }} />
       <Suspense>
         {searchParams.then(({ order }) => (
