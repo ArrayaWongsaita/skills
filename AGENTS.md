@@ -10,6 +10,7 @@ Each skill lives in `skills/<category>/<name>/`:
 - `scripts/`: stdlib Python, 3.11 or later. Each script puts its own folder on `sys.path`.
 - `tests/`: pytest. `conftest.py` puts `scripts/` on `sys.path`.
 - `template/` (project-wiki): `wiki.py` and the block for `AGENTS.md`. `setup.py` puts them into a project and always replaces the project's copies, so no older version is recorded here.
+- `template/` (playwright-e2e): `e2e-changed.mjs` and the block for `AGENTS.md`, put into a project by `setup.py` in the same way.
 - `evals/acceptance.md`: the acceptance checks.
 - `skills/architecture/`: the architecture skill family. `arch-core/template/contract.md` is the versioned contract, `contract-versions.json` records each version, a skill that relies on the contract or on another skill carries `reviewed-against.json`, and `scripts/` and `tests/` check them.
 
@@ -34,6 +35,8 @@ uv run --no-project --python 3.12 --with pytest pytest skills/meta/cmd-delegate/
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/foreman/tests -q
 # project-wiki
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/project-wiki/tests -q
+# playwright-e2e (needs Node)
+uv run --no-project --python 3.12 --with pytest pytest skills/testing/playwright-e2e/tests -q
 # architecture (pnpm): run the pnpm line first; the checks need all four node_modules. The PostgreSQL tests need Docker and the browser tests need Chrome: they are skipped without it
 pnpm --dir skills/architecture/arch-core/template install --frozen-lockfile && pnpm --dir skills/architecture/tests/prisma-project install --frozen-lockfile && pnpm --dir skills/architecture/tests/nestjs-project install --frozen-lockfile && pnpm --dir skills/architecture/tests/nextjs-project install --frozen-lockfile
 uv run --no-project --python 3.12 --with pytest pytest skills/architecture/tests -q
