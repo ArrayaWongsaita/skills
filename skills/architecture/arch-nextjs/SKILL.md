@@ -74,7 +74,7 @@ Ask one question: **does it still mean something without the words of the busine
 | no | `src/features/<subject>/` | `BorrowForm`, `LoanStatus` |
 | only this one page needs it | beside its `page.tsx` | `order-side-menu.tsx` |
 
-- **How a day or a price is written is a component too:** with `<Day value={from} />` it looks the same everywhere. A function that two features need, such as one that makes satang of what was typed, stands in `src/shared/<name>.value.ts`.
+- **How a day or a price is written is a component too:** with `<Day value={from} />` it looks the same everywhere. A function that two features need, such as one that makes satang of what was typed, stands in `src/shared/<name>.value.ts`, where the rules of `domain/` hold.
 - **What is new gets a file of its own.** One that came with a skill, such as `src/shared/words.ts` or a block, is not brought up to date any more once it was changed.
 
 Imports go one way: `src/app/` > `src/features/` > `src/shared/`. A feature never imports another feature. When a page shows both, the page puts them together:

@@ -3,7 +3,6 @@
   "84f301a8c2ac36cb390b9cdcbd495128794ba98e96a786c4ce66f0f17961cce9"
  ],
  "architecture/stacks/nextjs.json": [
-  "96b44da5da14af82495c0aa8dcc0e244fe168d33ce38cc584e553e5d850230ad",
   "53bef3a4f0d20ed798f6411c6d7262c81906ef2a1dc94c0207e049613624f076"
  ],
  "components.json": [
@@ -19,7 +18,6 @@
   "b783348d5618047d0f37e12acd15c5a2c5f02809d8711e0764c9cea52750346c"
  ],
  "scripts/check-parts.mjs": [
-  "eb73bd7aa60a9c526dad68418e28e37dd2f99ed90a856acaffe8b948bfcb1778",
   "746270d4f4e60fcab214bac36f0c59df510c7aa52ebdd2c5fc94b9b4292482f3"
  ],
  "scripts/parts.mjs": [
@@ -29,7 +27,6 @@
   "e119e16d2660362599790b8b62220fead1e1d25c1d0df15351f3705ad52467e8"
  ],
  "src/app/globals.css": [
-  "5f12a794b08c87cff60f1b246f7b8fb6d615b13c9e4f87d867056d20e31b9237",
   "2963f68d3d7ca6864d217c98d326804eb8f8d0c76ef3e7be9bad17d5140087ec"
  ],
  "src/app/layout.tsx": [
@@ -45,7 +42,6 @@
   "fbc1aedf88b073fb95f5b5c2624fadad8f10d180d7a9a6d36232619a0dfc0c37"
  ],
  "src/shared/blocks/back-link.tsx": [
-  "ee844aa21e417167fa74dd4efb642b4d73758e0ffcc9dc54ac7fee6b091cbfa3",
   "29671f12bc9790246586f8aae2372ef526109b306295d65746871fdd86a294d1"
  ],
  "src/shared/blocks/confirm-dialog.tsx": [
@@ -61,8 +57,6 @@
   "39040fbd9d80b97eb10875daf0f26d62038a20ac1238149e39742dd3efdd2437"
  ],
  "src/shared/blocks/main-nav.tsx": [
-  "3ad1e4defc4bcb88cd983f3b775955abf88aa7753e00fff611e7c6a5f1184277",
-  "dab60c2047c6f66c5508dc4583582591acf08ae42cdd233739ad58903892caca",
   "efdbbb7effa96e1aa8b0209ee275a16ed99cec00e2b4bb6ecba37d0515e64dca"
  ],
  "src/shared/blocks/notice.tsx": [
@@ -72,8 +66,7 @@
   "2b50dc75b6b4d577c988997b73aab1914028cf645b1afae6eeb2d3c9758c4762"
  ],
  "src/shared/blocks/page-header.tsx": [
-  "291590018161974556281edafc14ef8681f3493505bf162b0ed0630409562b14",
-  "adbb1a352ed663d6d9b7fc1d5fede710d63646ac3c75cb0ee2b866bc0243df9c"
+  "291590018161974556281edafc14ef8681f3493505bf162b0ed0630409562b14"
  ],
  "src/shared/blocks/section.tsx": [
   "bd48ad338107d01ae51501d17238124a6db0e2d55e39f771e67adcf0ff731395"
@@ -124,7 +117,6 @@
   "1fff81dd011d882b57d6a5ba4763f4e9b2a4313901c470547d6dfacc76b5403f"
  ],
  "src/shared/nextjs-responses.ts": [
-  "c1271c5714e3d11d74d3a17ed498ebda63abeaf396e8b4f9814c673eb91a4fac",
   "6e164c165e3fa917c994b723db3bcacf41623d15c3fd73c4627787485eff27a4"
  ],
  "test/browser/home.browser.ts": [
