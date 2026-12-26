@@ -11,6 +11,7 @@ Each skill lives in `skills/<category>/<name>/`:
 - `tests/`: pytest. `conftest.py` puts `scripts/` on `sys.path`.
 - `template/` (part-slides): the React app the skill copies into a course, with its own vitest tests.
 - `template-versions.json` (part-slides): every version of each template file, so `scaffold.py` can bring a course's unchanged copy up to date. After you change a file in `template/`, run `python3 skills/teaching/part-slides/scripts/record_template_versions.py` and commit the JSON with the change. A test fails until you do.
+- `template/` (project-wiki): `wiki.py` and the block for `AGENTS.md`. `setup.py` puts them into a project and always replaces the project's copies, so no older version is recorded here.
 - `evals/acceptance.md`: the acceptance checks.
 - `skills/architecture/`: the architecture skill family. `arch-core/template/contract.md` is the versioned contract, `contract-versions.json` records each version, a skill that relies on the contract or on another skill carries `reviewed-against.json`, and `scripts/` and `tests/` check them.
 
@@ -33,6 +34,8 @@ uv run --no-project --python 3.12 --with pytest pytest skills/meta/vibe-delegate
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/cmd-delegate/tests -q
 # foreman
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/foreman/tests -q
+# project-wiki
+uv run --no-project --python 3.12 --with pytest pytest skills/meta/project-wiki/tests -q
 # course-builder
 uv run --no-project --python 3.12 --with pytest pytest skills/teaching/course-builder/tests -q
 # part-slides (pnpm): run the pnpm lines first; its end-to-end pytest needs the template's node_modules
