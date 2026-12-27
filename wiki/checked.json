@@ -11,7 +11,7 @@
   "delegates": {
     "skills/meta/cmd-delegate/scripts/cmd_turn.py": "5b96eb52e8889865",
     "skills/meta/opencode-delegate/scripts/opencode_turn.py": "c25e0885c1580dbc",
-    "skills/meta/vibe-delegate/scripts/vibe_turn.py": "ca4d19346e49e63a"
+    "skills/meta/vibe-delegate/scripts/vibe_turn.py": "b8599687fad090f5"
   },
   "project-wiki": {
     "skills/meta/project-wiki/scripts/setup.py": "7afdf826a378af9a",

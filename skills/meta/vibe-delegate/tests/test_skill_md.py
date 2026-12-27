@@ -38,10 +38,10 @@ def test_every_flag_the_skill_shows_is_one_the_script_takes(skill_md, flag):
 
 
 def test_the_skill_names_the_default_model_and_thinking(skill_md):
-    assert "deepseek-v4-1-flash-1017" in skill_md and "`max`" in skill_md
+    assert "mistral-5-0-flash" in skill_md and "`max`" in skill_md
 
 
-def test_the_skill_says_the_default_is_an_older_release_and_which_workers_run_the_newer_one(skill_md):
+def test_the_skill_says_deepseek_1214_is_not_in_the_catalog_and_which_workers_run_it(skill_md):
     line = next(line for line in skill_md.splitlines() if "DeepSeek-V4.1-Flash-1214" in line)
     assert "Invalid model" in line and "`opencode-delegate`" in line and "`cmd-delegate`" in line
 
