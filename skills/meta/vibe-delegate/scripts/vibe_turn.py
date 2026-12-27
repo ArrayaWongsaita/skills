@@ -5,7 +5,7 @@
                  [--max-turns N] [--max-price USD] [--trust] [--timeout 3600] [--status-file FILE] [--detach]
                  [--vibe PATH] MESSAGE
 
-A new turn runs `vibe -p` with the default model `deepseek-v4-1-flash-1017` (DeepSeek V4.1 Flash) at thinking `max`.
+A new turn runs `vibe -p` with the default model `mistral-5-0-flash` (Mistral 5 Flash, preview) at thinking `max`.
 `--model` and `--thinking` replace those. vibe chooses the session id itself; the script reads it from vibe's export
 and prints it as `session=<id>`. Pass it back as `--resume <id>` for a follow-up turn; vibe rejects `--model` and
 `--thinking` on a resumed session, so the script does not send them then.
@@ -42,7 +42,7 @@ import sys
 import time
 from pathlib import Path
 
-DEFAULT_MODEL = "deepseek-v4-1-flash-1017"  # DeepSeek V4.1 Flash, the alias in ~/.vibe/config.toml
+DEFAULT_MODEL = "mistral-5-0-flash"  # Mistral 5 Flash (Preview), the id in vibe's catalog
 DEFAULT_THINKING = "max"
 POLL_SECONDS = 0.2
 TERM_SECONDS = 5

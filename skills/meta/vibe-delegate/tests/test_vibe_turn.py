@@ -31,9 +31,9 @@ def test_a_new_turn_runs_vibe_headless_with_the_default_model_at_max_thinking(fa
     code, text, log = turn(fake, project, tmp_path)
     assert code == 0
     assert "'--auto-approve'" in text and "'--prompt-file'" in text
-    assert "'--model', 'deepseek-v4-1-flash-1017', '--thinking', 'max'" in text
+    assert "'--model', 'mistral-5-0-flash', '--thinking', 'max'" in text
     assert "'--resume'" not in text
-    assert vibe_turn.DEFAULT_MODEL == "deepseek-v4-1-flash-1017" and vibe_turn.DEFAULT_THINKING == "max"
+    assert vibe_turn.DEFAULT_MODEL == "mistral-5-0-flash" and vibe_turn.DEFAULT_THINKING == "max"
     assert f"'--workdir', '{project.resolve()}'" in text
     assert capsys.readouterr().out.strip() == f"status=done exit=0 session=abc-123 log={log}"
 

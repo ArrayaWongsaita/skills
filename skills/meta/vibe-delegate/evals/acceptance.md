@@ -10,7 +10,7 @@ uv run --no-project --python 3.12 --with pytest pytest skills/meta/vibe-delegate
 |---|---|---|
 | 1 | The frontmatter `name` is the folder name, the description starts with "Use when" and names `vibe`; `SKILL.md` has the reporting section | `test_skill_md.py` |
 | 2 | Every script and flag that `SKILL.md` shows exists in `vibe_turn.py` | `test_skill_md.py` |
-| 3 | A new turn runs `vibe --auto-approve --prompt-file … --output-dir … --time-limit …` in the project folder with `--model deepseek-v4-1-flash-1017 --thinking max`; `--model`, `--thinking`, `--max-turns` and `--max-price` replace or add to that; `SKILL.md` names the default | `test_vibe_turn.py`, `test_skill_md.py` |
+| 3 | A new turn runs `vibe --auto-approve --prompt-file … --output-dir … --time-limit …` in the project folder with `--model mistral-5-0-flash --thinking max`; `--model`, `--thinking`, `--max-turns` and `--max-price` replace or add to that; `SKILL.md` names the default | `test_vibe_turn.py`, `test_skill_md.py` |
 | 4 | `--resume <id>` sends the session and no `--model` or `--thinking`, which vibe rejects on a resumed session | `test_vibe_turn.py`, `test_skill_md.py` |
 | 5 | The message is passed in `<log>.prompt`, so a message starting with `-` or spanning lines arrives whole | `test_vibe_turn.py` |
 | 6 | The session id is read from vibe's `export.json` and printed as `session=<id>`; an export left by an earlier turn is never read | `test_vibe_turn.py` |
