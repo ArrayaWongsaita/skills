@@ -12,7 +12,7 @@ Open code only to see which files a note is about, and whether the note is still
 
 Give each thing one place, by the table "What goes where" in `SKILL.md`. Personal is what says something about the user and not about the project: a name, a habit, when they answer. When in doubt about one thing, put it in the list as a question.
 
-Group what is left into pages, one for each part of the project. With fewer than three pages to write, do not make a wiki: propose only the rules for `AGENTS.md`, and say why. Make one all the same when the user asked for it.
+Group what is left into pages, one for each part of the project. Each decision record that still holds gets a link on the page of its part, also when none of your notes mentions it: an agent finds the page by the file it changes, and the record only through the page. With fewer than three pages to write, do not make a wiki: propose only the rules for `AGENTS.md`, and say why. Make one all the same when the user asked for it.
 
 ## 3. Show one list, and wait
 
