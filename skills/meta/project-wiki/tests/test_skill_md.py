@@ -93,5 +93,6 @@ def test_the_message_for_a_worker_holds_what_the_script_printed(project, message
 
 
 def test_the_message_for_a_worker_keeps_it_out_of_the_wiki_and_asks_for_its_finds(message):
-    assert "leave wiki/ as it is" in message.lower() and "`wiki.py checked`" in message
+    """In the words of the block, which says the same to a worker that reads AGENTS.md."""
+    assert message.startswith("You work for another agent.") and "Change nothing in wiki/" in message and "`wiki.py checked`" in message
     assert "`Wiki:`" in message and "`Skill problem:`" in message

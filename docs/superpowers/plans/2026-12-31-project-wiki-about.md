@@ -14,7 +14,7 @@
 
 - `template/wiki.py` stays one file, runs on Python 3.9 and needs no git. Pages written for the version before still pass, except for a path in the text that leads nowhere.
 - Kinds of problem and exit codes stay as they are. `checked` still refuses `format`, `secret` and `gone`, and still does not mind `link`.
-- Limits: 600 words a page, 120 characters a summary, 90 days for a page without `covers`, 240 words for the block.
+- Limits: 600 words a page, 120 characters a summary, 90 days for a page without `covers`, 250 words for the block.
 - The repo is public: the project whose history was replayed is not named, and nothing of it is quoted.
 - One commit per change, `feat(project-wiki): …` or `docs(project-wiki): …`, on `feat/project-wiki-about`. No push until the owner asks.
 
@@ -58,7 +58,7 @@
 
 **Files:** `template/agents-block.md`, `SKILL.md`, `references/pages.md`, `references/start.md`, `tests/test_setup.py`, `tests/test_skill_md.py`.
 
-- [ ] Tests first: the block has fewer than 240 words and says `Wiki:`; the texts explain `about`; every kind of problem has its line.
+- [ ] Tests first: the block has fewer than 250 words and says `Wiki:`; the texts explain `about`; every kind of problem has its line.
 - [ ] Write the texts, commit the block and the audit apart.
 
 ### Task 6: runs

@@ -43,15 +43,16 @@ Follow `references/start.md`: read what is there, sort it, show the user one lis
 
 The block tells every agent how: read the pages of the files you touch, and correct them before you finish. `references/pages.md` says what makes a page good. Read it before you write one.
 
-When you hand work to a cheaper worker, you still write the pages: in a trial, a cheap model wrote down what the code already says and made up reasons. Run `python3 wiki/wiki.py for <files>` yourself, and add this to the message, with the lines it printed:
+When you hand work to a cheaper worker, you still write the pages: in a trial, a cheap model wrote down what the code already says and made up reasons. The block says so to both of you, but the worker has to hear that it works for an agent. Run `python3 wiki/wiki.py for <files>` yourself, and add this to the message, with the lines it printed:
 
 ```text
-Read these pages first. Where a line says "recheck", compare the page with the code before you trust it.
+You work for another agent. Read these pages first. Where a line says "recheck", compare the page with the
+code before you trust it.
 wiki/payment.md  Charges and refunds  recheck: src/payment/webhook.ts changed
-Leave wiki/ as it is and do not run `wiki.py checked`, whatever AGENTS.md says: I do both. End your reply
-with one line that starts with `Wiki:` for each thing worth keeping that the code does not show, such as a
-decision and its reason, or an attempt that failed. When this message, a page or the script got in your
-way, add a line that starts with `Skill problem:` and says what it was and where.
+Change nothing in wiki/ and do not run `wiki.py checked`: I do both. End your reply with one line that
+starts with `Wiki:` for each thing worth keeping that the code does not show, such as a decision and its
+reason, or an attempt that failed. When this message, a page or the script got in your way, add a line
+that starts with `Skill problem:` and says what it was and where.
 ```
 
 Start the worker in the folder that has the block. Vibe and Command Code, started in a subfolder, do not see the `AGENTS.md` above it; OpenCode does.
@@ -64,7 +65,7 @@ Run `python3 wiki/wiki.py check`. Each line is one problem:
 
 | Problem | What to do |
 |---|---|
-| `recheck` | A covered file changed, or the page was never checked. Read the page next to the code and correct what is no longer true, then `python3 wiki/wiki.py checked <page>` |
+| `recheck` | A covered file changed, or the page was never checked. Read the page next to the code and correct what is no longer true, then `python3 wiki/wiki.py checked <page>`. |
 | `gone` | A file in `covers` or `about` is not there. Find where it went and correct the header, or delete the page when its part is gone |
 | `old` | The page has no `covers` and was last checked more than 90 days ago. Look at its sources again, then `checked` |
 | `link` | A relative link, or a file that the text names in backticks, is not there. Correct it. A file that is meant to be missing is written without backticks |

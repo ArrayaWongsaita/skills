@@ -48,7 +48,7 @@ This is one project, one kind of agent and five days. Whether an alarm led to a 
 - In `about` only `*` (any part of a name) and `**` (any folders) are special, so that `app/[id]` stays the name of a folder. `covers` takes no patterns, as before.
 - A path or pattern of `about` that fits nothing is reported as `gone`, or a renamed folder would take its pages out of `for` without a word.
 - A path in the text counts when it stands in backticks, ends in a file name with an extension, begins with a folder of the project and is not left out by a `.gitignore`. On the 72 commits this rule complained twice, both times rightly. A file that is meant to be missing is written without backticks, and the message says so.
-- The block may have up to 240 words instead of 200, for change 3. It is the only text of the skill that those four sessions had read.
+- The block may have up to 250 words instead of 200, for change 3. It is the only text of the skill that those four sessions had read.
 - Nothing rewrites old pages at once. `SKILL.md` says to move folders from `covers` to `about` after an update.
 
 ## How we will know
