@@ -12,5 +12,8 @@
     "skills/meta/cmd-delegate/scripts/cmd_turn.py": "5b96eb52e8889865",
     "skills/meta/opencode-delegate/scripts/opencode_turn.py": "c25e0885c1580dbc",
     "skills/meta/vibe-delegate/scripts/vibe_turn.py": "b8599687fad090f5"
+  },
+  "readable-code": {
+    "skills/coding/readable-code/SKILL.md": "7985c912ea86f836"
   }
 }
