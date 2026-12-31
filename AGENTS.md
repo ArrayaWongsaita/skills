@@ -38,6 +38,8 @@ uv run --no-project --python 3.12 --with pytest pytest skills/meta/claude-adviso
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/foreman/tests -q
 # project-wiki
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/project-wiki/tests -q
+# consultant
+uv run --no-project --python 3.12 --with pytest pytest skills/meta/consultant/tests -q
 # playwright-e2e (needs Node)
 uv run --no-project --python 3.12 --with pytest pytest skills/testing/playwright-e2e/tests -q
 # vitest-unit (pnpm): run the pnpm line first, its tests are skipped without it

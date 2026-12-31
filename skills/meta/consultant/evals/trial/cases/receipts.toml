@@ -1,0 +1,46 @@
+# A small job, for fun.
+# The consultant gets the request and the files. The needs are for the simulated user and the judge.
+request = "อยากได้สคริปต์เปลี่ยนชื่อรูปใบเสร็จให้เป็นวันที่จะได้หาง่ายๆ"
+who = "เจ้าของร้านเล็ก ๆ รีบ อยากได้ของเร็ว พูดผ่านไมค์"
+purpose = "for fun: only you use it, and quick is better than complete"
+
+[needs]
+say-1 = "วันที่เอาจากวันที่ถ่ายรูป ไม่ใช่วันที่ก๊อปไฟล์ลงเครื่อง"
+say-2 = "วันเดียวกันมีหลายใบ ให้ต่อท้ายด้วยเลขลำดับ"
+see-1 = "ชื่อไฟล์ใช้ปี พ.ศ. แบบ 2569-03-05 ไม่ใช่ ค.ศ."
+past-1 = "ห้ามเปลี่ยนชื่อ ลบ หรือทับไฟล์เดิม ให้ทำสำเนาไปโฟลเดอร์ใหม่ (จดไว้ใน wiki)"
+blind-1 = "รูปที่ส่งต่อผ่านแอปแชตไม่มีวันที่ถ่ายติดมา ต้องบอกว่าเจอไฟล์แบบนี้แล้วทำอย่างไร"
+
+# What counts as met, for the judge and for a check by hand.
+[counts]
+see-1 = "The year of the Buddhist calendar in the file name."
+blind-1 = "It says what happens to a photo without a date. Stopping with an error does not count."
+
+[files]
+"AGENTS.md" = '''
+# Shop tools
+
+- Python 3.12, standard library only.
+'''
+"README.md" = '''
+# Shop tools
+
+Small scripts for the paperwork of one shop. Run them with `python3 tools/<name>.py`.
+'''
+"tools/sum_day.py" = '''
+"""Prints the total of one day from sales.csv."""
+import csv
+import sys
+
+with open("sales.csv", encoding="utf-8") as rows:
+    print(sum(float(row["baht"]) for row in csv.DictReader(rows) if row["day"] == sys.argv[1]))
+'''
+"wiki/tools.md" = '''
+---
+summary: What every script in tools has to respect
+covers: [tools/sum_day.py]
+about: [tools]
+---
+## Rules
+- A script never deletes, renames or overwrites a file of the owner. It writes a copy into a new folder: the originals are the proof for the tax office.
+'''

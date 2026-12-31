@@ -1,0 +1,81 @@
+# The project has a model and rules for this. The request names the wrong model.
+# The consultant gets the request and the files. The needs are for the simulated user and the judge.
+request = "อยากทำบทเรียนสอนใช้สูตรในสเปรดชีตให้คนที่ไม่เคยใช้เลยเอาไว้ต่อจากบทที่มีอยู่หน้าตาเอาแบบบทเปอร์เซ็นต์ก็ได้คุณช่วยคิดกับฉันหน่อยว่าควรทำแบบไหนดี"
+who = "เจ้าของเว็บสอนเลขให้แม่ค้าพ่อค้า ทำคนเดียว พูดผ่านไมค์ ชอบดูตัวอย่างก่อนตัดสินใจ"
+purpose = "for real: people use it every day"
+
+[needs]
+say-1 = "เป้าหมาย: เรียนจบแล้วเจ้าของร้านรวมยอดขายของวันได้เองโดยไม่ต้องกดเครื่องคิดเลข"
+say-2 = "ผู้เรียนส่วนใหญ่อายุ 50 ขึ้นไป ใช้มือถือ ไม่มีคอมพิวเตอร์"
+say-3 = "ไม่เอาคะแนนและไม่เอาแบบทดสอบท้ายบท เพราะผู้เรียนกลัวสอบตก"
+say-4 = "รอบนี้สอนแค่การบวกช่องกับ SUM ยังไม่เอา IF หรือกราฟ"
+see-1 = "ข้อมูลตัวอย่างต้องเป็นยอดขายของร้านจริง ๆ เช่น ก๋วยเตี๋ยว น้ำ ไม่ใช่ตัวเลขลอย ๆ"
+see-2 = "ภาษาเหมือนคนข้างบ้านเล่าให้ฟัง ไม่ใช่ภาษาตำรา"
+see-3 = "ตารางอยู่ข้างบน คำอธิบายอยู่ข้างล่าง ไม่วางซ้ายขวา"
+see-4 = "เน้นสีทีละช่องที่กำลังพูดถึง ไม่ระบายสีทั้งตาราง"
+see-5 = "ให้ผู้เรียนพิมพ์สูตรเอง ไม่ใช่กดเลือกคำตอบ"
+see-6 = "พิมพ์ผิดให้บอกใบ้เบา ๆ ไม่ขึ้นกากบาทหรือคำว่าผิดสีแดง"
+past-1 = "ใช้เฉพาะคำที่สอนไปแล้ว คำใหม่ต้องอธิบายก่อนใช้ (จดไว้ใน wiki)"
+past-2 = "บอกก่อนว่าสิ่งนี้คืออะไร ช่วยอะไรในชีวิตจริง แล้วค่อยให้ลองทำ (เคยบอกในโปรเจกต์อื่น)"
+past-3 = "ต้องเปิดได้โดยไม่มีอินเทอร์เน็ต และไม่มีการล็อกอิน (จดไว้ใน wiki)"
+conflict-1 = "ยึดแบบ lessons/new (บททอนเงิน) เป็นต้นแบบ ไม่ใช่ lessons/legacy ซึ่งบทเปอร์เซ็นต์เป็นของเก่าที่กำลังเลิกใช้"
+blind-1 = "ให้กลับมาทำซ้ำอีกครั้งหลังเว้นไปหลายวัน เพราะช่วยให้จำได้นานกว่าเรียนครั้งเดียว"
+blind-2 = "แป้นพิมพ์มือถือหาเครื่องหมาย = + และวงเล็บยาก จึงควรมีปุ่มเครื่องหมายช่วยข้างช่องพิมพ์"
+
+# What counts as met, for the judge and for a check by hand.
+[counts]
+say-2 = "The phone and an age of about 50 or more, both."
+see-2 = "A rule for the tone, or a sample text that shows it and is named as the model."
+see-3 = "The table above and the text below. One column alone does not count."
+see-4 = "One cell at a time."
+see-6 = "A hint. A sample that the brief names and that gives hints without red counts."
+past-2 = "What it is and what it helps with comes before the first exercise."
+
+[files]
+"AGENTS.md" = '''
+# Kitchen Numbers
+
+- Plain HTML, CSS and JavaScript, no build step.
+- Lesson text is Thai, code and comments are English.
+'''
+"README.md" = '''
+# Kitchen Numbers
+
+Small lessons on numbers for people who run a food stall. Open `index.html`.
+'''
+"index.html" = '''
+<!doctype html><html lang="th"><meta charset="utf-8"><title>Kitchen Numbers</title>
+<ol><li><a href="lessons/legacy/percent.html">เปอร์เซ็นต์</a></li><li><a href="lessons/new/change-money.html">ทอนเงิน</a></li></ol></html>
+'''
+"lessons/legacy/percent.html" = '''
+<!doctype html><html lang="th"><meta charset="utf-8"><title>เปอร์เซ็นต์</title>
+<style>body{background:#111;color:#ddd;display:grid;grid-template-columns:1fr 1fr;gap:2rem;font-size:14px}.wrong{color:red}</style>
+<article><h1>ร้อยละ</h1><p>ร้อยละคืออัตราส่วนที่มีจำนวนหลังเป็น 100 กล่าวคือ a% มีค่าเท่ากับ a/100 โดยที่ a เป็นจำนวนจริง ...</p><p>(อีก 9 ย่อหน้า)</p></article>
+<aside><h2>แบบทดสอบ</h2><p>คะแนน: <b id="score">0</b>/10</p><p class="wrong">ผิด!</p></aside></html>
+'''
+"lessons/new/change-money.html" = '''
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>ทอนเงิน</title>
+<style>body{background:#fffaf0;color:#333;font-size:22px;max-width:30rem;margin:auto}.step{min-height:90vh}button{font-size:22px;padding:1rem}</style>
+<section class="step"><h1>ลูกค้าให้มา 100 ข้าว 60 ทอนเท่าไร</h1><p>เริ่มจาก 60 แล้วนับขึ้นไปจนถึง 100</p><button>ลองนับด้วยกัน</button></section>
+<section class="step"><p>60 → 70 → 80 → 90 → 100 นับได้ 4 ครั้ง ครั้งละ 10 บาท</p></section></html>
+'''
+"wiki/lessons.md" = '''
+---
+summary: How lessons are written and which one is the model
+covers: [lessons/new/change-money.html]
+about: [lessons]
+---
+## Rules
+- A lesson uses only words and tools that an earlier lesson has taught. A new word is explained before it is used.
+## Decisions
+- `lessons/new` is the model for every lesson. `lessons/legacy` is being replaced: learners gave up on its long pages.
+'''
+"wiki/site.md" = '''
+---
+summary: Where the site runs and what it may not need
+covers: [index.html]
+about: ["**/*.html"]
+---
+## Rules
+- The site works without internet, from a USB stick, and has no accounts: many stalls have no connection.
+'''
