@@ -65,7 +65,7 @@ Run `python3 wiki/wiki.py check`. Each line is one problem:
 
 | Problem | What to do |
 |---|---|
-| `recheck` | A covered file changed, or the page was never checked. Read the page next to the code and correct what is no longer true, then `python3 wiki/wiki.py checked <page>`. |
+| `recheck` | A covered file changed, or the page was never checked. Read the page next to the code and correct what is no longer true, then `python3 wiki/wiki.py checked <page>`. When a folder causes it again and again and the page was right each time, the folder belongs under `about` |
 | `gone` | A file in `covers` or `about` is not there. Find where it went and correct the header, or delete the page when its part is gone |
 | `old` | The page has no `covers` and was last checked more than 90 days ago. Look at its sources again, then `checked` |
 | `link` | A relative link, or a file that the text names in backticks, is not there. Correct it. A file that is meant to be missing is written without backticks |
@@ -78,6 +78,15 @@ After a merge conflict in `checked.json` or `index.md`, take either side and run
 `checked` says that you compared the page with the code, so run it only for pages you have read next to their files. A page that was marked and not read is worse than an old one, because nobody looks at it again.
 
 When a page and the code disagree and nobody can say which is right, ask the user. Under Rules the page is right and the code has the fault: report that, and do not change the rule.
+
+## Audit: the user asks whether the wiki is true, or wants it cleaned up
+
+`check` sees only what changed since a page was marked. It says `ok` to a sentence that was wrong when it was written, and to a page that was marked and not read. So after `check`:
+
+1. Take every page, or those the user named, and compare each sentence with the code. Look hardest at lists, numbers and words such as "all", "only" and "none": they go wrong when something is added in another place.
+2. Correct what is wrong. Take out what the code or a document says by now, and work status.
+3. Look at the header: a path whose change can no longer make the page wrong moves from `covers` to `about`, or goes.
+4. Run `checked` for the pages you compared, and tell the user which sentences were wrong.
 
 ## Reporting problems with this skill
 
