@@ -11,6 +11,9 @@ export const PLAIN = ["--no-ext-diff", "--no-textconv", "--no-color"];
 let folder = import.meta.dirname;
 while (!existsSync(join(folder, "package.json")) && dirname(folder) !== folder) folder = dirname(folder);
 process.chdir(folder);
+// As the command line of Vitest does it: a configuration can ask for these, and leaves out a plugin of the app then.
+process.env.VITEST = process.env.TEST = "true";
+process.env.NODE_ENV ??= "test";
 
 const slashes = (path) => path.split(sep).join("/");
 export const isCode = (path) => /\.[mc]?[jt]sx?$/.test(path) && !/\.d\.[mc]?ts$/.test(path);
