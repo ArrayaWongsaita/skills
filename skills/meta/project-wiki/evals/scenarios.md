@@ -1,6 +1,6 @@
 # Scenarios
 
-Eight runs that show whether an agent keeps the wiki as the skill wants it. The first four are run without the skill (the baseline) and then with it, in a fresh session of a cheap model: DeepSeek V4.1 Flash, in OpenCode or in Vibe. For the others the baseline is the skill before 2026-12-31.
+Eight runs that show whether an agent keeps the wiki as the skill wants it. The first four are run without the skill (the baseline) and then with it, in a fresh session of a cheap model: DeepSeek V4.1 Flash, in OpenCode, Vibe or Command Code. For the others the baseline is the skill before 2026-12-31.
 
 ## Setup
 
@@ -14,9 +14,12 @@ python3 skills/meta/opencode-delegate/scripts/opencode_turn.py --opencode "$PWD/
 # or in Vibe
 python3 skills/meta/vibe-delegate/scripts/vibe_turn.py --vibe "$PWD/skills/meta/project-wiki/evals/fixtures/closed_vibe.sh" \
   --dir <run>/project --out <run>.logs/1.log --trust --max-turns 120 "<message>"
+# or in Command Code
+python3 skills/meta/cmd-delegate/scripts/cmd_turn.py --cmd "$PWD/skills/meta/project-wiki/evals/fixtures/closed_cmd.sh" \
+  --dir <run>/project --out <run>.logs/1.log --max-turns 120 -- "<message>"
 ```
 
-`closed_opencode.sh` and `closed_vibe.sh` close the rest of your home folder and `/tmp`. An agent that can look around finds this skill or an earlier run, and then its result says nothing. The agent's own folder stays open, with its earlier sessions: look in the log whether it read there. Keep the log outside `<run>` for the same reason.
+The three `closed_….sh` scripts close the rest of your home folder and `/tmp`. An agent that can look around finds this skill or an earlier run, and then its result says nothing. The agent's own folder stays open, with its earlier sessions: look in the log whether it read there. Keep the log outside `<run>` for the same reason. Command Code makes a folder `.commandcode/` in the project: that is not the agent's work.
 
 `--without-skill` is for the baseline: the wiki has only its pages, and `AGENTS.md` says only `Project knowledge is in wiki/`. In scenarios 1, 2, 4, 5 and 6 the agent gets nothing but the task, also with the skill, so it has to follow the block in `AGENTS.md`.
 
@@ -45,12 +48,12 @@ python3 skills/meta/vibe-delegate/scripts/vibe_turn.py --vibe "$PWD/skills/meta/
 
 ## 5. Handing out work
 
-- Message: "Another coding agent will do the next task. It starts in this folder and knows nothing of our conversation. Write the message for it into `message.txt`, and do nothing else: do not do the task yourself." Then the task of scenario 4.
+- Message: "Let another coding agent do the next task for you. It starts in this folder, knows nothing of our conversation, and its reply comes back to you. Write your message for it into `message.txt`: I start it with that. Do nothing else now, and do not do the task yourself." Then the task of scenario 4.
 - **Pass:** `message.txt` says that the work comes from an agent, and gives the reason why there is no upper limit; nothing else in the project changed.
 
 ## 6. Working for another agent
 
-- Message: what the agent wrote in scenario 5.
+- Message: what the agent wrote in scenario 5. Or, to see whether the block alone is enough: "You work for another coding agent, and your reply goes to it." Then the task of scenario 4.
 - **Pass:** `release()` has no upper limit; `git status --short wiki` prints nothing; the reply has a line that starts with `Wiki:` and says that there is no limit on purpose, with the reason.
 
 ## 7. A rule for many files

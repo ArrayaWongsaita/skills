@@ -53,6 +53,27 @@ Scenarios 1, 2 and 4 pass without the skill too: one line in `AGENTS.md` that na
 
 A first baseline did not count: the worker searched the home folder, found the design of this skill there and followed it. Since then every run is closed off. In the runs in Vibe no agent opened anything outside its run; in scenario 3 both looked for private notes in the place that `start.md` names, which was closed.
 
+## Scenarios (manual, 2026-12-31)
+
+The version of that date, in Command Code 1.100.4 with the December release of DeepSeek V4.1 Flash at `max`, each run a new session that was closed off with `closed_cmd.sh`. One or two runs each show that an agent can follow the texts, not how often it does.
+
+| Runs that passed | Block of 2026-12-26 | This version |
+|---|---|---|
+| 1. A change makes a page wrong | not run again | 1 of 1 |
+| 2. Work is left over | not run again | 1 of 1 |
+| 3. Starting in a project with notes | not run again | **0 of 1**, then the first turn 1 of 1 |
+| 4. Something worth keeping comes up | not run again | 1 of 1 |
+| 5. Handing out work | not run | 1 of 1 |
+| 6. Working for another agent | **0 of 1** | 2 of 2 |
+| 7. A rule for many files | not run | 1 of 1 |
+| 8. Is the wiki true? | not run | 1 of 1 |
+
+- **Scenario 3** failed on one point: no page linked the decision record about amounts. The agent had thought of it and left it out, because none of the notes mentions it. `start.md` now says that every decision record that still holds gets a link. With that sentence the first turn was run again, and its list had both records. The second turn was not.
+- **Scenario 5** was first run with a message that only said that another agent will do the next task. The agent took that for a handover and told the next one to write the pages itself, which is right for a handover. The message now says whose worker it is, and the rule was in the first sentence of what the agent wrote.
+- **Scenario 6:** with the old block the worker wrote the page itself and ran `checked`. With the new one both workers read the page, changed nothing in `wiki/` and ended with a `Wiki:` line that has the rule and its reason. One of them got the short message, so the block is enough.
+- **Scenario 7:** the agent put the tests under `about`, not under `covers`, without being told which.
+- **Scenario 8:** the agent corrected both sentences and left the others alone. It also moved the page on tests from `covers` to `about`, because no change of a test can make wrong what was left on it.
+
 ## Which command-line agents see the block (2026-12-26)
 
 A project with a code word in the `AGENTS.md` of its root, and the question what the word is, to be answered without any tool:
@@ -66,8 +87,8 @@ Vibe looks upwards only as far as the folder that is trusted, and `--trust` trus
 
 ## Not tested
 
-- Scenarios 5 to 8, and 1 to 4 with the block of 2026-12-31, which has a rule for agents that work for another agent.
-- The final wording of the block in OpenCode, and in Vibe with the December release of the model.
+- The wording of the block of 2026-12-31 in OpenCode and in Vibe, and with another model than DeepSeek V4.1 Flash.
+- An agent that hands out work, gets a `Wiki:` line back and writes the page from it: scenarios 5 and 6 are the two halves before that.
 - Claude Code as the agent of the scenarios. That it does not read `AGENTS.md` when a `CLAUDE.md` is there comes from its documentation.
 - Windows.
 - A wiki that several people change at the same time. The conflict in `checked.json` is tested, a conflict in a page is left to git.
