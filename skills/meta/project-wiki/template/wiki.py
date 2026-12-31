@@ -3,19 +3,24 @@
 # type: ignore
 """Written by the project-wiki skill. Do not edit this copy: the skill replaces it on update.
 
-The wiki keeps what the code cannot tell you, one page per part of the project. This script knows which page is about
-which files, and which of those files changed after the page was last compared with them.
+The wiki keeps what the code cannot tell you, one page per part of the project. This script knows which pages to read for
+a file, and which pages may be wrong because a file changed after somebody last compared the two.
 
-    python3 wiki/wiki.py for <path>...       the pages about these files or folders
+    python3 wiki/wiki.py for <path>...       the pages to read for these files or folders
     python3 wiki/wiki.py check [page]...     every problem, one per line
     python3 wiki/wiki.py checked <page>...   after you compared the page with the code: records that it is true now
     python3 wiki/wiki.py index               writes index.md again
 
+The header of a page:
+    summary  what the page is about, in one line
+    covers   files and folders whose change can make the page wrong: `for` names the page, and `check` after a change
+    about    files, folders and patterns (*, **) the page should be read for: `for` names the page, a change asks for nothing
+    checked  the date, only in a page without `covers`: this script writes it
 Problems:
     recheck  a covered file changed, or the page was never checked: compare the two, fix the page, then run `checked`
-    gone     a covered file is not there: correct `covers`, or delete the page
+    gone     a file in `covers` or `about` is not there: correct the header, or delete the page
     old      a page without `covers` was checked more than 90 days ago: look at its sources again, then run `checked`
-    link     a relative link leads nowhere
+    link     a relative link, or a file that the text names in `backticks`, is not there
     format   the script cannot read the page, or it is too long
     index    index.md does not match the pages: run `index`
     secret   the page holds a key or a token: take it out, and tell the user, who has to replace it
@@ -25,6 +30,7 @@ from __future__ import annotations
 
 import fnmatch
 import hashlib
+import itertools
 import json
 import os
 import posixpath
@@ -36,8 +42,8 @@ from pathlib import Path
 from urllib.parse import unquote
 
 HEADINGS = ("Rules", "Decisions", "Pitfalls", "Facts")
-FIELDS = ("summary", "covers", "checked")
-MAX_WORDS = 400
+FIELDS = ("summary", "covers", "about", "checked")
+MAX_WORDS = 600
 MAX_SUMMARY = 120
 MAX_AGE_DAYS = 90  # for a page without `covers`
 INDEX = "index.md"
@@ -63,7 +69,11 @@ HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]+(.*?)[ \t]*#*[ \t]*$", re.M)
 PAGE_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)")
 LINK = re.compile(r"\]\(\s*(?:<([^<>\n]+)>|((?:[^()\s]|\([^()\s]*\))+))")  # one level of () inside, as in app/(auth)/page.tsx
+FILE = re.compile(r"(?:[\w@.()\[\]-]+/)+[\w@.()\[\]-]*\.\w+")  # src/pay.ts, and not api/users, src/*.ts or src/<name>.ts
 THAI = re.compile(r"[\u0E00-\u0E7F]")
+
+
+Rule = tuple[bool, bool, list[str]]  # a line of a .gitignore: leaves out or takes back in, only folders, the pattern in parts
 
 
 class WrongUse(Exception):
@@ -76,6 +86,7 @@ class Page:
     path: Path
     summary: str = ""
     covers: list[str] = field(default_factory=list)  # files and folders, relative to the project
+    about: list[str] = field(default_factory=list)  # the same, and patterns
     checked: str = ""
     body: str = ""
     problems: list[str] = field(default_factory=list)  # what is wrong with its form
@@ -144,16 +155,17 @@ def _read_header(page: Page, text: str) -> None:
         page.problems.append("no summary")
     elif len(page.summary) > MAX_SUMMARY:
         page.problems.append(f"summary is {len(page.summary)} characters, at most {MAX_SUMMARY}")
-    for item in _items(fields.get("covers", "")):
-        covered = posixpath.normpath(item)
-        if covered.startswith("/") or covered.split("/")[0] == "..":
-            page.problems.append(f'covers "{item}" is outside the project')
-        elif covered == ".":
-            page.problems.append(f'covers "{item}" is the whole project: name the files')
-        elif covered.split("/")[0] == page.path.parent.name:
-            page.problems.append(f'covers "{item}" is the wiki itself')
-        else:
-            page.covers.append(covered)
+    for name, paths in (("covers", page.covers), ("about", page.about)):
+        for item in _items(fields.get(name, "")):
+            path = posixpath.normpath(item)
+            if path.startswith("/") or path.split("/")[0] == "..":
+                page.problems.append(f'{name} "{item}" is outside the project')
+            elif not path.strip("./*"):
+                page.problems.append(f'{name} "{item}" is the whole project: name the files')
+            elif path.split("/")[0] == page.path.parent.name:
+                page.problems.append(f'{name} "{item}" is the wiki itself')
+            else:
+                paths.append(path)
     page.checked = _plain(fields.get("checked", ""))
     if page.checked and not _date(page.checked):
         page.problems.append(f'checked "{page.checked}" is not a date')
@@ -166,7 +178,7 @@ def _read_body(page: Page) -> None:
         page.problems.append("no heading")
     words = word_count(page.body)
     if words > MAX_WORDS:
-        page.problems.append(f"{words} words, at most {MAX_WORDS}: split the page")
+        page.problems.append(f"{words} words, at most {MAX_WORDS}: move one subject, with all its reasons, to a page of its own")
 
 
 def without_secrets(text: str) -> tuple[str, list[str]]:
@@ -226,6 +238,14 @@ def broken_links(page: Page) -> list[str]:
             if not re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", target) and not os.path.exists(page.path.parent / target)]
 
 
+def lost_files(project: Path, page: Page) -> list[str]:
+    """Files of the project that the text names in backticks and that are not there."""
+    spans = (span.group().strip("`").strip() for span in CODE_SPAN.finditer(without_code_blocks(page.body)))
+    named = dict.fromkeys(posixpath.normpath(span) for span in spans if FILE.fullmatch(span))
+    return [path for path in named if path.split("/")[0] != ".." and (project / path.split("/")[0]).is_dir()
+            and not (project / path).exists() and not _ignored(project, project / path)]
+
+
 def index_text(found: list[Page]) -> str:
     """A list and not a table: a formatter would pad the cells of a table on every run."""
     rows = []
@@ -252,8 +272,8 @@ def _file_fingerprint(path: str | Path) -> str:
         return "unreadable"
 
 
-def _ignore_rules(folder: Path) -> list[tuple[bool, bool, list[str]]]:
-    """The lines of the .gitignore in a folder: whether it leaves out or takes back in, only folders, the pattern in parts."""
+def _ignore_rules(folder: Path) -> list[Rule]:
+    """The lines of the .gitignore in a folder."""
     try:
         text = (folder / ".gitignore").read_text(encoding="utf-8-sig", errors="surrogateescape")
     except OSError:
@@ -280,22 +300,35 @@ def _fits(names: tuple[str, ...], pattern: list[str]) -> bool:
     return _fits(names[1:], pattern[1:])
 
 
+def _rules_above(project: Path, path: Path) -> dict[Path, list[Rule]]:
+    """The rules of each .gitignore above a path, from the top of the repository on."""
+    top = next((above for above in (project, *project.parents) if (above / ".git").exists()), project)
+    return {above: _ignore_rules(above) for above in path.parents if above == top or top in above.parents}
+
+
+def _left_out(rules: dict[Path, list[Rule]], path: Path, is_folder: bool) -> bool:
+    left_out = False
+    for above in reversed(path.parents):  # the last line that fits decides, and the deeper file comes last
+        for leaves_out, only_folders, pattern in rules.get(above, ()):
+            if (is_folder or not only_folders) and _fits(path.relative_to(above).parts, pattern):
+                left_out = leaves_out
+    return left_out
+
+
+def _ignored(project: Path, path: Path) -> bool:
+    """Whether a path of the project, or a folder above it, is left out: a build makes it, and a fresh clone does not have it."""
+    rules = _rules_above(project, path)
+    return any(part.name in LEFT_OUT or _left_out(rules, part, part != path) for part in (path, *path.parents) if project in part.parents)
+
+
 def files_in(project: Path, folder: Path) -> list[Path]:
     """The files of a covered folder that count: not what a .gitignore names, not LEFT_OUT, and no name that starts with a
     dot. The .gitignore files are read here, because git may be missing or refuse to answer where an agent runs.
     When they name everything in the folder, all of it counts: `covers` names the folder all the same."""
-    top = next((above for above in (project, *project.parents) if (above / ".git").exists()), project)
-    rules = {above: _ignore_rules(above) for above in folder.parents if above == top or top in above.parents}
+    rules = _rules_above(project, folder)
 
     def counts(path: Path, is_folder: bool) -> bool:
-        if path.name.startswith(".") or path.name in LEFT_OUT:
-            return False
-        left_out = False
-        for above in reversed(path.parents):  # the last line that fits decides, and the deeper file comes last
-            for leaves_out, only_folders, pattern in rules.get(above, ()):
-                if (is_folder or not only_folders) and _fits(path.relative_to(above).parts, pattern):
-                    left_out = leaves_out
-        return not left_out
+        return not (path.name.startswith(".") or path.name in LEFT_OUT or _left_out(rules, path, is_folder))
 
     def walk(read_rules: bool) -> list[Path]:
         files = []
@@ -336,7 +369,7 @@ def changes(project: Path, page: Page, recorded: dict) -> list[tuple[str, str]]:
     for covered in page.covers:
         now = fingerprint(project, covered)
         if now is None:
-            found.append(("gone", f"{covered} is not there{' (patterns are not supported)' if '*' in covered else ''}"))
+            found.append(("gone", f"{covered} is not there{' (patterns work only in `about`)' if '*' in covered else ''}"))
         elif known and covered not in known:
             found.append(("recheck", f"{covered} was never checked"))
         elif known and known[covered] != now:
@@ -356,12 +389,36 @@ def read_records(wiki: Path) -> dict | None:
     return records if isinstance(records, dict) and all(isinstance(value, dict) for value in records.values()) else None
 
 
-def covering(found: list[Page], paths: list[str]) -> list[Page]:
-    """The pages that cover one of the paths, a folder above it, or something in it."""
-    def touch(covered: str, path: str) -> bool:
-        return path in (covered, ".") or path.startswith(covered + "/") or covered.startswith(path + "/")
+def _in_pattern(names: list[str], pattern: list[str], is_folder: bool) -> bool:
+    """Whether a path fits, lies in a folder that does, or is a folder that can hold something that does."""
+    if not names or not pattern:
+        return not pattern or is_folder
+    if pattern[0] == "**":
+        return is_folder or any(_in_pattern(names[start:], pattern[1:], False) for start in range(len(names)))
+    part = re.sub(r"[?[]", r"[\g<0>]", pattern[0])  # only * is special: app/[id] is the name of a folder
+    return fnmatch.fnmatchcase(names[0], part) and _in_pattern(names[1:], pattern[1:], is_folder)
 
-    return [page for page in found if any(touch(covered, path) for covered in page.covers for path in paths)]
+
+def _is_there(project: Path, named: str) -> bool:
+    """Whether the project has a path of `about`, or something that fits its pattern."""
+    pattern = named.split("/")
+    fixed = project.joinpath(*itertools.takewhile(lambda part: "*" not in part, pattern))
+    if "*" not in named:
+        return fixed.exists()
+    for place, folders, files in os.walk(fixed):
+        here = Path(place).relative_to(project).parts
+        if any(_in_pattern([*here, name], pattern, False) for name in folders + files):
+            return True
+        folders[:] = [name for name in folders if name not in (".git", *LEFT_OUT) and _in_pattern([*here, name], pattern, True)]
+    return False
+
+
+def pages_for(project: Path, found: list[Page], paths: list[str]) -> list[Page]:
+    """The pages to read for one of the paths: `covers` or `about` names it, a folder above it, or something in it."""
+    def touches(named: str, path: str) -> bool:
+        return path == "." or named.startswith(path + "/") or _in_pattern(path.split("/"), named.split("/"), (project / path).is_dir())
+
+    return [page for page in found if any(touches(named, path) for named in page.covers + page.about for path in paths)]
 
 
 def _missing(path: str) -> int:
@@ -399,6 +456,8 @@ def _problems(wiki: Path, page: Page, recorded: dict, kinds: tuple[str, ...] = (
     found = [("format", detail) for detail in page.problems]
     found += [("secret", kind) for kind in page.secrets]
     found += [("link", f"{target} is not there") for target in broken_links(page)]
+    found += [("link", f"{path} is not there (is it meant to be missing? then write it without backticks)") for path in lost_files(wiki.parent, page)]
+    found += [("gone", f"{named} is not there") for named in page.about if not _is_there(wiki.parent, named)]
     found += changes(wiki.parent, page, recorded)
     return [f"{kind}  {wiki.name}/{page.name}.md  {detail}" for kind, detail in found if not kinds or kind in kinds]
 
@@ -416,9 +475,9 @@ def name_pages(wiki: Path, paths: list[str]) -> int:
         reasons = "; ".join(detail for _, detail in changes(project, page, recorded))
         return "  ".join(part for part in (f"{wiki.name}/{page.name}.md", page.summary, note, reasons and f"recheck: {reasons}") if part)
 
-    named = covering(found, wanted)
+    named = pages_for(project, found, wanted)
     lines = [line(page) for page in named]
-    missed = [path for path in wanted if not covering(found, [path])]
+    missed = [path for path in wanted if not pages_for(project, found, [path])]
     if missed:
         lines.append("no page covers " + ", ".join(path if os.path.exists(project / path) else f"{path} (not there)" for path in missed))
     for folder in filter(None, dict.fromkeys(map(posixpath.dirname, missed))):  # the project's own folder is not a part of it
@@ -444,16 +503,18 @@ def check(wiki: Path, names: list[str]) -> int:
     return 1 if problems else 0
 
 
-def _write_date(path: Path) -> None:
-    """Set the `checked` line of the header and touch nothing else, line endings included."""
+def _write_date(path: Path, wanted: bool) -> None:
+    """Set the `checked` line of the header, or take it out, and touch nothing else, line endings included."""
     with open(path, encoding="utf-8", newline="") as file:
         lines = file.read().splitlines(keepends=True)
     end = next(number for number, line in enumerate(lines) if number and line.rstrip() == "---")
     old = [number for number in range(1, end) if lines[number].startswith("checked:")]
     start, stop = (old[0], old[0] + 1) if old else (end, end)
-    lines[start:stop] = [f"checked: {date.today().isoformat()}" + ("\r\n" if lines[0].endswith("\r\n") else "\n")]
-    with open(path, "w", encoding="utf-8", newline="") as file:
-        file.write("".join(lines))
+    new = [f"checked: {date.today().isoformat()}" + ("\r\n" if lines[0].endswith("\r\n") else "\n")] if wanted else []
+    if lines[start:stop] != new:
+        lines[start:stop] = new
+        with open(path, "w", encoding="utf-8", newline="") as file:
+            file.write("".join(lines))
 
 
 def record(wiki: Path, names: list[str]) -> int:
@@ -465,7 +526,7 @@ def record(wiki: Path, names: list[str]) -> int:
         return 1
     recorded = read_records(wiki) or {}
     for page in chosen:
-        _write_date(page.path)
+        _write_date(page.path, not page.covers)  # with `covers`, RECORDS says more, and dates only cause merge conflicts
         recorded[page.name] = {covered: fingerprint(wiki.parent, covered) for covered in page.covers}
     known = {page.name for page in found if page.covers}
     recorded = {name: prints for name, prints in recorded.items() if name in known}

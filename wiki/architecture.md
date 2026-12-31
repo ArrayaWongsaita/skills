@@ -1,7 +1,7 @@
 ---
 summary: The architecture skill family (arch-*, readable-code) and its contract: how it is split, which design is current
 covers: [skills/architecture/arch-core/template/contract.md, skills/architecture/arch-core/SKILL.md, skills/architecture/arch-domain/SKILL.md, skills/architecture/arch-application/SKILL.md, skills/architecture/arch-prisma/SKILL.md, skills/architecture/arch-nestjs/SKILL.md, skills/architecture/arch-nextjs/SKILL.md]
-checked: 2026-12-26
+about: [skills/architecture]
 ---
 ## Rules
 - One skill for each concern and one for each stack, so that an edit touches one skill. Do not merge `arch-domain` with `arch-application`, or two stack skills.

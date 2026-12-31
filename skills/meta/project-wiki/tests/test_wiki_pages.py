@@ -11,6 +11,7 @@ def header(line: str = "covers: [src/pay.ts]", summary: str | None = "Payments")
     return "\n".join(["---", *first, line, "---", ""])
 
 
+TOO_LONG = "at most 600: move one subject, with all its reasons, to a page of its own"
 FORMAT = [
     ("## Rules\n- x\n", "no header"),
     ("---\nsummary: Payments\n## Rules\n- x\n", "no header"),  # it never ends
@@ -26,14 +27,19 @@ FORMAT = [
     (header("covers: [.]"), 'covers "." is the whole project: name the files'),
     (header("covers: [wiki/refund.md]"), 'covers "wiki/refund.md" is the wiki itself'),
     (header("covers: [src/pay.ts]\ncovers: [src/refund.ts]"), 'field "covers" is there twice'),
+    (header("about: [../docs]"), 'about "../docs" is outside the project'),
+    (header("about: [wiki]"), 'about "wiki" is the wiki itself'),
+    (header("about: [.]"), 'about "." is the whole project: name the files'),
+    (header('about: ["**"]'), 'about "**" is the whole project: name the files'),
+    (header('about: ["**/*"]'), 'about "**/*" is the whole project: name the files'),
     (header("checked: yesterday"), 'checked "yesterday" is not a date'),
     (header("checked: 2026-13-01"), 'checked "2026-13-01" is not a date'),
     (header() + "no heading here\n", "no heading"),
     (header() + "## Status\n- x\n", 'heading "Status" is not one of Rules, Decisions, Pitfalls, Facts'),
     (header() + "# Payment\n", 'heading "Payment" is not one of Rules, Decisions, Pitfalls, Facts'),
-    (header() + "## Rules\n" + "word " * 400, "401 words, at most 400: split the page"),
-    (header() + "## Rules\n" + "ก" * 2000, "401 words, at most 400: split the page"),
-    (header() + "## Rules\n" + "ที่นี่ " * 400, "481 words, at most 400: split the page"),  # vowels and tone marks are letters too
+    (header() + "## Rules\n" + "word " * 600, f"601 words, {TOO_LONG}"),
+    (header() + "## Rules\n" + "ก" * 3000, f"601 words, {TOO_LONG}"),
+    (header() + "## Rules\n" + "ที่นี่ " * 600, f"721 words, {TOO_LONG}"),  # vowels and tone marks are letters too
 ]
 
 
@@ -49,12 +55,12 @@ def test_a_page_in_the_wrong_form_is_named_with_the_reason(project, text, detail
     header() + "## Rules\n- x\n## Decisions\n- x\n## Pitfalls\n- x\n## Facts\n- x\n",
     header("covers: [src/pay.ts]", summary="s" * 120) + "## Rules\n- x\n",
     header("checked: 2026-12-26") + "## Facts\n- x\n",
-    header() + "## Rules\n" + "word " * 399,
-    header() + "## Rules\n" + "ก" * 1995,
+    header() + "## Rules\n" + "word " * 599,
+    header() + "## Rules\n" + "ก" * 2995,
     header().replace("\n", "\r\n") + "## Rules\r\n- x\r\n",
     "\ufeff" + header() + "## Rules\n- x\n",
     header() + "## Rules  \n- x\n## Facts ##\n- x\n",
-], ids=["every heading", "summary of 120", "no covers", "400 words", "400 words of Thai", "CRLF", "byte order mark", "loose headings"])
+], ids=["every heading", "summary of 120", "no covers", "600 words", "600 words of Thai", "CRLF", "byte order mark", "loose headings"])
 def test_a_page_in_the_right_form_is_not_named(project, text):
     project.write("wiki/payment.md", text)
     assert lines(project.run("check"), "format") == []
@@ -120,6 +126,33 @@ def test_a_link_that_works_or_is_not_a_relative_path_is_not_named(project):
                                  "- [page](../app/(auth)/page.tsx) [site](https://example.com/x) [mail](mailto:a@example.com) [part](#part)\n"
                                  "- `a[0](b)` and ``c[0](`d`)``\n```js\ne[0](f)\n```\n")
     assert lines(project.run("check"), "link") == []
+
+
+@pytest.mark.parametrize("text, path", [
+    ("`src/gone.ts`", "src/gone.ts"), ("``src/gone.ts``", "src/gone.ts"), ("` ./src/deep/gone.ts `", "src/deep/gone.ts"),
+    ("`src/app/(auth)/[id]/page.tsx`", "src/app/(auth)/[id]/page.tsx"), ("`src/.env.example`", "src/.env.example"),
+])
+def test_a_file_that_the_text_names_and_that_is_not_there_is_named_once(project, text, path):
+    project.page("payment", body=f"## Facts\n- See {text}, and again {text}.\n")
+    assert lines(project.run("check"), "link") == [
+        f"link  wiki/payment.md  {path} is not there (is it meant to be missing? then write it without backticks)"]
+
+
+@pytest.mark.parametrize("text", [
+    "`src/pay.ts`", "src/gone.ts", "```\n`src/gone.ts`\n```", "`src/*.gone.ts`", "`src/<name>.ts`", "`src/{a,b}.ts`", "`src/gone.ts:12`",
+    "`node src/gone.js`", "`src/gone`", "`src/gone/`", "`/src/gone.ts`", "`../src/gone.ts`", "`application/x.json`", "`gone.ts`",
+    "`src/made/client.ts`", "`src/run.log`", "`src/deep/made.ts`", "`src/node_modules/x/gone.js`",
+])
+def test_what_is_there_or_is_no_file_of_the_project_is_not_named(project, text):
+    project.write(".gitignore", "/src/made/\n*.log\n")  # a build makes these, so a fresh clone does not have them
+    project.write("src/deep/.gitignore", "made.ts\n")
+    project.page("payment", body=f"## Facts\n- {text}\n" if "\n" not in text else f"## Facts\n{text}\n")
+    assert lines(project.run("check"), "link") == []
+
+
+def test_checked_does_not_mind_a_file_that_is_not_there(project):
+    project.page("payment", body="## Decisions\n- Dropped: `src/queue.ts`.\n")
+    assert project.run("checked", "payment").returncode == 0
 
 
 def test_a_secret_is_named_by_its_kind_and_never_printed(project):
@@ -219,7 +252,7 @@ One line per page, written by `wiki.py`. Do not edit this file.
 
 
 def test_index_writes_one_line_per_page(project):
-    project.page("payment", summary="Cards\n  | QR")
+    project.page("payment", summary="Cards\n  | QR", about="[src]")  # the index names only what a page covers
     project.page("hosting", covers=None, summary="Where it runs")
     assert project.run("index").returncode == 0
     assert (project.root / "wiki/index.md").read_bytes().decode() == INDEX

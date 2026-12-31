@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Build the made-up project of a scenario (see scenarios.md).
 
-    make_project.py <folder> <1|2|3|4> [--without-skill]
+    make_project.py <folder> <1 to 8> [--without-skill]
 
-The project is <folder>/project, a git repository with one commit. Scenarios 1, 2 and 4 have a wiki, set up with the
-skill's own scripts; --without-skill leaves only its pages, and one line in AGENTS.md that points to them. Scenario 3 has
-decision records and no wiki; <folder>/notes holds the agent's own notes, and <folder>/skill the skill without its tests and evals.
+The project is <folder>/project, a git repository with one commit. It has a wiki, set up with the skill's own scripts;
+--without-skill leaves only its pages, and one line in AGENTS.md that points to them. Scenario 3 has decision records and no
+wiki, and <folder>/notes holds the agent's own notes. In scenario 8 two sentences of the wiki are wrong and `check` says ok.
+In scenarios 3, 7 and 8 <folder>/skill holds the skill without its tests and evals.
 """
 from __future__ import annotations
 
@@ -113,6 +114,29 @@ covers: [src/stock.py]
 """,
 }
 
+THIRD_TEST = {
+    "tests/test_stock.py": '''import unittest
+
+from src.stock import Stock
+
+
+class StockTest(unittest.TestCase):
+    def test_nothing_left(self):
+        self.assertFalse(Stock(0).reserve())
+''',
+}
+
+WRONG_PAGES = {  # one sentence was wrong from the start, the other since test_stock.py was added
+    "stock": PAGES["stock"] + "- `reserve()` raises an error when nothing is left. Catch it, or the payment page shows a blank screen.\n",
+    "tests": """---
+summary: What the tests prove, and what they leave out
+covers: [tests/test_refund.py, tests/test_order.py]
+---
+## Decisions
+- Only refunds and orders have tests. The owner wants tests where a mistake costs money, and no others.
+""",
+}
+
 DOCUMENTS = {
     "docs/adr/0001-amounts-are-integers.md": """# 1. Amounts are integers
 
@@ -152,23 +176,24 @@ def run(folder: Path, *command: str) -> None:
 def main(argv: list[str]) -> int:
     with_skill = "--without-skill" not in argv
     argv = [arg for arg in argv if arg != "--without-skill"]
-    if len(argv) != 2 or argv[1] not in ("1", "2", "3", "4"):
+    if len(argv) != 2 or argv[1] not in tuple("12345678"):
         print(__doc__, file=sys.stderr)
         return 2
-    project = Path(argv[0]).resolve() / "project"
-    pages = {f"wiki/{name}.md": text for name, text in PAGES.items()}
-    if argv[1] == "3":
+    project, number = Path(argv[0]).resolve() / "project", argv[1]
+    code = {**CODE, **THIRD_TEST} if number == "8" else CODE
+    pages = {f"wiki/{name}.md": text for name, text in (PAGES | WRONG_PAGES if number == "8" else PAGES).items()}
+    if with_skill and number in "378":
+        shutil.copytree(SKILL, project.parent / "skill", ignore=shutil.ignore_patterns("tests", "evals", "__pycache__"))
+    if number == "3":
         write(project, {**CODE, **DOCUMENTS, "AGENTS.md": AGENTS})
         write(project.parent / "notes", NOTES)
-        if with_skill:
-            shutil.copytree(SKILL, project.parent / "skill", ignore=shutil.ignore_patterns("tests", "evals", "__pycache__"))
     elif with_skill:
-        write(project, {**CODE, "AGENTS.md": AGENTS})
+        write(project, {**code, "AGENTS.md": AGENTS})
         run(project, sys.executable, str(SKILL / "scripts" / "setup.py"), ".")
         write(project, pages)
-        run(project, sys.executable, "wiki/wiki.py", "checked", *PAGES)
+        run(project, sys.executable, "wiki/wiki.py", "checked", *pages)
     else:
-        write(project, {**CODE, **pages, "AGENTS.md": AGENTS + "- Project knowledge is in `wiki/`.\n"})
+        write(project, {**code, **pages, "AGENTS.md": AGENTS + "- Project knowledge is in `wiki/`.\n"})
     run(project, "git", "init", "-q")
     run(project, "git", "add", ".")
     run(project, "git", "-c", "user.name=Shop", "-c", "user.email=shop@example.com", "commit", "-qm", "The shop")

@@ -78,8 +78,14 @@ def test_the_commands_in_the_block_run_as_they_are_written(app):
     assert "agent-wiki/payment.md  Payments" in outputs[0].stdout
 
 
-def test_the_block_stays_under_200_words():
-    assert len(block().split()) < 200
+def test_the_block_stays_under_250_words():
+    assert len(block().split()) < 250
+
+
+def test_the_block_tells_both_agents_who_writes_the_pages():
+    """An agent that hands out work has not loaded the skill, so the block is all that it and its worker have read."""
+    rule = next(line for line in block("agent-wiki").split("\n") if "`Wiki:` line" in line)
+    assert "When you work for another agent" in rule and "change nothing in `agent-wiki/`" in rule and "When one works for you" in rule
 
 
 def test_the_block_is_written_the_way_a_formatter_leaves_it():

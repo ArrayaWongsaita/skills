@@ -1,7 +1,7 @@
 ---
 summary: The scripts that run OpenCode, Vibe and Command Code as headless workers, and how each stops a turn
 covers: [skills/meta/opencode-delegate/scripts/opencode_turn.py, skills/meta/vibe-delegate/scripts/vibe_turn.py, skills/meta/cmd-delegate/scripts/cmd_turn.py]
-checked: 2026-12-27
+about: [skills/meta/*-delegate]
 ---
 ## Decisions
 - Three scripts that repeat some code, and no shared module: each skill is installed alone. See "Approaches" in the [cmd-delegate design](../docs/superpowers/specs/2026-12-26-cmd-delegate-design.md).

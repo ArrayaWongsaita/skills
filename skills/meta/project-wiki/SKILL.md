@@ -37,21 +37,22 @@ What the user says in the conversation wins over the page and over the code. Cha
 
 Follow `references/start.md`: read what is there, sort it, show the user one list of what goes where and what is left out, and wait for the answer. **Write nothing before that answer,** also when the request sounds like a go. An agent without this skill wrote at once, and put the user's habits and the state of a pull request into the repository.
 
-`python3 <skill>/scripts/setup.py <project>` puts in the script and the block. Run it again at any time to bring both up to date; pages are never touched.
+`python3 <skill>/scripts/setup.py <project>` puts in the script and the block. Run it again at any time to bring both up to date; pages are never touched. When no page has an `about` yet, look at the folders in `covers`: one that is there only so that `for` finds the page moves to `about`, as `references/pages.md` says.
 
 ## Record: something was learned
 
 The block tells every agent how: read the pages of the files you touch, and correct them before you finish. `references/pages.md` says what makes a page good. Read it before you write one.
 
-When you hand work to a cheaper worker, you still write the pages: in a trial, a cheap model wrote down what the code already says and made up reasons. Run `python3 wiki/wiki.py for <files>` yourself, and add this to the message, with the lines it printed:
+When you hand work to a cheaper worker, you still write the pages: in a trial, a cheap model wrote down what the code already says and made up reasons. The block says so to both of you, but the worker has to hear that it works for an agent. Run `python3 wiki/wiki.py for <files>` yourself, and add this to the message, with the lines it printed:
 
 ```text
-Read these pages first. Where a line says "recheck", compare the page with the code before you trust it.
+You work for another agent. Read these pages first. Where a line says "recheck", compare the page with the
+code before you trust it.
 wiki/payment.md  Charges and refunds  recheck: src/payment/webhook.ts changed
-Leave wiki/ as it is and do not run `wiki.py checked`, whatever AGENTS.md says: I do both. End your reply
-with one line that starts with `Wiki:` for each thing worth keeping that the code does not show, such as a
-decision and its reason, or an attempt that failed. When this message, a page or the script got in your
-way, add a line that starts with `Skill problem:` and says what it was and where.
+Change nothing in wiki/ and do not run `wiki.py checked`: I do both. End your reply with one line that
+starts with `Wiki:` for each thing worth keeping that the code does not show, such as a decision and its
+reason, or an attempt that failed. When this message, a page or the script got in your way, add a line
+that starts with `Skill problem:` and says what it was and where.
 ```
 
 Start the worker in the folder that has the block. Vibe and Command Code, started in a subfolder, do not see the `AGENTS.md` above it; OpenCode does.
@@ -64,10 +65,10 @@ Run `python3 wiki/wiki.py check`. Each line is one problem:
 
 | Problem | What to do |
 |---|---|
-| `recheck` | A covered file changed, or the page was never checked. Read the page next to the code and correct what is no longer true, then `python3 wiki/wiki.py checked <page>` |
-| `gone` | A covered file is not there. Find where it went and correct `covers`, or delete the page when its part is gone |
+| `recheck` | A covered file changed, or the page was never checked. Read the page next to the code and correct what is no longer true, then `python3 wiki/wiki.py checked <page>`. When a folder causes it again and again and the page was right each time, the folder belongs under `about` |
+| `gone` | A file in `covers` or `about` is not there. Find where it went and correct the header, or delete the page when its part is gone |
 | `old` | The page has no `covers` and was last checked more than 90 days ago. Look at its sources again, then `checked` |
-| `link` | A relative link leads nowhere. Correct it |
+| `link` | A relative link, or a file that the text names in backticks, is not there. Correct it. A file that is meant to be missing is written without backticks |
 | `format` | The script cannot read the page, or it is too long. The line says what is wrong |
 | `index` | Run `python3 wiki/wiki.py index` |
 | `secret` | Take it out. Tell the user which kind it is: when it was committed, only replacing it helps |
@@ -77,6 +78,15 @@ After a merge conflict in `checked.json` or `index.md`, take either side and run
 `checked` says that you compared the page with the code, so run it only for pages you have read next to their files. A page that was marked and not read is worse than an old one, because nobody looks at it again.
 
 When a page and the code disagree and nobody can say which is right, ask the user. Under Rules the page is right and the code has the fault: report that, and do not change the rule.
+
+## Audit: the user asks whether the wiki is true, or wants it cleaned up
+
+`check` sees only what changed since a page was marked. It says `ok` to a sentence that was wrong when it was written, and to a page that was marked and not read. So after `check`:
+
+1. Take every page, or those the user named, and compare each sentence with the code. Look hardest at lists, numbers and words such as "all", "only" and "none": they go wrong when something is added in another place.
+2. Correct what is wrong. Take out what the code or a document says by now, and work status.
+3. Look at the header: a path whose change can no longer make the page wrong moves from `covers` to `about`, or goes.
+4. Run `checked` for the pages you compared, and tell the user which sentences were wrong.
 
 ## Reporting problems with this skill
 
@@ -89,4 +99,4 @@ A subagent's `Skill problem:` line goes in too. At the end of the run, if any li
 ## References
 
 - `references/start.md`: what to read, the list for the user, setting up, the private notes that moved
-- `references/pages.md`: an example page, what goes under each heading, choosing `covers`
+- `references/pages.md`: an example page, what goes under each heading, choosing `covers` and `about`
