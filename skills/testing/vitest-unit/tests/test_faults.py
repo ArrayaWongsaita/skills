@@ -96,6 +96,13 @@ def test_a_configuration_with_projects(project, extends):
     assert result.returncode == 0 and "price.ts:2 with <=" in result.stdout, result.stdout
 
 
+def test_a_configuration_that_asks_whether_tests_run(project):
+    with_rule(project)
+    project.write("vitest.config.ts", 'export default { test: { include: process.env.VITEST ? ["src/**/*.test.ts"] : ["none/**"] } };\n')
+    result = run(project)
+    assert result.returncode == 0 and "price.ts:2 with <=" in result.stdout, result.stdout
+
+
 def test_tests_that_fail_already_stop_it(project):
     with_rule(project, WEAK.replace("toBeGreaterThan(0)", "toBe(7)"))
     result = run(project)

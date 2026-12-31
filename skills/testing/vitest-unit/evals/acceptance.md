@@ -18,8 +18,11 @@ uv run --no-project --python 3.12 --with pytest pytest skills/testing/vitest-uni
 | 5 | An endless loop, a killed script and a global setup leave nothing running | `test_faults.py` |
 | 6 | `setup.py` keeps what the project has, changes nothing on a second run, and stops in a project of the `arch-*` skills | `test_setup.py` |
 | 7 | Commands, flags and fields in the texts are those of the scripts, and the examples run | `test_skill_md.py` |
+| 8 | A configuration that asks for `VITEST`, `TEST` or `NODE_ENV` gives both scripts the tests that it gives Vitest | `test_changed.py`, `test_faults.py` |
 
-A reviewer found most of 2, 4 and 5 by trying the scripts. Not tried: Windows, browser mode, Yarn PnP, Bun.
+A reviewer found most of 2, 4 and 5 by trying the scripts. Not tried: Windows, Yarn PnP, Bun.
+
+In browser mode, by hand on 2027-01-01 with the stories of Storybook 11.1.2 as tests: `unit:changed` runs those that use a changed file. `unit:faults` says that the faults did not reach the tests, and ends with 2.
 
 ## Trial (2026-12-27)
 

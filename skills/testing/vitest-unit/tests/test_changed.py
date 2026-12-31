@@ -1,3 +1,6 @@
+import pytest
+
+
 def run(project, *args):
     # Vitest leaves out the names of passed tests when an agent runs it.
     return project.run("unit-changed", *args, "--", "--reporter=verbose")
@@ -116,3 +119,12 @@ def test_another_configuration(project):
     assert run(project).returncode == 2
     result = run(project, "--config", "unit.config.ts")
     assert result.returncode == 0 and "discount.test.ts" in result.stdout
+
+
+@pytest.mark.parametrize("asks", ["process.env.VITEST", "process.env.TEST", 'process.env.NODE_ENV === "test"'])
+def test_a_configuration_that_asks_whether_tests_run(project, asks):
+    project.write("vitest.config.ts", 'export default { test: { include: %s ? ["src/**/*.test.ts"] : ["none/**"] } };\n' % asks)
+    project.commit()
+    project.add("src/rates.ts")
+    result = run(project)
+    assert result.returncode == 0 and "discount.test.ts" in result.stdout, result.stdout
