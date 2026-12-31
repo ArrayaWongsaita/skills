@@ -386,18 +386,34 @@ def test_checked_does_not_mind_a_broken_link(project):
     assert project.run("checked", "payment").returncode == 0
 
 
-def test_checked_changes_only_the_date_line(project):
-    path = project.page("payment", checked="2020-01-01", body="## Rules\n- x\nchecked: 2020-01-01\n---\n")
-    project.run("checked", "payment")
-    assert path.read_bytes().decode() == (
-        f"---\nsummary: Payments\ncovers: [src/pay.ts]\nchecked: {TODAY}\n---\n## Rules\n- x\nchecked: 2020-01-01\n---\n")
+def test_checked_changes_only_the_date_of_a_page_without_covers(project):
+    path = project.page("hosting", covers=None, checked="2020-01-01", body="## Rules\n- x\nchecked: 2020-01-01\n---\n")
+    project.run("checked", "hosting")
+    assert path.read_bytes().decode() == f"---\nsummary: Payments\nchecked: {TODAY}\n---\n## Rules\n- x\nchecked: 2020-01-01\n---\n"
 
 
 def test_checked_adds_the_date_as_the_last_line_of_the_header_and_keeps_the_line_endings(project):
-    path = project.write("wiki/payment.md", "\ufeff---\r\nsummary: Payments\r\ncovers:\r\n- src/pay.ts\r\n---\r\n## Rules\r\nchecked: x\r\n")
-    assert project.run("checked", "payment").returncode == 0
+    path = project.write("wiki/hosting.md", "\ufeff---\r\nsummary: Hosting\r\nabout:\r\n- src\r\n---\r\n## Rules\r\nchecked: x\r\n")
+    assert project.run("checked", "hosting").returncode == 0
     assert path.read_bytes().decode() == (
-        f"\ufeff---\r\nsummary: Payments\r\ncovers:\r\n- src/pay.ts\r\nchecked: {TODAY}\r\n---\r\n## Rules\r\nchecked: x\r\n")
+        f"\ufeff---\r\nsummary: Hosting\r\nabout:\r\n- src\r\nchecked: {TODAY}\r\n---\r\n## Rules\r\nchecked: x\r\n")
+
+
+@pytest.mark.parametrize("start, newline", [("", "\n"), ("\ufeff", "\r\n")])
+def test_checked_takes_the_date_out_of_a_page_with_covers(project, start, newline):
+    """The records say whether it is true, and two branches that both write a date are in conflict for nothing."""
+    text = start + "---\nsummary: Payments\nchecked: 2020-01-01\ncovers: [src/pay.ts]\n---\n## Rules\n- x\nchecked: 2020-01-01\n---\n".replace("\n", newline)
+    path = project.write("wiki/payment.md", text)
+    assert project.run("checked", "payment").returncode == 0
+    assert path.read_bytes().decode() == text.replace(f"checked: 2020-01-01{newline}covers", "covers")
+    assert project.run("check").stdout == "ok: 1 page\n"
+
+
+def test_checked_does_not_write_a_page_that_stays_the_same(project):
+    path = project.page("payment", checked=None)
+    os.utime(path, (1, 1))
+    project.run("checked", "payment")
+    assert path.stat().st_mtime == 1
 
 
 @pytest.mark.parametrize("name", ["payment", "payment.md", "wiki/payment.md", "./wiki/payment.md", "{root}/wiki/payment.md"])

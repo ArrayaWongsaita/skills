@@ -15,6 +15,7 @@ The header of a page:
     summary  what the page is about, in one line
     covers   files and folders whose change can make the page wrong: `for` names the page, and `check` after a change
     about    files, folders and patterns (*, **) the page should be read for: `for` names the page, a change asks for nothing
+    checked  the date, only in a page without `covers`: this script writes it
 Problems:
     recheck  a covered file changed, or the page was never checked: compare the two, fix the page, then run `checked`
     gone     a file in `covers` or `about` is not there: correct the header, or delete the page
@@ -476,16 +477,18 @@ def check(wiki: Path, names: list[str]) -> int:
     return 1 if problems else 0
 
 
-def _write_date(path: Path) -> None:
-    """Set the `checked` line of the header and touch nothing else, line endings included."""
+def _write_date(path: Path, wanted: bool) -> None:
+    """Set the `checked` line of the header, or take it out, and touch nothing else, line endings included."""
     with open(path, encoding="utf-8", newline="") as file:
         lines = file.read().splitlines(keepends=True)
     end = next(number for number, line in enumerate(lines) if number and line.rstrip() == "---")
     old = [number for number in range(1, end) if lines[number].startswith("checked:")]
     start, stop = (old[0], old[0] + 1) if old else (end, end)
-    lines[start:stop] = [f"checked: {date.today().isoformat()}" + ("\r\n" if lines[0].endswith("\r\n") else "\n")]
-    with open(path, "w", encoding="utf-8", newline="") as file:
-        file.write("".join(lines))
+    new = [f"checked: {date.today().isoformat()}" + ("\r\n" if lines[0].endswith("\r\n") else "\n")] if wanted else []
+    if lines[start:stop] != new:
+        lines[start:stop] = new
+        with open(path, "w", encoding="utf-8", newline="") as file:
+            file.write("".join(lines))
 
 
 def record(wiki: Path, names: list[str]) -> int:
@@ -497,7 +500,7 @@ def record(wiki: Path, names: list[str]) -> int:
         return 1
     recorded = read_records(wiki) or {}
     for page in chosen:
-        _write_date(page.path)
+        _write_date(page.path, not page.covers)  # with `covers`, RECORDS says more, and dates only cause merge conflicts
         recorded[page.name] = {covered: fingerprint(wiki.parent, covered) for covered in page.covers}
     known = {page.name for page in found if page.covers}
     recorded = {name: prints for name, prints in recorded.items() if name in known}

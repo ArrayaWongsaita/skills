@@ -5,7 +5,6 @@
 summary: Charges and refunds
 covers: [src/payment/webhook.ts, src/payment/refund.ts]
 about: [src/payment]
-checked: 2026-12-26
 ---
 ## Rules
 - Amounts are integers in satang, never floats.
@@ -33,7 +32,7 @@ One line is one thing, in one or two sentences that a reader can act on.
 - **`summary`:** what the page is about, up to 120 characters. An agent chooses the page by it.
 - **`covers`:** the files whose change could make a sentence on the page wrong, relative to the project. `check` names the page after each such change. A folder only when the page depends on all of it. In a folder, hidden files, `node_modules`, linked folders and whatever a `.gitignore` names do not count: name such a file itself. One file can be on two pages. A page that no file can make wrong has no `covers`; it is named after 90 days instead.
 - **`about`:** the files and folders the page should be read for, although a change there leaves it true: the folder of the part, or all the tests for a page on how tests are written. `for` names the page, `check` stays quiet. Patterns work here and not in `covers`: `*` is any part of a name and `**` any folders, as in `about: [src/*/lessons, "**/*.test.ts"]`.
-- **`checked`:** written by `wiki.py`. Leave it out of a new page.
+- **`checked`:** a date that `wiki.py` writes in a page without `covers`. Never write it yourself.
 
 For each path, ask what a change there does. It can make the page wrong: `covers`. It only needs somebody who knows the page: `about`. When `check` names a page again and again for a folder and the page was right each time, move that folder to `about`. Never move a file that the page tells something about, or nobody hears when that is no longer true. What has to be known for every file is a rule for `AGENTS.md`.
 
