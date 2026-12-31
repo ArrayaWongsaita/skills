@@ -48,7 +48,7 @@ def test_a_covered_file_that_is_gone_is_named(project):
 
 def test_a_pattern_in_covers_is_named_as_one(project):
     project.page("payment", covers="[src/*.ts]")
-    assert lines(project.run("check"), "gone") == ["gone  wiki/payment.md  src/*.ts is not there (patterns are not supported)"]
+    assert lines(project.run("check"), "gone") == ["gone  wiki/payment.md  src/*.ts is not there (patterns work only in `about`)"]
 
 
 def test_a_path_added_to_covers_is_not_checked_yet(project):
@@ -155,7 +155,61 @@ def test_a_file_that_cannot_be_read_counts_by_its_name(project):
     assert project.run("check").stdout == "recheck  wiki/payment.md  src changed\n"
 
 
+# What a page is about: to be read for it, and not wrong because of it
+
+
+def test_a_change_in_what_a_page_is_about_asks_for_nothing(project):
+    project.write("docs/guide.md", "1\n")
+    project.page("payment", about="[docs, 'src/**']")
+    project.run("checked", "payment")
+    project.write("docs/guide.md", "2\n")
+    project.write("docs/new.md", "x\n")
+    project.write("src/new.ts", "x\n")
+    assert project.run("check").stdout == "ok: 1 page\n"
+    assert project.run("for", "docs/guide.md").stdout == "wiki/payment.md  Payments\n"
+    project.write("src/pay.ts", "export const fee = 2\n")
+    assert project.run("check").stdout == "recheck  wiki/payment.md  src/pay.ts changed\n"
+
+
+@pytest.mark.parametrize("about", ["docs/none.md", "none/*.ts", "src/*/lessons", "**/*.test.ts", "src/**/*.{ts"])
+def test_what_a_page_is_about_has_to_be_there(project, about):
+    project.write("node_modules/x/a.test.ts", "x\n")  # nobody writes a page about it, and it can be very large
+    project.page("payment", about=f"['{about}']")
+    problem = f"gone  wiki/payment.md  {about} is not there"
+    assert lines(project.run("check"), "gone") == [problem]
+    result = project.run("checked", "payment")
+    assert (result.stdout.splitlines(), result.returncode) == ([problem, "nothing was written"], 1)
+
+
+@pytest.mark.parametrize("about", [".github/workflows/*.yml", "**/.storybook/*.ts", "*.json", "src/*", "**/fee*"])
+def test_a_pattern_finds_what_is_there(project, about):
+    for name in (".github/workflows/ci.yml", "apps/web/.storybook/main.ts", "package.json", "lib/deep/fees/a.ts"):
+        project.write(name, "x\n")
+    project.page("payment", about=f"['{about}']")
+    assert project.run("checked", "payment").returncode == 0
+    assert project.run("check").stdout == "ok: 1 page\n"
+
+
+def test_a_missing_file_that_a_page_was_about_is_no_reason_to_doubt_the_page(project):
+    guide = project.write("docs/guide.md", "x\n")
+    project.page("payment", about="[docs/guide.md]")
+    project.run("checked", "payment")
+    guide.unlink()
+    assert project.run("check").stdout == "gone  wiki/payment.md  docs/guide.md is not there\n"
+    assert project.run("for", "src/pay.ts").stdout == "wiki/payment.md  Payments\n"
+
+
 # A page about something outside the code
+
+
+def test_a_page_that_covers_nothing_goes_by_its_date_whatever_it_is_about(project):
+    page = project.page("payment", covers=None, about="[src]", checked="2020-01-01")
+    project.run("index")
+    assert project.run("check").stdout == "old  wiki/payment.md  checked 2020-01-01, more than 90 days ago\n"
+    project.run("checked", "payment")
+    assert f"\nchecked: {TODAY}\n" in page.read_text(encoding="utf-8")
+    project.write("src/pay.ts", "export const fee = 2\n")
+    assert project.run("check").stdout == "ok: 1 page\n"
 
 
 def test_a_page_without_covers_goes_by_its_date(project):
@@ -223,6 +277,29 @@ def test_for_names_the_pages_about_files_beside_one_that_no_page_covers(project,
     project.run("checked", "payment", "deeper", "build")
     result = project.run("for", path)
     assert (result.stdout, result.returncode) == (answer, 0)
+
+
+@pytest.mark.parametrize("about, path, named", [
+    ("[docs/guide.md]", "docs/guide.md", True), ("[docs/guide.md]", "docs", True), ("[docs/guide.md]", "docs/other.md", False),
+    ("[docs]", "docs/new/page.md", True), ("\n  - docs\n  - 'src/*/lessons'", "src/shop/lessons/a.ts", True),
+    ("[src/*/lessons]", "src/shop/lessons", True), ("[src/*/lessons]", "src/shop/lessons/deep/new.ts", True),
+    ("[src/*/lessons]", "src/shop", True), ("[src/*/lessons]", "src", True), ("[src/*/lessons]", ".", True),
+    ("[src/*/lessons]", "src/shop/pay.ts", False), ("[src/*/lessons]", "src/new.ts", False), ("[src/*/lessons]", "src/shop/old/lessons/a.ts", False),
+    ("['**/*.test.ts']", "new.test.ts", True), ("['**/*.test.ts']", "src/shop/deep/new.test.ts", True),
+    ("['**/*.test.ts']", "src/shop", True), ("['**/*.test.ts']", "src/pay.ts", False),
+    ("['src/**/lessons/*.ts']", "src/lessons/a.ts", True), ("['src/**/lessons/*.ts']", "src/shop/old/lessons/a.ts", True),
+    ("['src/**/lessons/*.ts']", "src/shop/lessons/a.md", False), ("['src/**']", "src/new.ts", True), ("['src/**']", "docs/guide.md", False),
+    ("[src/app/[id]]", "src/app/[id]/page.tsx", True), ("[src/app/[id]]", "src/app/i/page.tsx", False),
+    ("[src/app/[id]/*.tsx]", "src/app/[id]/page.tsx", True), ("[src/app/[id]/*.tsx]", "src/app/i/page.tsx", False),
+])
+def test_for_names_a_page_by_what_it_is_about(project, about, path, named):
+    for name in ("docs/guide.md", "docs/other.md", "src/lessons/a.ts", "src/shop/pay.ts", "src/shop/lessons/a.ts", "src/shop/lessons/a.md",
+                 "src/shop/old/lessons/a.ts", "src/shop/deep/a.test.ts", "src/app/[id]/page.tsx", "src/app/i/page.tsx", "lib/fee.ts"):
+        project.write(name, "x\n")
+    project.page("payment", covers="[lib/fee.ts]", about=about)
+    assert project.run("checked", "payment").stdout == "ok: 1 page\n"
+    result = project.run("for", path)
+    assert (result.stdout, result.returncode) == ("wiki/payment.md  Payments\n" if named else f"no page covers {path}{'' if (project.root / path).exists() else ' (not there)'}\n", 0)
 
 
 def test_for_names_every_page_once_and_first_those_that_cover_a_path(project):

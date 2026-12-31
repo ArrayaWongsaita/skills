@@ -3,17 +3,21 @@
 # type: ignore
 """Written by the project-wiki skill. Do not edit this copy: the skill replaces it on update.
 
-The wiki keeps what the code cannot tell you, one page per part of the project. This script knows which page is about
-which files, and which of those files changed after the page was last compared with them.
+The wiki keeps what the code cannot tell you, one page per part of the project. This script knows which pages to read for
+a file, and which pages may be wrong because a file changed after somebody last compared the two.
 
-    python3 wiki/wiki.py for <path>...       the pages about these files or folders
+    python3 wiki/wiki.py for <path>...       the pages to read for these files or folders
     python3 wiki/wiki.py check [page]...     every problem, one per line
     python3 wiki/wiki.py checked <page>...   after you compared the page with the code: records that it is true now
     python3 wiki/wiki.py index               writes index.md again
 
+The header of a page:
+    summary  what the page is about, in one line
+    covers   files and folders whose change can make the page wrong: `for` names the page, and `check` after a change
+    about    files, folders and patterns (*, **) the page should be read for: `for` names the page, a change asks for nothing
 Problems:
     recheck  a covered file changed, or the page was never checked: compare the two, fix the page, then run `checked`
-    gone     a covered file is not there: correct `covers`, or delete the page
+    gone     a file in `covers` or `about` is not there: correct the header, or delete the page
     old      a page without `covers` was checked more than 90 days ago: look at its sources again, then run `checked`
     link     a relative link leads nowhere
     format   the script cannot read the page, or it is too long
@@ -25,6 +29,7 @@ from __future__ import annotations
 
 import fnmatch
 import hashlib
+import itertools
 import json
 import os
 import posixpath
@@ -36,7 +41,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 HEADINGS = ("Rules", "Decisions", "Pitfalls", "Facts")
-FIELDS = ("summary", "covers", "checked")
+FIELDS = ("summary", "covers", "about", "checked")
 MAX_WORDS = 400
 MAX_SUMMARY = 120
 MAX_AGE_DAYS = 90  # for a page without `covers`
@@ -76,6 +81,7 @@ class Page:
     path: Path
     summary: str = ""
     covers: list[str] = field(default_factory=list)  # files and folders, relative to the project
+    about: list[str] = field(default_factory=list)  # the same, and patterns
     checked: str = ""
     body: str = ""
     problems: list[str] = field(default_factory=list)  # what is wrong with its form
@@ -144,16 +150,17 @@ def _read_header(page: Page, text: str) -> None:
         page.problems.append("no summary")
     elif len(page.summary) > MAX_SUMMARY:
         page.problems.append(f"summary is {len(page.summary)} characters, at most {MAX_SUMMARY}")
-    for item in _items(fields.get("covers", "")):
-        covered = posixpath.normpath(item)
-        if covered.startswith("/") or covered.split("/")[0] == "..":
-            page.problems.append(f'covers "{item}" is outside the project')
-        elif covered == ".":
-            page.problems.append(f'covers "{item}" is the whole project: name the files')
-        elif covered.split("/")[0] == page.path.parent.name:
-            page.problems.append(f'covers "{item}" is the wiki itself')
-        else:
-            page.covers.append(covered)
+    for name, paths in (("covers", page.covers), ("about", page.about)):
+        for item in _items(fields.get(name, "")):
+            path = posixpath.normpath(item)
+            if path.startswith("/") or path.split("/")[0] == "..":
+                page.problems.append(f'{name} "{item}" is outside the project')
+            elif not path.strip("./*"):
+                page.problems.append(f'{name} "{item}" is the whole project: name the files')
+            elif path.split("/")[0] == page.path.parent.name:
+                page.problems.append(f'{name} "{item}" is the wiki itself')
+            else:
+                paths.append(path)
     page.checked = _plain(fields.get("checked", ""))
     if page.checked and not _date(page.checked):
         page.problems.append(f'checked "{page.checked}" is not a date')
@@ -336,7 +343,7 @@ def changes(project: Path, page: Page, recorded: dict) -> list[tuple[str, str]]:
     for covered in page.covers:
         now = fingerprint(project, covered)
         if now is None:
-            found.append(("gone", f"{covered} is not there{' (patterns are not supported)' if '*' in covered else ''}"))
+            found.append(("gone", f"{covered} is not there{' (patterns work only in `about`)' if '*' in covered else ''}"))
         elif known and covered not in known:
             found.append(("recheck", f"{covered} was never checked"))
         elif known and known[covered] != now:
@@ -356,12 +363,36 @@ def read_records(wiki: Path) -> dict | None:
     return records if isinstance(records, dict) and all(isinstance(value, dict) for value in records.values()) else None
 
 
-def covering(found: list[Page], paths: list[str]) -> list[Page]:
-    """The pages that cover one of the paths, a folder above it, or something in it."""
-    def touch(covered: str, path: str) -> bool:
-        return path in (covered, ".") or path.startswith(covered + "/") or covered.startswith(path + "/")
+def _in_pattern(names: list[str], pattern: list[str], is_folder: bool) -> bool:
+    """Whether a path fits, lies in a folder that does, or is a folder that can hold something that does."""
+    if not names or not pattern:
+        return not pattern or is_folder
+    if pattern[0] == "**":
+        return is_folder or any(_in_pattern(names[start:], pattern[1:], False) for start in range(len(names)))
+    part = re.sub(r"[?[]", r"[\g<0>]", pattern[0])  # only * is special: app/[id] is the name of a folder
+    return fnmatch.fnmatchcase(names[0], part) and _in_pattern(names[1:], pattern[1:], is_folder)
 
-    return [page for page in found if any(touch(covered, path) for covered in page.covers for path in paths)]
+
+def _is_there(project: Path, named: str) -> bool:
+    """Whether the project has a path of `about`, or something that fits its pattern."""
+    pattern = named.split("/")
+    fixed = project.joinpath(*itertools.takewhile(lambda part: "*" not in part, pattern))
+    if "*" not in named:
+        return fixed.exists()
+    for place, folders, files in os.walk(fixed):
+        here = Path(place).relative_to(project).parts
+        if any(_in_pattern([*here, name], pattern, False) for name in folders + files):
+            return True
+        folders[:] = [name for name in folders if name not in (".git", *LEFT_OUT) and _in_pattern([*here, name], pattern, True)]
+    return False
+
+
+def pages_for(project: Path, found: list[Page], paths: list[str]) -> list[Page]:
+    """The pages to read for one of the paths: `covers` or `about` names it, a folder above it, or something in it."""
+    def touches(named: str, path: str) -> bool:
+        return path == "." or named.startswith(path + "/") or _in_pattern(path.split("/"), named.split("/"), (project / path).is_dir())
+
+    return [page for page in found if any(touches(named, path) for named in page.covers + page.about for path in paths)]
 
 
 def _missing(path: str) -> int:
@@ -399,6 +430,7 @@ def _problems(wiki: Path, page: Page, recorded: dict, kinds: tuple[str, ...] = (
     found = [("format", detail) for detail in page.problems]
     found += [("secret", kind) for kind in page.secrets]
     found += [("link", f"{target} is not there") for target in broken_links(page)]
+    found += [("gone", f"{named} is not there") for named in page.about if not _is_there(wiki.parent, named)]
     found += changes(wiki.parent, page, recorded)
     return [f"{kind}  {wiki.name}/{page.name}.md  {detail}" for kind, detail in found if not kinds or kind in kinds]
 
@@ -416,9 +448,9 @@ def name_pages(wiki: Path, paths: list[str]) -> int:
         reasons = "; ".join(detail for _, detail in changes(project, page, recorded))
         return "  ".join(part for part in (f"{wiki.name}/{page.name}.md", page.summary, note, reasons and f"recheck: {reasons}") if part)
 
-    named = covering(found, wanted)
+    named = pages_for(project, found, wanted)
     lines = [line(page) for page in named]
-    missed = [path for path in wanted if not covering(found, [path])]
+    missed = [path for path in wanted if not pages_for(project, found, [path])]
     if missed:
         lines.append("no page covers " + ", ".join(path if os.path.exists(project / path) else f"{path} (not there)" for path in missed))
     for folder in filter(None, dict.fromkeys(map(posixpath.dirname, missed))):  # the project's own folder is not a part of it

@@ -24,11 +24,11 @@ This is what I would write. Nothing is written yet.
 AGENTS.md, for every task
 - No comments that only repeat the code
 
-wiki/payment.md, about src/payment/webhook.ts and src/payment/refund.ts
+wiki/payment.md, covers src/payment/webhook.ts and src/payment/refund.ts, to be read for all of src/payment
 - Pitfall: the same event can arrive twice
 - Decision: a webhook and not polling. Links to docs/adr/0004
 
-wiki/stock.md, about src/stock.ts
+wiki/stock.md, covers src/stock.ts
 - Pitfall: reserve a piece before payment, not after
 
 Left out

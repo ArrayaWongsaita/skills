@@ -28,8 +28,8 @@ class Project:
         return target
 
     def page(self, name: str, covers: str | None = "[src/pay.ts]", body: str = "## Rules\n- Never floats.\n",
-             summary: str | None = "Payments", checked: str | None = "2026-12-01") -> Path:
-        fields = {"summary": summary, "covers": covers, "checked": checked}
+             summary: str | None = "Payments", checked: str | None = "2026-12-01", about: str | None = None) -> Path:
+        fields = {"summary": summary, "covers": covers, "about": about, "checked": checked}
         lines = [f"{key}: {value}" for key, value in fields.items() if value is not None]
         return self.write(f"wiki/{name}.md", "\n".join(["---", *lines, "---", body]))
 

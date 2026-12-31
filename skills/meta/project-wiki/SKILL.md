@@ -37,7 +37,7 @@ What the user says in the conversation wins over the page and over the code. Cha
 
 Follow `references/start.md`: read what is there, sort it, show the user one list of what goes where and what is left out, and wait for the answer. **Write nothing before that answer,** also when the request sounds like a go. An agent without this skill wrote at once, and put the user's habits and the state of a pull request into the repository.
 
-`python3 <skill>/scripts/setup.py <project>` puts in the script and the block. Run it again at any time to bring both up to date; pages are never touched.
+`python3 <skill>/scripts/setup.py <project>` puts in the script and the block. Run it again at any time to bring both up to date; pages are never touched. When no page has an `about` yet, look at the folders in `covers`: one that is there only so that `for` finds the page moves to `about`, as `references/pages.md` says.
 
 ## Record: something was learned
 
@@ -65,7 +65,7 @@ Run `python3 wiki/wiki.py check`. Each line is one problem:
 | Problem | What to do |
 |---|---|
 | `recheck` | A covered file changed, or the page was never checked. Read the page next to the code and correct what is no longer true, then `python3 wiki/wiki.py checked <page>` |
-| `gone` | A covered file is not there. Find where it went and correct `covers`, or delete the page when its part is gone |
+| `gone` | A file in `covers` or `about` is not there. Find where it went and correct the header, or delete the page when its part is gone |
 | `old` | The page has no `covers` and was last checked more than 90 days ago. Look at its sources again, then `checked` |
 | `link` | A relative link leads nowhere. Correct it |
 | `format` | The script cannot read the page, or it is too long. The line says what is wrong |
@@ -89,4 +89,4 @@ A subagent's `Skill problem:` line goes in too. At the end of the run, if any li
 ## References
 
 - `references/start.md`: what to read, the list for the user, setting up, the private notes that moved
-- `references/pages.md`: an example page, what goes under each heading, choosing `covers`
+- `references/pages.md`: an example page, what goes under each heading, choosing `covers` and `about`
