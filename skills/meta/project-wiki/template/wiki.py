@@ -42,7 +42,7 @@ from urllib.parse import unquote
 
 HEADINGS = ("Rules", "Decisions", "Pitfalls", "Facts")
 FIELDS = ("summary", "covers", "about", "checked")
-MAX_WORDS = 400
+MAX_WORDS = 600
 MAX_SUMMARY = 120
 MAX_AGE_DAYS = 90  # for a page without `covers`
 INDEX = "index.md"
@@ -173,7 +173,7 @@ def _read_body(page: Page) -> None:
         page.problems.append("no heading")
     words = word_count(page.body)
     if words > MAX_WORDS:
-        page.problems.append(f"{words} words, at most {MAX_WORDS}: split the page")
+        page.problems.append(f"{words} words, at most {MAX_WORDS}: move one subject, with all its reasons, to a page of its own")
 
 
 def without_secrets(text: str) -> tuple[str, list[str]]:

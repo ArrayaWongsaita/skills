@@ -11,6 +11,7 @@ def header(line: str = "covers: [src/pay.ts]", summary: str | None = "Payments")
     return "\n".join(["---", *first, line, "---", ""])
 
 
+TOO_LONG = "at most 600: move one subject, with all its reasons, to a page of its own"
 FORMAT = [
     ("## Rules\n- x\n", "no header"),
     ("---\nsummary: Payments\n## Rules\n- x\n", "no header"),  # it never ends
@@ -36,9 +37,9 @@ FORMAT = [
     (header() + "no heading here\n", "no heading"),
     (header() + "## Status\n- x\n", 'heading "Status" is not one of Rules, Decisions, Pitfalls, Facts'),
     (header() + "# Payment\n", 'heading "Payment" is not one of Rules, Decisions, Pitfalls, Facts'),
-    (header() + "## Rules\n" + "word " * 400, "401 words, at most 400: split the page"),
-    (header() + "## Rules\n" + "ก" * 2000, "401 words, at most 400: split the page"),
-    (header() + "## Rules\n" + "ที่นี่ " * 400, "481 words, at most 400: split the page"),  # vowels and tone marks are letters too
+    (header() + "## Rules\n" + "word " * 600, f"601 words, {TOO_LONG}"),
+    (header() + "## Rules\n" + "ก" * 3000, f"601 words, {TOO_LONG}"),
+    (header() + "## Rules\n" + "ที่นี่ " * 600, f"721 words, {TOO_LONG}"),  # vowels and tone marks are letters too
 ]
 
 
@@ -54,12 +55,12 @@ def test_a_page_in_the_wrong_form_is_named_with_the_reason(project, text, detail
     header() + "## Rules\n- x\n## Decisions\n- x\n## Pitfalls\n- x\n## Facts\n- x\n",
     header("covers: [src/pay.ts]", summary="s" * 120) + "## Rules\n- x\n",
     header("checked: 2026-12-26") + "## Facts\n- x\n",
-    header() + "## Rules\n" + "word " * 399,
-    header() + "## Rules\n" + "ก" * 1995,
+    header() + "## Rules\n" + "word " * 599,
+    header() + "## Rules\n" + "ก" * 2995,
     header().replace("\n", "\r\n") + "## Rules\r\n- x\r\n",
     "\ufeff" + header() + "## Rules\n- x\n",
     header() + "## Rules  \n- x\n## Facts ##\n- x\n",
-], ids=["every heading", "summary of 120", "no covers", "400 words", "400 words of Thai", "CRLF", "byte order mark", "loose headings"])
+], ids=["every heading", "summary of 120", "no covers", "600 words", "600 words of Thai", "CRLF", "byte order mark", "loose headings"])
 def test_a_page_in_the_right_form_is_not_named(project, text):
     project.write("wiki/payment.md", text)
     assert lines(project.run("check"), "format") == []
