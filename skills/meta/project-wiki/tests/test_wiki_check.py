@@ -181,8 +181,9 @@ def test_what_a_page_is_about_has_to_be_there(project, about):
     assert (result.stdout.splitlines(), result.returncode) == ([problem, "nothing was written"], 1)
 
 
-@pytest.mark.parametrize("about", [".github/workflows/*.yml", "**/.storybook/*.ts", "*.json", "src/*", "**/fee*"])
+@pytest.mark.parametrize("about", [".github/workflows/*.yml", "**/.storybook/*.ts", "*.json", "src/*", "**/fee*", "src/*/empty"])
 def test_a_pattern_finds_what_is_there(project, about):
+    (project.root / "src/shop/empty").mkdir(parents=True)
     for name in (".github/workflows/ci.yml", "apps/web/.storybook/main.ts", "package.json", "lib/deep/fees/a.ts"):
         project.write(name, "x\n")
     project.page("payment", about=f"['{about}']")
@@ -256,6 +257,15 @@ def test_for_takes_folders_and_files_that_are_not_there_yet(project, covers, pat
     assert (result.stdout, result.returncode) == ("wiki/payment.md  Payments\n", 0)
 
 
+def test_for_finds_the_page_of_a_folder_that_was_deleted(project):
+    old = project.write("src/old/pay.ts", "x\n")
+    project.page("payment", covers="[src/old/pay.ts]")
+    project.run("checked", "payment")
+    old.unlink()
+    old.parent.rmdir()
+    assert project.run("for", "src/old").stdout == "wiki/payment.md  Payments  recheck: src/old/pay.ts is not there\n"
+
+
 BESIDE = "wiki/payment.md  Payments  about other files in src\n"
 
 
@@ -281,12 +291,13 @@ def test_for_names_the_pages_about_files_beside_one_that_no_page_covers(project,
 
 @pytest.mark.parametrize("about, path, named", [
     ("[docs/guide.md]", "docs/guide.md", True), ("[docs/guide.md]", "docs", True), ("[docs/guide.md]", "docs/other.md", False),
+    ("[docs/guide.md]", "docs/gui", False),
     ("[docs]", "docs/new/page.md", True), ("\n  - docs\n  - 'src/*/lessons'", "src/shop/lessons/a.ts", True),
     ("[src/*/lessons]", "src/shop/lessons", True), ("[src/*/lessons]", "src/shop/lessons/deep/new.ts", True),
     ("[src/*/lessons]", "src/shop", True), ("[src/*/lessons]", "src", True), ("[src/*/lessons]", ".", True),
     ("[src/*/lessons]", "src/shop/pay.ts", False), ("[src/*/lessons]", "src/new.ts", False), ("[src/*/lessons]", "src/shop/old/lessons/a.ts", False),
     ("['**/*.test.ts']", "new.test.ts", True), ("['**/*.test.ts']", "src/shop/deep/new.test.ts", True),
-    ("['**/*.test.ts']", "src/shop", True), ("['**/*.test.ts']", "src/pay.ts", False),
+    ("['**/*.test.ts']", "src/shop", True), ("['**/*.test.ts']", "src/pay.ts", False), ("['**/*/pay.ts']", "src/shop/lessons/a.ts", False),
     ("['src/**/lessons/*.ts']", "src/lessons/a.ts", True), ("['src/**/lessons/*.ts']", "src/shop/old/lessons/a.ts", True),
     ("['src/**/lessons/*.ts']", "src/shop/lessons/a.md", False), ("['src/**']", "src/new.ts", True), ("['src/**']", "docs/guide.md", False),
     ("[src/app/[id]]", "src/app/[id]/page.tsx", True), ("[src/app/[id]]", "src/app/i/page.tsx", False),
