@@ -7,7 +7,7 @@ This repo holds Agent Skills. Agents run them in other projects, and problems fo
 Each skill lives in `skills/<category>/<name>/`:
 - `SKILL.md`: the skill. Its frontmatter `name` matches the folder name.
 - `references/`: the briefs and contracts that `SKILL.md` links to.
-- `scripts/`: stdlib Python, 3.11 or later. Each script puts its own folder on `sys.path`.
+- `scripts/`: stdlib Python, 3.11 or later. Each script puts its own folder on `sys.path`. `readable-code` has Node scripts, because they read code with the `typescript` package of the project.
 - `tests/`: pytest. `conftest.py` puts `scripts/` on `sys.path`.
 - `template/` (project-wiki): `wiki.py` and the block for `AGENTS.md`. `setup.py` puts them into a project and always replaces the project's copies, so no older version is recorded here.
 - `template/` (playwright-e2e): `e2e-changed.mjs` and the block for `AGENTS.md`, put into a project by `setup.py` in the same way.
@@ -40,6 +40,9 @@ uv run --no-project --python 3.12 --with pytest pytest skills/meta/foreman/tests
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/project-wiki/tests -q
 # consultant
 uv run --no-project --python 3.12 --with pytest pytest skills/meta/consultant/tests -q
+# readable-code (pnpm): run the pnpm line first, its tests are skipped without it. Its page for architecture projects is also checked by the tests of architecture
+pnpm --dir skills/coding/readable-code/tests/project install --frozen-lockfile
+uv run --no-project --python 3.12 --with pytest pytest skills/coding/readable-code/tests -q
 # playwright-e2e (needs Node)
 uv run --no-project --python 3.12 --with pytest pytest skills/testing/playwright-e2e/tests -q
 # vitest-unit (pnpm): run the pnpm line first, its tests are skipped without it

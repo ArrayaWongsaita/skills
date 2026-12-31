@@ -695,7 +695,7 @@ REST_OF_THE_APPLICATION_EXAMPLE = {
 } | {
     f"{TICKETS}/application/sale.view.ts": "export type SaleView = { readonly saleId: string; readonly showId: string; readonly priceSatang: number; readonly receipt: string };\n",
 }
-EXAMPLE_IN_THE_SKILL = (ARCH_DIR / "readable-code" / "SKILL.md").read_text(encoding="utf-8").partition("```typescript\n")[2].partition("```")[0]
+EXAMPLE_IN_THE_SKILL = (ARCH_DIR.parent / "coding/readable-code/references/architecture.md").read_text(encoding="utf-8").partition("```typescript\n")[2].partition("```")[0]
 ALLOWED_CODE = DOMAIN_EXAMPLE | APPLICATION_EXAMPLE | REST_OF_THE_APPLICATION_EXAMPLE | {
     f"{ORDERING}/domain/renewal.rule.ts": EXAMPLE_IN_THE_SKILL,
     f"{ORDERING}/domain/loan.entity.ts": """export type Loan = { readonly dueAt: Date; readonly renewals: number };

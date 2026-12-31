@@ -7,6 +7,7 @@ from conftest import ARCH_DIR
 from contract_lib import CONTRACT_PATH, check_record
 
 SKILL_FILES = sorted(ARCH_DIR.glob("*/SKILL.md"))
+WORDS_OF_THE_CORE = ARCH_DIR.parent / "coding/readable-code/references/architecture.md"
 
 
 def test_the_architecture_family_has_skills():
@@ -25,16 +26,16 @@ def test_skill_files_follow_the_rules(skill_md):
     assert "## Reporting problems with this skill" in text
 
 
-@pytest.mark.parametrize("skill_md", SKILL_FILES, ids=lambda p: p.parent.name)
-def test_each_skill_records_what_it_relies_on(skill_md):
-    record = skill_md.parent / "reviewed-against.json"
+@pytest.mark.parametrize("skill", [path.parent for path in SKILL_FILES] + [WORDS_OF_THE_CORE.parents[1]], ids=lambda p: p.name)
+def test_each_skill_records_what_it_relies_on(skill):
+    record = skill / "reviewed-against.json"
     assert record.is_file()
     assert check_record(record, ARCH_DIR.parent, CONTRACT_PATH.read_text(encoding="utf-8")) == []
 
 
-@pytest.mark.parametrize("skill", ["arch-core", "readable-code"])
-def test_every_template_file_a_skill_names_exists(skill):
-    text = (ARCH_DIR / skill / "SKILL.md").read_text(encoding="utf-8")
+@pytest.mark.parametrize("page", [ARCH_DIR / "arch-core/SKILL.md", WORDS_OF_THE_CORE], ids=lambda p: p.name)
+def test_every_template_file_a_skill_names_exists(page):
+    text = page.read_text(encoding="utf-8")
     named = re.findall(r"`((?:src|scripts|architecture|docs)/[\w./-]+\.\w+)`", text)
     written = {scaffold.DESTINATIONS.get(rel, rel) for rel in scaffold.template_files(scaffold.TEMPLATE_DIR)}
     assert named and [path for path in named if path not in written] == []

@@ -1,11 +1,6 @@
----
-name: readable-code
-description: Use when writing, naming or reviewing TypeScript in `domain/` or `application/` of an architecture project, when a condition is hard to read aloud, when a name has no unit or two names mean the same thing, or when ESLint reports a symbol, a name or a comment there.
----
+# In `domain/` and `application/` of an architecture project
 
-# Readable code
-
-Code in `domain/` and `application/` reads as sentences, also for someone who does not know what `!` or `=== null` means. `pnpm check` reports symbols, short forms and comments there: do what its messages say. This skill covers what no checker can judge: whether the names say the right thing.
+Code in `domain/` and `application/` of an architecture project reads as sentences, also for someone who does not know what `!` or `=== null` means. `pnpm check` reports symbols, short forms and comments there: do what its messages say. This page covers what no checker can judge: whether the names say the right thing.
 
 ## What it looks like
 
@@ -58,10 +53,6 @@ The function that decides holds no comparison: each refusal is one line, and the
 
 ## When a message is in the way
 
-When a rule makes the code worse, write the clearest code that passes, leave the configuration alone, and report the rule (see below).
+When a rule makes the code worse, write the clearest code that passes, leave the configuration alone, and report the rule, as the end of `SKILL.md` says.
 
 In the other folders a framework may decide how the code looks. Use the same names there.
-
-## Reporting problems with this skill
-
-When a script, a check or a rule here is wrong or does not fit, note at once what happened and where. At the end, offer once to report the notes with the `report-skill-issue` skill, or list them in your report when it is not installed.
