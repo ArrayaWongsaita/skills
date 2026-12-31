@@ -25,7 +25,7 @@ Use only these four, and only those you need.
 - **Pitfalls:** what went wrong, or was tried and failed, and what to do instead.
 - **Facts:** what comes from outside the project, each with its source: a link, a document, who said it.
 
-One line is one thing, in one or two sentences that a reader can act on.
+One line is one thing, in one or two sentences that a reader can act on. Name a file by its path in the project, in backticks: `check` says when it is gone. A file that was dropped, or that nobody may add, stands there without backticks.
 
 ## The header
 

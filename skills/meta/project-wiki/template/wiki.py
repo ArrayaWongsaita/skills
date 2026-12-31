@@ -20,7 +20,7 @@ Problems:
     recheck  a covered file changed, or the page was never checked: compare the two, fix the page, then run `checked`
     gone     a file in `covers` or `about` is not there: correct the header, or delete the page
     old      a page without `covers` was checked more than 90 days ago: look at its sources again, then run `checked`
-    link     a relative link leads nowhere
+    link     a relative link, or a file that the text names in `backticks`, is not there
     format   the script cannot read the page, or it is too long
     index    index.md does not match the pages: run `index`
     secret   the page holds a key or a token: take it out, and tell the user, who has to replace it
@@ -69,7 +69,11 @@ HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]+(.*?)[ \t]*#*[ \t]*$", re.M)
 PAGE_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)")
 LINK = re.compile(r"\]\(\s*(?:<([^<>\n]+)>|((?:[^()\s]|\([^()\s]*\))+))")  # one level of () inside, as in app/(auth)/page.tsx
+FILE = re.compile(r"(?:[\w@.()\[\]-]+/)+[\w@.()\[\]-]*\.\w+")  # src/pay.ts, and not api/users, src/*.ts or src/<name>.ts
 THAI = re.compile(r"[\u0E00-\u0E7F]")
+
+
+Rule = tuple[bool, bool, list[str]]  # a line of a .gitignore: leaves out or takes back in, only folders, the pattern in parts
 
 
 class WrongUse(Exception):
@@ -234,6 +238,14 @@ def broken_links(page: Page) -> list[str]:
             if not re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", target) and not os.path.exists(page.path.parent / target)]
 
 
+def lost_files(project: Path, page: Page) -> list[str]:
+    """Files of the project that the text names in backticks and that are not there."""
+    spans = (span.group().strip("`").strip() for span in CODE_SPAN.finditer(without_code_blocks(page.body)))
+    named = dict.fromkeys(posixpath.normpath(span) for span in spans if FILE.fullmatch(span))
+    return [path for path in named if path.split("/")[0] != ".." and (project / path.split("/")[0]).is_dir()
+            and not (project / path).exists() and not _ignored(project, project / path)]
+
+
 def index_text(found: list[Page]) -> str:
     """A list and not a table: a formatter would pad the cells of a table on every run."""
     rows = []
@@ -260,8 +272,8 @@ def _file_fingerprint(path: str | Path) -> str:
         return "unreadable"
 
 
-def _ignore_rules(folder: Path) -> list[tuple[bool, bool, list[str]]]:
-    """The lines of the .gitignore in a folder: whether it leaves out or takes back in, only folders, the pattern in parts."""
+def _ignore_rules(folder: Path) -> list[Rule]:
+    """The lines of the .gitignore in a folder."""
     try:
         text = (folder / ".gitignore").read_text(encoding="utf-8-sig", errors="surrogateescape")
     except OSError:
@@ -288,22 +300,35 @@ def _fits(names: tuple[str, ...], pattern: list[str]) -> bool:
     return _fits(names[1:], pattern[1:])
 
 
+def _rules_above(project: Path, path: Path) -> dict[Path, list[Rule]]:
+    """The rules of each .gitignore above a path, from the top of the repository on."""
+    top = next((above for above in (project, *project.parents) if (above / ".git").exists()), project)
+    return {above: _ignore_rules(above) for above in path.parents if above == top or top in above.parents}
+
+
+def _left_out(rules: dict[Path, list[Rule]], path: Path, is_folder: bool) -> bool:
+    left_out = False
+    for above in reversed(path.parents):  # the last line that fits decides, and the deeper file comes last
+        for leaves_out, only_folders, pattern in rules.get(above, ()):
+            if (is_folder or not only_folders) and _fits(path.relative_to(above).parts, pattern):
+                left_out = leaves_out
+    return left_out
+
+
+def _ignored(project: Path, path: Path) -> bool:
+    """Whether a path of the project, or a folder above it, is left out: a build makes it, and a fresh clone does not have it."""
+    rules = _rules_above(project, path)
+    return any(part.name in LEFT_OUT or _left_out(rules, part, part != path) for part in (path, *path.parents) if project in part.parents)
+
+
 def files_in(project: Path, folder: Path) -> list[Path]:
     """The files of a covered folder that count: not what a .gitignore names, not LEFT_OUT, and no name that starts with a
     dot. The .gitignore files are read here, because git may be missing or refuse to answer where an agent runs.
     When they name everything in the folder, all of it counts: `covers` names the folder all the same."""
-    top = next((above for above in (project, *project.parents) if (above / ".git").exists()), project)
-    rules = {above: _ignore_rules(above) for above in folder.parents if above == top or top in above.parents}
+    rules = _rules_above(project, folder)
 
     def counts(path: Path, is_folder: bool) -> bool:
-        if path.name.startswith(".") or path.name in LEFT_OUT:
-            return False
-        left_out = False
-        for above in reversed(path.parents):  # the last line that fits decides, and the deeper file comes last
-            for leaves_out, only_folders, pattern in rules.get(above, ()):
-                if (is_folder or not only_folders) and _fits(path.relative_to(above).parts, pattern):
-                    left_out = leaves_out
-        return not left_out
+        return not (path.name.startswith(".") or path.name in LEFT_OUT or _left_out(rules, path, is_folder))
 
     def walk(read_rules: bool) -> list[Path]:
         files = []
@@ -431,6 +456,7 @@ def _problems(wiki: Path, page: Page, recorded: dict, kinds: tuple[str, ...] = (
     found = [("format", detail) for detail in page.problems]
     found += [("secret", kind) for kind in page.secrets]
     found += [("link", f"{target} is not there") for target in broken_links(page)]
+    found += [("link", f"{path} is not there (is it meant to be missing? then write it without backticks)") for path in lost_files(wiki.parent, page)]
     found += [("gone", f"{named} is not there") for named in page.about if not _is_there(wiki.parent, named)]
     found += changes(wiki.parent, page, recorded)
     return [f"{kind}  {wiki.name}/{page.name}.md  {detail}" for kind, detail in found if not kinds or kind in kinds]

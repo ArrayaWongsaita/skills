@@ -67,7 +67,7 @@ Run `python3 wiki/wiki.py check`. Each line is one problem:
 | `recheck` | A covered file changed, or the page was never checked. Read the page next to the code and correct what is no longer true, then `python3 wiki/wiki.py checked <page>` |
 | `gone` | A file in `covers` or `about` is not there. Find where it went and correct the header, or delete the page when its part is gone |
 | `old` | The page has no `covers` and was last checked more than 90 days ago. Look at its sources again, then `checked` |
-| `link` | A relative link leads nowhere. Correct it |
+| `link` | A relative link, or a file that the text names in backticks, is not there. Correct it. A file that is meant to be missing is written without backticks |
 | `format` | The script cannot read the page, or it is too long. The line says what is wrong |
 | `index` | Run `python3 wiki/wiki.py index` |
 | `secret` | Take it out. Tell the user which kind it is: when it was committed, only replacing it helps |

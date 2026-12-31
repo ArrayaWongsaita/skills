@@ -128,6 +128,33 @@ def test_a_link_that_works_or_is_not_a_relative_path_is_not_named(project):
     assert lines(project.run("check"), "link") == []
 
 
+@pytest.mark.parametrize("text, path", [
+    ("`src/gone.ts`", "src/gone.ts"), ("``src/gone.ts``", "src/gone.ts"), ("` ./src/deep/gone.ts `", "src/deep/gone.ts"),
+    ("`src/app/(auth)/[id]/page.tsx`", "src/app/(auth)/[id]/page.tsx"), ("`src/.env.example`", "src/.env.example"),
+])
+def test_a_file_that_the_text_names_and_that_is_not_there_is_named_once(project, text, path):
+    project.page("payment", body=f"## Facts\n- See {text}, and again {text}.\n")
+    assert lines(project.run("check"), "link") == [
+        f"link  wiki/payment.md  {path} is not there (is it meant to be missing? then write it without backticks)"]
+
+
+@pytest.mark.parametrize("text", [
+    "`src/pay.ts`", "src/gone.ts", "```\n`src/gone.ts`\n```", "`src/*.gone.ts`", "`src/<name>.ts`", "`src/{a,b}.ts`", "`src/gone.ts:12`",
+    "`node src/gone.js`", "`src/gone`", "`src/gone/`", "`/src/gone.ts`", "`../src/gone.ts`", "`application/x.json`", "`gone.ts`",
+    "`src/made/client.ts`", "`src/run.log`", "`src/deep/made.ts`", "`src/node_modules/x/gone.js`",
+])
+def test_what_is_there_or_is_no_file_of_the_project_is_not_named(project, text):
+    project.write(".gitignore", "/src/made/\n*.log\n")  # a build makes these, so a fresh clone does not have them
+    project.write("src/deep/.gitignore", "made.ts\n")
+    project.page("payment", body=f"## Facts\n- {text}\n" if "\n" not in text else f"## Facts\n{text}\n")
+    assert lines(project.run("check"), "link") == []
+
+
+def test_checked_does_not_mind_a_file_that_is_not_there(project):
+    project.page("payment", body="## Decisions\n- Dropped: `src/queue.ts`.\n")
+    assert project.run("checked", "payment").returncode == 0
+
+
 def test_a_secret_is_named_by_its_kind_and_never_printed(project):
     token = "ghp_" + "a" * 36
     project.page("payment", body=f"## Facts\n```\n{token}\n```\n{token}\n")
