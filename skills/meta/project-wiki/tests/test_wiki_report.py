@@ -10,7 +10,8 @@ from conftest import GIT, lines
 FEE = "export const fee = 1\n"
 ADD = ("Did the user give a rule or a reason that the code cannot show, or did something fail that the next agent would try again? "
        "Then add a line for it, or widen one. Otherwise add nothing: explain your own choices in the code.")
-CORRECT = "Correct each sentence that is no longer true."
+CORRECT = ("Correct each sentence that is no longer true. "
+           'When a decision was turned round, the old one stays behind "Dropped:", with the reason that it had.')
 LEARNED = f"{CORRECT} {ADD} Then run `python3 wiki/wiki.py checked {{}}`.\n"
 NEW_GROUND = f"No page covers what you changed. {ADD}\n"
 COMMITTED = ("Changed in commits: stock. If one of those commits is yours, or the wiki is your task, run `python3 wiki/wiki.py check <page>...`: "

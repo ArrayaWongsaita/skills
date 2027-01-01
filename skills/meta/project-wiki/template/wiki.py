@@ -55,7 +55,8 @@ ADVICE = {  # what to do about a kind of problem, printed once below the lines t
     "link": "link: correct it. A file that is meant to be missing is written without backticks.",
     "secret": "secret: take it out, and tell the user which kind it is: when it was committed, only replacing it helps.",
 }
-CORRECT = "Correct each sentence that is no longer true."
+CORRECT = ("Correct each sentence that is no longer true. "
+           'When a decision was turned round, the old one stays behind "Dropped:", with the reason that it had.')
 ADD = ("Did the user give a rule or a reason that the code cannot show, or did something fail that the next agent would try again? "
        "Then add a line for it, or widen one. Otherwise add nothing: explain your own choices in the code.")
 INDEX = "index.md"
