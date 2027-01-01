@@ -42,6 +42,7 @@ function questionsAbout(file, isLookedAt) {
 
   return [
     ...nodes.filter(isLetThatIsSetAgain).map(ask((list) => `let ${nameOf(list)}: can a function that returns early, or a table, give this value at once?`)),
+    ...nodes.filter(isBestOfALoop).map(ask((list) => `let ${nameOf(list)}: the smallest or the largest of a list, found step by step. Can \`list.toSorted(…)[0]\` or \`Math.max(…)\` give it at once?`)),
     ...nodes.filter(hasThreeCases).map(ask(() => "three or more cases in `? :`: a table, or a function that returns early?")),
     ...nodes.filter(isChoiceInCalculation).map(ask((choice) => `a choice inside a calculation: ${short(choice)}. Give the choice a name and a line of its own?`)),
     ...nodes.filter(isTurnedRound).map(ask((not) => `not of a whole expression: ${short(not)}. Give what it asks a name, on the line before?`)),
@@ -67,6 +68,24 @@ function isLetThatIsSetAgain(node) {
     return isSetting(part, nameOf(node)) || childrenOf(part).some(isSetIn);
   };
   return childrenOf(node.parent.parent).some(isSetIn);
+}
+
+/** `if (!oldest || bike.since < oldest.since) oldest = bike;` in a loop. */
+function isBestOfALoop(node) {
+  if (!ts.isVariableDeclarationList(node) || !(node.flags & ts.NodeFlags.Let) || ts.isForStatement(node.parent)) return false;
+  const loops = childrenOf(node.parent.parent).filter((beside) => ts.isIterationStatement(beside, false));
+  return loops.flatMap(allNodesIn).some((inner) => ts.isIfStatement(inner) && keepsTheBest(inner, nameOf(node)));
+}
+
+/** What is set is one of the two things that were compared. */
+function keepsTheBest({ expression, thenStatement }, name) {
+  const set = allNodesIn(thenStatement).find((inner) => isSetting(inner, name) && inner.operatorToken.getText() === "=");
+  const comparisons = allNodesIn(expression).filter((inner) => ts.isBinaryExpression(inner) && ["<", ">", "<=", ">="].includes(inner.operatorToken.getText()));
+  return set !== undefined && comparisons.flatMap(({ left, right }) => [[left, right], [right, left]]).some(([best, other]) => namesIn(best).has(name) && !namesIn(set.right).isDisjointFrom(namesIn(other)));
+}
+
+function namesIn(node) {
+  return new Set(allNodesIn(node).filter(ts.isIdentifier).map((name) => name.getText()));
 }
 
 function isSetting(node, name) {

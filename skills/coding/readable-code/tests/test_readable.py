@@ -131,6 +131,29 @@ def test_a_list_that_is_grouped_by_another_field_is_no_repeat(project):
     assert "said 2 times" in place
 
 
+OLDEST = "type Bike = {{ since: number; name: string }};\nexport function oldestOf(bikes: Bike[], limit: number) {{\n  {}\n}}\n"
+
+
+@pytest.mark.parametrize("body", [
+    "let best: Bike | undefined;\n  for (const bike of bikes) {\n    if (!best || bike.since < best.since) best = bike;\n  }\n  return best;",
+    "let best = bikes[0];\n  for (let i = 1; i < bikes.length; i++) {\n    if (bikes[i].since < best.since) best = bikes[i];\n  }\n  return best;",
+    "let best = 0;\n  for (const { since } of bikes) {\n    if (best < since) {\n      best = since;\n    }\n  }\n  return best;",
+    "let best: { bike: Bike; dock: number } | null = null;\n  for (const [dock, bike] of bikes.entries()) {\n    if (bike.since > limit) continue;\n    if (best === null || bike.since < best.bike.since) best = { bike, dock };\n  }\n  return best;",
+])
+def test_the_smallest_or_the_largest_found_by_hand(project, body):
+    [place] = places(project, OLDEST.format(body))
+    assert place == "3: let best: the smallest or the largest of a list, found step by step. Can `list.toSorted(…)[0]` or `Math.max(…)` give it at once?"
+
+
+@pytest.mark.parametrize("body", [
+    "let place = 0;\n  for (const [index, bike] of bikes.entries()) {\n    if (index === 0 || bike.since !== bikes[index - 1].since) place = index + 1;\n  }\n  return place;",
+    "let from = 0;\n  for (const bike of bikes) {\n    if (from < limit) from = after(bike);\n  }\n  return from;\n  function after(bike: Bike) { return bike.since; }",
+    "let left = limit;\n  for (const bike of bikes) {\n    if (bike.since < left) left -= bike.since;\n  }\n  return left;",
+])
+def test_what_a_loop_keeps_but_does_not_compare_for(project, body):
+    assert places(project, OLDEST.format(body)) == []
+
+
 @pytest.mark.parametrize("condition", ["!(await stock.reserve(lines))", "!(isOpen && isFree)"])
 def test_a_whole_expression_turned_round(project, condition):
     code = f"export async function order(lines: Line[], stock: Stock, isOpen: boolean, isFree: boolean) {{\n  if ({condition}) return refuse();\n}}\n"
