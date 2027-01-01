@@ -5,7 +5,7 @@ description: Use when a project should keep what its code cannot tell an agent (
 
 # Project wiki
 
-A coding agent starts every session without what the project has learned. This skill gives a project one small wiki, written by agents for agents: a page for each part of the project, and a script that names the pages whose code has changed since someone last compared the two. The project needs Python 3.9 or later and nothing else: the script is in it, and a block in `AGENTS.md` tells every agent how to use it.
+A coding agent starts every session without what the project has learned. This skill gives a project one small wiki, written by agents for agents: a page for each part of the project, and a script that prints the lines a task needs, and names the pages whose code has changed since someone last compared the two. The project needs Python 3.9 or later and nothing else: the script is in it, and a block in `AGENTS.md` tells every agent how to use it.
 
 Talk with the user in their language. Pages are in the language of the repository's documents.
 
@@ -44,12 +44,18 @@ Follow `references/start.md`: read what is there, sort it, show the user one lis
 
 The block tells every agent how: read the pages of the files you touch, and correct them before you finish. `references/pages.md` says what makes a page good. Read it before you write one.
 
-When you hand work to a cheaper worker, you still write the pages: in a trial, a cheap model wrote down what the code already says and made up reasons. The block says so to both of you, but the worker has to hear that it works for an agent. Run `python3 wiki/wiki.py for <files>` yourself, and add this to the message, with the lines it printed:
+When you hand work to a cheaper worker, you still write the pages: in a trial, a cheap model wrote down what the code already says and made up reasons. The block says so to both of you, but the worker has to hear that it works for an agent. Run `for` yourself, such as `python3 wiki/wiki.py for "refund a payment that came in twice, charge" src/payment/webhook.ts`, and add this to the message, with what it printed:
 
 ```text
-You work for another agent. Read these pages first. Where a line says "recheck", compare the page with the
-code before you trust it.
-wiki/payment.md  Charges and refunds  recheck: src/payment/webhook.ts changed
+You work for another agent. The wiki of the project says this about your task. Where it says "recheck",
+compare the page with the code before you trust it.
+wiki/payment.md  recheck: src/payment/webhook.ts changed
+  Rules
+  - Amounts are integers in satang, never floats.
+  Decisions
+  - Webhook, not polling: refunds can finish hours later. Dropped: a cron job.
+  Pitfalls
+  - The same event can arrive twice. Check its id before saving.
 Change nothing in wiki/ and do not run `wiki.py checked`: I do both. End your reply with one line that
 starts with `Wiki:` for each thing worth keeping that the code does not show, such as a decision and its
 reason, or an attempt that failed. When this message, a page or the script got in your way, add a line

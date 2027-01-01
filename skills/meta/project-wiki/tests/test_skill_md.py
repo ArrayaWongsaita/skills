@@ -1,5 +1,6 @@
 import json
 import re
+import shlex
 import subprocess
 import sys
 
@@ -89,7 +90,8 @@ def test_the_message_for_a_worker_holds_what_the_script_printed(project, message
     project.write("wiki/payment.md", re.search(r"^```markdown\n(---\n.*?)^```$", text("references/pages.md"), re.S | re.M).group(1))
     project.run("checked", "payment")
     project.write("src/payment/webhook.ts", "y\n")
-    assert project.run("for", "src/payment/webhook.ts").stdout in message
+    asked = re.search(r'wiki\.py for ("[^"<]+" [^`<]+)`', text("SKILL.md")).group(1)
+    assert project.run("for", *shlex.split(asked)).stdout in message
 
 
 def test_the_message_for_a_worker_keeps_it_out_of_the_wiki_and_asks_for_its_finds(message):

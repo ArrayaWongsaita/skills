@@ -25,13 +25,13 @@ Use only these four, and only those you need.
 - **Pitfalls:** what went wrong, or was tried and failed, and what to do instead.
 - **Facts:** what comes from outside the project, each with its source: a link, a document, who said it.
 
-One line is one thing, in one or two sentences that a reader can act on. Name a file by its path in the project, in backticks: `check` says when it is gone. A file that was dropped, or that nobody may add, stands there without backticks.
+One line is one thing, in one or two sentences that a reader can act on. `for` prints single lines and finds them by their words, so each line says by itself what it is about, with the word that people use for it and the name it has in the code. Name a file by its path in the project, in backticks: `check` says when it is gone. A file that was dropped, or that nobody may add, stands there without backticks.
 
 ## The header
 
-- **`summary`:** what the page is about, up to 120 characters. An agent chooses the page by it.
+- **`summary`:** what the page is about, up to 120 characters. `for` finds the lines by its words too, and prints it when it can only name the page: an agent decides by it whether to open the page.
 - **`covers`:** the files whose change could make a sentence on the page wrong, relative to the project. `check` names the page after each such change. A folder only when the page depends on all of it. In a folder, hidden files, `node_modules`, linked folders and whatever a `.gitignore` names do not count: name such a file itself. One file can be on two pages. A page that no file can make wrong has no `covers`; it is named after 90 days instead.
-- **`about`:** the files and folders the page should be read for, although a change there leaves it true: the folder of the part, or all the tests for a page on how tests are written. `for` names the page, `check` stays quiet. Patterns work here and not in `covers`: `*` is any part of a name and `**` any folders, as in `about: [src/*/lessons, "**/*.test.ts"]`.
+- **`about`:** the files and folders the page should be read for, although a change there leaves it true: the folder of the part, or all the tests for a page on how tests are written. For work on them `for` puts the lines of this page first, and `check` stays quiet. Patterns work here and not in `covers`: `*` is any part of a name and `**` any folders, as in `about: [src/*/lessons, "**/*.test.ts"]`.
 - **`checked`:** a date that `wiki.py` writes in a page without `covers`. Never write it yourself.
 
 For each path, ask what a change there does. It can make the page wrong: `covers`. It only needs somebody who knows the page: `about`. When `check` names a page again and again for a folder and the page was right each time, move that folder to `about`. Never move a file that the page tells something about, or nobody hears when that is no longer true. What has to be known for every file is a rule for `AGENTS.md`.

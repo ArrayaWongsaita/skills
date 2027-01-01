@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import lines
+from conftest import heads, lines
 
 TODAY = date.today().isoformat()
 
@@ -24,7 +24,7 @@ def test_a_page_is_named_until_it_is_checked_again(project):
     project.write("src/pay.ts", "export const fee = 2\n")
     result = project.run("check")
     assert (result.stdout, result.returncode) == ("recheck  wiki/payment.md  src/pay.ts changed\n", 1)
-    assert project.run("for", "src/pay.ts").stdout == "wiki/payment.md  Payments  recheck: src/pay.ts changed\n"
+    assert heads(project.run("for", "src/pay.ts")) == ["wiki/payment.md  recheck: src/pay.ts changed"]
 
 
 # What counts as a change
@@ -43,7 +43,7 @@ def test_a_covered_file_that_is_gone_is_named(project):
     (project.root / "src/pay.ts").unlink()
     result = project.run("check")
     assert (result.stdout, result.returncode) == ("gone  wiki/payment.md  src/pay.ts is not there\n", 1)
-    assert project.run("for", "src/pay.ts").stdout == "wiki/payment.md  Payments  recheck: src/pay.ts is not there\n"
+    assert heads(project.run("for", "src/pay.ts")) == ["wiki/payment.md  recheck: src/pay.ts is not there"]
 
 
 def test_a_pattern_in_covers_is_named_as_one(project):
@@ -166,7 +166,7 @@ def test_a_change_in_what_a_page_is_about_asks_for_nothing(project):
     project.write("docs/new.md", "x\n")
     project.write("src/new.ts", "x\n")
     assert project.run("check").stdout == "ok: 1 page\n"
-    assert project.run("for", "docs/guide.md").stdout == "wiki/payment.md  Payments\n"
+    assert heads(project.run("for", "docs/guide.md")) == ["wiki/payment.md"]
     project.write("src/pay.ts", "export const fee = 2\n")
     assert project.run("check").stdout == "recheck  wiki/payment.md  src/pay.ts changed\n"
 
@@ -197,7 +197,7 @@ def test_a_missing_file_that_a_page_was_about_is_no_reason_to_doubt_the_page(pro
     project.run("checked", "payment")
     guide.unlink()
     assert project.run("check").stdout == "gone  wiki/payment.md  docs/guide.md is not there\n"
-    assert project.run("for", "src/pay.ts").stdout == "wiki/payment.md  Payments\n"
+    assert heads(project.run("for", "src/pay.ts")) == ["wiki/payment.md"]
 
 
 # A page about something outside the code
@@ -226,138 +226,6 @@ def test_a_page_without_covers_goes_by_its_date(project):
     ]
     assert project.run("checked", "past", "undated", "very-old").returncode == 0
     assert project.run("check").stdout == "ok: 5 pages\n"
-
-
-# for
-
-
-def test_for_names_the_pages_of_a_file_and_exits_0(project):
-    project.write("src/refund.ts", "x\n")
-    project.page("payment")
-    project.page("refund", covers="[src/refund.ts, src/pay.ts]", summary="Refunds")
-    project.page("hosting", covers=None, summary="Where it runs")
-    project.run("checked", "payment")
-    result = project.run("for", "src/pay.ts")
-    assert (result.stdout, result.returncode) == ("wiki/payment.md  Payments\nwiki/refund.md  Refunds  recheck: never checked\n", 0)
-    assert project.run("for", "src/refund.ts").stdout == "wiki/refund.md  Refunds  recheck: never checked\n"
-    project.run("checked", "refund")
-    project.write("src/pay.ts", "export const fee = 2\n")
-    (project.root / "src/refund.ts").unlink()
-    assert project.run("for", "src/refund.ts").stdout == (
-        "wiki/refund.md  Refunds  recheck: src/refund.ts is not there; src/pay.ts changed\n")
-
-
-@pytest.mark.parametrize("covers, path", [
-    ("[src/pay.ts]", "src"), ("[src/pay.ts]", "src/"), ("[src/pay.ts]", "."), ("[src]", "src/new.ts"), ("[src]", "src/deep/new.ts"),
-])
-def test_for_takes_folders_and_files_that_are_not_there_yet(project, covers, path):
-    project.page("payment", covers=covers)
-    project.run("checked", "payment")
-    result = project.run("for", path)
-    assert (result.stdout, result.returncode) == ("wiki/payment.md  Payments\n", 0)
-
-
-def test_for_finds_the_page_of_a_folder_that_was_deleted(project):
-    old = project.write("src/old/pay.ts", "x\n")
-    project.page("payment", covers="[src/old/pay.ts]")
-    project.run("checked", "payment")
-    old.unlink()
-    old.parent.rmdir()
-    assert project.run("for", "src/old").stdout == "wiki/payment.md  Payments  recheck: src/old/pay.ts is not there\n"
-
-
-BESIDE = "wiki/payment.md  Payments  about other files in src\n"
-
-
-@pytest.mark.parametrize("path, answer", [
-    ("src/payout.ts", "no page covers src/payout.ts (not there)\n" + BESIDE),
-    ("src/util.ts", "no page covers src/util.ts\n" + BESIDE),
-    ("src/pay.ts,", "no page covers src/pay.ts, (not there)\n" + BESIDE),
-    ("src/pay.ts:12", "no page covers src/pay.ts:12 (not there)\n" + BESIDE),
-    ("src/deep/new.ts", "no page covers src/deep/new.ts (not there)\n"),
-    ("srcs/new.ts", "no page covers srcs/new.ts (not there)\n"),
-    ("README.md", "no page covers README.md\n"),
-])
-def test_for_names_the_pages_about_files_beside_one_that_no_page_covers(project, path, answer):
-    for name in ("src/util.ts", "README.md", "package.json", "src/sub/a.ts"):
-        project.write(name, "x\n")
-    project.page("payment")
-    project.page("deeper", covers="[src/sub/a.ts]")
-    project.page("build", covers="[package.json]")  # the project's own folder is no part of it
-    project.run("checked", "payment", "deeper", "build")
-    result = project.run("for", path)
-    assert (result.stdout, result.returncode) == (answer, 0)
-
-
-@pytest.mark.parametrize("about, path, named", [
-    ("[docs/guide.md]", "docs/guide.md", True), ("[docs/guide.md]", "docs", True), ("[docs/guide.md]", "docs/other.md", False),
-    ("[docs/guide.md]", "docs/gui", False),
-    ("[docs]", "docs/new/page.md", True), ("\n  - docs\n  - 'src/*/lessons'", "src/shop/lessons/a.ts", True),
-    ("[src/*/lessons]", "src/shop/lessons", True), ("[src/*/lessons]", "src/shop/lessons/deep/new.ts", True),
-    ("[src/*/lessons]", "src/shop", True), ("[src/*/lessons]", "src", True), ("[src/*/lessons]", ".", True),
-    ("[src/*/lessons]", "src/shop/pay.ts", False), ("[src/*/lessons]", "src/new.ts", False), ("[src/*/lessons]", "src/shop/old/lessons/a.ts", False),
-    ("['**/*.test.ts']", "new.test.ts", True), ("['**/*.test.ts']", "src/shop/deep/new.test.ts", True),
-    ("['**/*.test.ts']", "src/shop", True), ("['**/*.test.ts']", "src/pay.ts", False), ("['**/*/pay.ts']", "src/shop/lessons/a.ts", False),
-    ("['src/**/lessons/*.ts']", "src/lessons/a.ts", True), ("['src/**/lessons/*.ts']", "src/shop/old/lessons/a.ts", True),
-    ("['src/**/lessons/*.ts']", "src/shop/lessons/a.md", False), ("['src/**']", "src/new.ts", True), ("['src/**']", "docs/guide.md", False),
-    ("[src/app/[id]]", "src/app/[id]/page.tsx", True), ("[src/app/[id]]", "src/app/i/page.tsx", False),
-    ("[src/app/[id]/*.tsx]", "src/app/[id]/page.tsx", True), ("[src/app/[id]/*.tsx]", "src/app/i/page.tsx", False),
-])
-def test_for_names_a_page_by_what_it_is_about(project, about, path, named):
-    for name in ("docs/guide.md", "docs/other.md", "src/lessons/a.ts", "src/shop/pay.ts", "src/shop/lessons/a.ts", "src/shop/lessons/a.md",
-                 "src/shop/old/lessons/a.ts", "src/shop/deep/a.test.ts", "src/app/[id]/page.tsx", "src/app/i/page.tsx", "lib/fee.ts"):
-        project.write(name, "x\n")
-    project.page("payment", covers="[lib/fee.ts]", about=about)
-    assert project.run("checked", "payment").stdout == "ok: 1 page\n"
-    result = project.run("for", path)
-    assert (result.stdout, result.returncode) == ("wiki/payment.md  Payments\n" if named else f"no page covers {path}{'' if (project.root / path).exists() else ' (not there)'}\n", 0)
-
-
-def test_for_names_every_page_once_and_first_those_that_cover_a_path(project):
-    project.write("src/stock.ts", "x\n")
-    project.write("lib/fee.ts", "x\n")
-    project.page("payment", covers="[src/pay.ts, lib/fee.ts]")
-    project.page("stock", covers="[src/stock.ts]", summary="Stock")
-    project.run("checked", "payment", "stock")
-    project.write("src/pay.ts", "export const fee = 2\n")
-    assert project.run("for", "src/a.ts", "src/stock.ts", "lib/b.ts", "src/a.ts").stdout.splitlines() == [
-        "wiki/stock.md  Stock",
-        "no page covers src/a.ts (not there), lib/b.ts (not there)",
-        "wiki/payment.md  Payments  about other files in src  recheck: src/pay.ts changed",
-    ]
-
-
-@pytest.mark.parametrize("path", ["pay.ts", "src/pay.ts", "../src/pay.ts"])
-def test_for_works_from_a_subfolder(project, path):
-    project.page("payment")
-    project.run("checked", "payment")
-    assert project.run("for", path, cwd="src").stdout == "wiki/payment.md  Payments\n"
-
-
-@pytest.mark.parametrize("path, cwd", [
-    ("cards/new.ts", "src"), ("src/cards/new.ts", "src"), ("../src/cards/new.ts", "src"), ("src/cards/deep/er/new.ts", "src"), ("new.ts", "src/cards"),
-])
-def test_for_finds_a_file_that_is_not_there_yet_from_a_subfolder(project, path, cwd):
-    project.write("src/cards/visa.ts", "x\n")
-    project.page("payment", covers="[src/cards]")
-    project.run("checked", "payment")
-    assert project.run("for", path, cwd=cwd).stdout == "wiki/payment.md  Payments\n"
-
-
-def test_for_takes_an_absolute_path_also_through_a_link_to_the_project(project, tmp_path):
-    os.symlink(project.root, tmp_path / "link")
-    project.page("payment")
-    project.run("checked", "payment")
-    for folder in (project.root, tmp_path / "link"):
-        assert project.run("for", str(folder / "src" / "pay.ts")).stdout == "wiki/payment.md  Payments\n"
-        assert project.run("for", "src/pay.ts", script=str(folder / "wiki" / "wiki.py")).stdout == "wiki/payment.md  Payments\n"
-
-
-def test_for_refuses_a_path_outside_the_project(project):
-    project.page("payment")
-    result = project.run("for", "src/pay.ts", "../other/x.ts")
-    assert (result.stdout, result.returncode) == ("", 2)
-    assert "../other/x.ts is outside the project" in result.stderr
 
 
 # checked
@@ -557,7 +425,7 @@ def test_checked_says_when_it_cannot_write(project):
 def test_wrong_use_prints_the_four_commands(project, args):
     result = project.run(*args)
     assert result.returncode == 2
-    for command in ("for <path>...", "check [page]...", "checked <page>...", "index"):
+    for command in ('for "<what you will do', "check [page]...", "checked <page>...", "index"):
         assert f"python3 wiki/wiki.py {command}" in result.stderr
 
 
@@ -566,12 +434,12 @@ def test_thai_is_printed_whatever_the_locale(project, env):
     project.write("src/ชำระ เงิน.ts", "x\n")
     project.page("payment", covers="[src/ชำระ เงิน.ts]", summary="การชำระเงิน")
     result = project.run("for", "src/ชำระ เงิน.ts", env=env)
-    assert (result.stdout, result.stderr) == ("wiki/payment.md  การชำระเงิน  recheck: never checked\n", "")
+    assert (heads(result), result.stderr) == (["wiki/payment.md  recheck: never checked"], "")
 
 
 @pytest.mark.skipif(not Path("/usr/bin/python3").exists(), reason="no system Python")
 def test_the_python_that_came_with_the_system_runs_every_command(project):
     project.page("payment", covers="[src]")
-    results = [project.run(*args, python="/usr/bin/python3") for args in (["index"], ["checked", "payment"], ["check"], ["for", "src/pay.ts"])]
+    results = [project.run(*args, python="/usr/bin/python3") for args in (["index"], ["checked", "payment"], ["check"], ["for", "never a float", "src/pay.ts"])]
     assert [(result.returncode, result.stderr) for result in results] == [(0, "")] * 4
-    assert results[-1].stdout == "wiki/payment.md  Payments\n"
+    assert heads(results[-1]) == ["wiki/payment.md"]

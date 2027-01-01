@@ -70,14 +70,14 @@ def test_an_empty_project_gets_the_block_and_the_script_and_a_second_run_changes
 def test_the_commands_in_the_block_run_as_they_are_written(app):
     set_up(app, "--name", "agent-wiki")
     (app / "pay.ts").write_text("x\n")
-    (app / "agent-wiki/payment.md").write_text("---\nsummary: Payments\ncovers: [pay.ts]\n---\n## Rules\n- x\n")
+    (app / "agent-wiki/payment.md").write_text("---\nsummary: Payments\ncovers: [pay.ts]\n---\n## Rules\n- Never a float.\n")
     commands = re.findall(r"`python3 ([^`]+)`", (app / "AGENTS.md").read_text(encoding="utf-8"))
     outputs = []
     for command in commands:
         words = shlex.split(command.replace("<files you will touch>", "pay.ts").replace("<page>", "payment"))
         outputs.append(subprocess.run([sys.executable, *words], cwd=app, capture_output=True, text=True, encoding="utf-8"))
     assert [(result.returncode, result.stderr) for result in outputs] == [(0, ""), (1, ""), (0, "")]
-    assert "agent-wiki/payment.md  Payments" in outputs[0].stdout
+    assert outputs[0].stdout == "agent-wiki/payment.md  recheck: never checked\n  Rules\n  - Never a float.\n"
 
 
 def test_the_block_stays_under_250_words():

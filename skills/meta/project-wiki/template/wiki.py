@@ -3,10 +3,12 @@
 # type: ignore
 """Written by the project-wiki skill. Do not edit this copy: the skill replaces it on update.
 
-The wiki keeps what the code cannot tell you, one page per part of the project. This script knows which pages to read for
-a file, and which pages may be wrong because a file changed after somebody last compared the two.
+The wiki keeps what the code cannot tell you, one page per part of the project. This script prints what it says about the
+files you will touch and the work you will do, and which pages may be wrong because a file changed after somebody last
+compared the two.
 
-    python3 wiki/wiki.py for <path>...       the pages to read for these files or folders
+    python3 wiki/wiki.py for "<what you will do, and other words for the things it touches>" [path]...
+                                             what to know before you start: the lines that fit best, page by page
     python3 wiki/wiki.py check [page]...     every problem, one per line
     python3 wiki/wiki.py checked <page>...   after you compared the page with the code: records that it is true now
     python3 wiki/wiki.py index               writes index.md again
@@ -14,8 +16,8 @@ a file, and which pages may be wrong because a file changed after somebody last 
 The files in checked/ hold fingerprints for this script only.
 The header of a page:
     summary  what the page is about, in one line
-    covers   files and folders whose change can make the page wrong: `for` names the page, and `check` after a change
-    about    files, folders and patterns (*, **) the page should be read for: `for` names the page, a change asks for nothing
+    covers   files and folders whose change can make the page wrong: `check` names the page after it
+    about    files, folders and patterns (*, **) that the page is about, although a change there leaves it true
     checked  the date, only in a page without `covers`: this script writes it
 Problems:
     recheck  a covered file changed, or the page was never checked: compare the two, fix the page, then run `checked`
@@ -32,10 +34,12 @@ from __future__ import annotations
 import fnmatch
 import hashlib
 import itertools
+import math
 import os
 import posixpath
 import re
 import sys
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
@@ -46,6 +50,10 @@ FIELDS = ("summary", "covers", "about", "checked")
 MAX_WORDS = 600
 MAX_SUMMARY = 120
 MAX_AGE_DAYS = 90  # for a page without `covers`
+SHOWN_WORDS = 600  # that `for` prints: the lines that fit best, from whichever pages
+SHOWN_NAMES = 3  # pages that `for` only names, because they fit as a whole and none of their lines is among the best
+KIND_WEIGHT = {"Rules": 2.0, "Facts": 0.6}  # breaking a rule costs the most, not knowing a fact the least
+PAGE_WEIGHT = 0.15  # how much of the fit of its whole page a line gets
 INDEX = "index.md"
 RECORDS = "checked"  # a folder: each comparison of a page is a new file in it, so that branches have nothing to join
 LEFT_OUT = ("node_modules", "__pycache__", "venv")  # of a covered folder, also when no .gitignore names them
@@ -82,7 +90,7 @@ class WrongUse(Exception):
     pass
 
 
-@dataclass
+@dataclass(eq=False)  # a page is itself and no other, so it can be a key
 class Page:
     name: str  # its path in the wiki, without .md
     path: Path
@@ -231,6 +239,91 @@ def pages(wiki: Path) -> list[Page]:
             page.problems.append("name pages like payment-notes.md")
         found.append(page)
     return found
+
+
+@dataclass(eq=False)
+class Line:
+    """A piece of a page that can stand alone: an item of a list with all that is below it, or a paragraph."""
+    page: Page
+    heading: str
+    text: str
+
+
+ITEM = re.compile(r"[-*+] |\d+[.)] ")
+
+
+def lines_of(page: Page) -> list[Line]:
+    found: list[Line] = []
+    heading = fence = ""
+    goes_on = after_empty = False  # `goes_on`: the next line can still belong to the last piece
+    for raw in page.body.split("\n"):
+        mark = re.match(r"\s*(`{3,}|~{3,})", raw)
+        title = None if fence else HEADING.match(raw)
+        inside = bool(fence) or raw[:1].isspace()  # what is indented belongs to an item, also below an empty line
+        if title:
+            heading, goes_on = title.group(1), False
+        elif not raw.strip() and not fence:
+            goes_on, after_empty = goes_on and bool(ITEM.match(found[-1].text)), True
+            continue
+        elif goes_on and (inside or not after_empty and not ITEM.match(raw)):
+            found[-1].text += "\n" + raw
+        else:
+            found.append(Line(page, heading, raw))
+            goes_on = True
+        after_empty = False
+        if mark:
+            fence = "" if fence and mark.group(1).startswith(fence) else fence or mark.group(1)
+    return found
+
+
+ENDINGS = ("ations", "ation", "ities", "ity", "ings", "ing", "als", "al", "ied", "ies", "ed", "es", "ly", "s", "e", "y")
+COMMON = frozenset("""a about after again all also an and any are as at be because been before being between both but by can could did
+do does done during each even every for from get gets go goes going had has have here how if in into is it its itself just made make
+makes may might more most must no not now of off on once one only or other our out over per same should so some still such than that
+the their them then there these they thing things this those through to too under until up us use used uses using very was way we were
+what when where which while who whose why will with without would yet you your""".split())
+
+
+def _stem(word: str) -> str:
+    """The word without its ending, at most six letters: refund, refunds and refunded are one word, and so are category and categories."""
+    ending = next((ending for ending in ENDINGS if word.endswith(ending) and len(word) - len(ending) > 2 and not word.endswith("ss")), "")
+    return word[:len(word) - len(ending)][:6]
+
+
+def _terms(text: str) -> list[str]:
+    """What can be compared: the words of a text, in lower case and without endings, and those in camelCase and snake_case. Scripts
+    that put no spaces between words, such as Thai, are cut into pieces of three letters."""
+    text = re.sub(r"\]\([^)]*\)", "]", text)  # the target of a link is no word
+    text = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", text).lower()
+    found = []
+    for run in re.findall(r"\d+(?:[.,:]\d+)*|[a-z\u00df-\u024f]+|[\u0370-\u1fff\u2e80-\uffdc]+", text):
+        if run[0] > "\u036f":
+            found += [run[start:start + 3] for start in range(max(1, len(run) - 2))]
+        elif run[0].isdigit():
+            found.append(run)
+        elif run not in COMMON and len(run) > 1:
+            found.append(_stem(run))
+    return found
+
+
+def fits(lines: list[Line], words: str, paths: str = "") -> list[float]:
+    """How well each line fits the words, by BM25: a word that stands in few lines counts more, and a long line gets no more for
+    its length. The words of paths count less, and so do those of the page's summary."""
+    wanted = {term: 0.3 for term in _terms(paths)} | {term: 1.0 for term in _terms(words)}
+    counts = []
+    for line in lines:
+        count = Counter(_terms(line.text))
+        for term in set(_terms(line.page.summary)):
+            count[term] += 0.5
+        counts.append(count)
+    spread = Counter(term for count in counts for term in count if count[term] >= 1)
+    rare = {term: math.log(1 + (len(lines) - spread[term] + 0.5) / (spread[term] + 0.5)) for term in wanted}
+    mean = sum(sum(count.values()) for count in counts) / max(1, len(counts)) or 1
+    result = []
+    for count in counts:
+        size = 1.2 * (0.6 + 0.4 * sum(count.values()) / mean)
+        result.append(sum(weight * rare[term] * count[term] * 2.2 / (count[term] + size) for term, weight in wanted.items() if term in count))
+    return result
 
 
 def broken_links(page: Page) -> list[str]:
@@ -453,14 +546,6 @@ def _is_there(project: Path, named: str) -> bool:
     return False
 
 
-def pages_for(project: Path, found: list[Page], paths: list[str]) -> list[Page]:
-    """The pages to read for one of the paths: `covers` or `about` names it, a folder above it, or something in it."""
-    def touches(named: str, path: str) -> bool:
-        return path == "." or named.startswith(path + "/") or _in_pattern(path.split("/"), named.split("/"), (project / path).is_dir())
-
-    return [page for page in found if any(touches(named, path) for named in page.covers + page.about for path in paths)]
-
-
 def _missing(path: str) -> int:
     """How many names at the end of the path are not there."""
     count = 0
@@ -506,26 +591,84 @@ def _ok(count: int) -> str:
     return f"ok: {count} page{'' if count == 1 else 's'}"
 
 
-def name_pages(wiki: Path, paths: list[str]) -> int:
-    """`covers` names only some files of a part, so for a path that no page covers this names the pages about its neighbours."""
+def _nearness(project: Path, page: Page, paths: list[str]) -> float:
+    """How closely a page is about one of the paths: 3 when `covers` names it, half of that for the other files of the same folder
+    or what `about` names, and less for a pattern the wider it is."""
+    best = 0.0
+    for path in paths:
+        names, folder = path.split("/"), posixpath.dirname(path)
+        if path == ".":
+            best = max(best, 1)
+        for named in page.covers:
+            if named == path or named.startswith(path + "/") or path.startswith(named + "/"):
+                best = max(best, 3)
+            elif folder and folder == posixpath.dirname(named):
+                best = max(best, 1.5)
+        for named in page.about:
+            if named == path or named.startswith(path + "/"):
+                best = max(best, 1.5)
+            elif _in_pattern(names, named.split("/"), (project / path).is_dir()):
+                exact = sum(0 if not part.strip("*.") else 0.5 if "*" in part else 1 for part in named.split("/"))
+                best = max(best, 0.75 * min(1, exact / len(names)))
+    return best
+
+
+def _is_path(project: Path, text: str) -> bool:
+    return os.path.exists(text) or (project / text).exists() or not re.search(r"\s", text) and bool(re.search(r"[/.\\]", text))
+
+
+def best_lines(lines: list[Line], scores: list[float]) -> list[Line]:
+    """The lines with the highest scores that fit into SHOWN_WORDS, the best first."""
+    chosen, room = [], SHOWN_WORDS
+    for score, line in sorted(zip(scores, lines), key=lambda pair: -pair[0]):
+        size = word_count(line.text)
+        if score > 0 and (size <= room or not chosen):
+            chosen.append(line)
+            room -= size
+    return chosen
+
+
+def tell(wiki: Path, asked: list[str]) -> int:
+    """What the wiki says about the work and the paths in `asked`: the lines that fit best, page by page, and the names of other pages
+    that fit at least half as well as the best one."""
     project, found = wiki.parent, pages(wiki)
     recorded = read_records(wiki, found)
-    wanted = list(dict.fromkeys(_in_project(project, path) for path in paths))
-
-    def line(page: Page, note: str = "") -> str:
-        reasons = "; ".join(detail for _, detail in changes(project, page, recorded))
-        return "  ".join(part for part in (f"{wiki.name}/{page.name}.md", page.summary, note, reasons and f"recheck: {reasons}") if part)
-
-    named = pages_for(project, found, wanted)
-    lines = [line(page) for page in named]
-    missed = [path for path in wanted if not pages_for(project, found, [path])]
-    if missed:
-        lines.append("no page covers " + ", ".join(path if os.path.exists(project / path) else f"{path} (not there)" for path in missed))
-    for folder in filter(None, dict.fromkeys(map(posixpath.dirname, missed))):  # the project's own folder is not a part of it
-        beside = [page for page in found if page not in named and folder in map(posixpath.dirname, page.covers)]
-        lines += [line(page, f"about other files in {folder}") for page in beside]
-        named += beside
-    print("\n".join(lines))
+    paths = list(dict.fromkeys(_in_project(project, text) for text in asked if _is_path(project, text)))
+    words = " ".join(text for text in asked if not _is_path(project, text))
+    lines = [line for page in found for line in lines_of(page)]
+    names = " ".join(posixpath.basename(path) for path in paths)
+    whole = [Line(page, "", "\n".join(line.text for line in lines if line.page is page)) for page in found]
+    fit_of = dict(zip(found, fits(whole, words, names)))
+    near = {page: _nearness(project, page, paths) for page in found}
+    own = [fit + near[line.page] for line, fit in zip(lines, fits(lines, words, names))]
+    scores = [score and (score + PAGE_WEIGHT * fit_of[line.page]) * KIND_WEIGHT.get(line.heading, 1) for line, score in zip(lines, own)]
+    chosen = best_lines(lines, scores)
+    terms = set(_terms(words))
+    if lines and len(terms & {term for line in lines for term in _terms(line.text)}) < len(terms) / 5:
+        print("The pages have hardly any of these words. Ask again in their language, or with other words.")
+    if not chosen:
+        print(f"nothing in {wiki.name}/ about this")
+    shown = dict.fromkeys(line.page for line in chosen)
+    for page in shown:
+        doubts = [detail for _, detail in changes(project, page, recorded)]
+        if len(doubts) > 3:
+            doubts[3:] = [f"{len(doubts) - 3} more"]
+        print(f"{wiki.name}/{page.name}.md" + (f"  recheck: {'; '.join(doubts)}" if doubts else ""))
+        heading = ""
+        for line in [line for line in lines if line.page is page and line in chosen]:
+            if line.heading != heading:
+                heading = line.heading
+                print(f"  {heading}")
+            print("  " + line.text.rstrip().replace("\n", "\n  "))
+    left = sum(line.page in shown for line in lines) - len(chosen)
+    if left:
+        print(f"These lines fit best. {left} more on these pages fit less or not at all: for more about one thing, ask again with its words.")
+    worth = {page: fit_of[page] + near[page] for page in found}
+    others = [page for page in found if page not in shown and 2 * worth[page] >= max(worth.values()) > 0]
+    if others:
+        print("Not shown, and maybe about this too:")
+    for page in sorted(others, key=lambda page: -worth[page])[:SHOWN_NAMES]:
+        print(f"  {wiki.name}/{page.name}.md  {page.summary}")
     return 0
 
 
@@ -581,7 +724,7 @@ def main(argv: list[str]) -> int:
     command, rest = (argv[0], argv[1:]) if argv else ("", [])
     try:
         if command == "for" and rest:
-            return name_pages(wiki, rest)
+            return tell(wiki, rest)
         if command == "check":
             return check(wiki, rest)
         if command == "checked" and rest:

@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from conftest import SKILL_DIR, lines
+from conftest import SKILL_DIR, heads, lines
 
 
 def header(line: str = "covers: [src/pay.ts]", summary: str | None = "Payments") -> str:
@@ -181,7 +181,7 @@ PEM = "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkq\n-----END PRIVATE KEY-----"
 ])
 def test_no_command_prints_or_copies_a_secret(project, text):
     project.write("wiki/payment.md", text)
-    results = [project.run(*args) for args in (["check"], ["index"], ["for", "src/pay.ts"], ["checked", "payment"])]
+    results = [project.run(*args) for args in (["check"], ["index"], ["for", "payments", "src/pay.ts"], ["checked", "payment"])]
     shown = "".join(result.stdout + result.stderr for result in results) + (project.root / "wiki/index.md").read_text(encoding="utf-8")
     assert KEY not in shown and "MIIEvQ" not in shown
     assert len(lines(results[0], "secret")) == 1
@@ -204,7 +204,7 @@ def test_a_page_that_cannot_be_read_is_named_and_stops_nothing_else(project, kin
     project.page("payment")
     unreadable(project, kind)
     assert project.run("checked", "payment").stdout == "ok: 1 page\n"
-    assert project.run("for", "src/pay.ts").stdout == "wiki/payment.md  Payments\n"
+    assert heads(project.run("for", "src/pay.ts")) == ["wiki/payment.md"]
     result = project.run("check")
     assert (lines(result, "format"), result.returncode, result.stderr) == (["format  wiki/broken.md  cannot be read"], 1, "")
     assert project.run("checked", "broken").returncode == 1
