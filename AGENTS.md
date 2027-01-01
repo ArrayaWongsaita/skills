@@ -55,6 +55,7 @@ Tests never call GitHub or a model provider.
 ## Conventions
 
 - **Language:** code, comments, docs, commit messages and issues are in English.
+- **Code:** write code that is short, easy to read, and says what it means.
 - **Commits:** use Conventional Commits with the skill as the scope, such as `fix(foreman): …` or `feat(report-skill-issue): …`. Make one commit per change.
 - **JavaScript:** templates, scripts and docs use `pnpm`, not `npm`.
 - **Runs against a real model:** they use up the owner's plan. Say how many runs you want and ask before the first one.
