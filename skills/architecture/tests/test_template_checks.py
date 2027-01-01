@@ -695,9 +695,23 @@ REST_OF_THE_APPLICATION_EXAMPLE = {
 } | {
     f"{TICKETS}/application/sale.view.ts": "export type SaleView = { readonly saleId: string; readonly showId: string; readonly priceSatang: number; readonly receipt: string };\n",
 }
-EXAMPLE_IN_THE_SKILL = (ARCH_DIR / "readable-code" / "SKILL.md").read_text(encoding="utf-8").partition("```typescript\n")[2].partition("```")[0]
 ALLOWED_CODE = DOMAIN_EXAMPLE | APPLICATION_EXAMPLE | REST_OF_THE_APPLICATION_EXAMPLE | {
-    f"{ORDERING}/domain/renewal.rule.ts": EXAMPLE_IN_THE_SKILL,
+    f"{ORDERING}/domain/renewal.rule.ts": """import { accept, reject, type Result } from "#shared/result";
+import { not } from "#shared/words";
+import { daysAfter, type Loan } from "./loan.entity";
+
+const RENEWAL_DAYS = 14;
+const MOST_RENEWALS = 2;
+
+export function renewalOf(loan: Loan): Result<Loan, "no-renewals-left"> {
+  if (not(hasRenewalsLeft(loan))) return reject("no-renewals-left", { mostRenewals: MOST_RENEWALS });
+  return accept({ ...loan, dueAt: daysAfter(loan.dueAt, RENEWAL_DAYS), renewals: loan.renewals + 1 });
+}
+
+function hasRenewalsLeft({ renewals }: Loan): boolean {
+  return renewals < MOST_RENEWALS;
+}
+""",
     f"{ORDERING}/domain/loan.entity.ts": """export type Loan = { readonly dueAt: Date; readonly renewals: number };
 
 export const daysAfter = (moment: Date, days: number): Date => new Date(moment.getTime() + days);

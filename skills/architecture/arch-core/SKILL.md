@@ -51,7 +51,7 @@ A project whose contract is older than the skill is brought up to date first, wi
 
 ## Which skill for which work
 
-A layer or a stack can have a skill of its own. Use the one whose description matches the folder you are in, and `readable-code` for names and conditions in `domain/` and `application/`. When none is installed for a folder, follow the contract.
+A layer or a stack can have a skill of its own. Use the one whose description matches the folder you are in. When none is installed for a folder, follow the contract.
 
 ## The README
 

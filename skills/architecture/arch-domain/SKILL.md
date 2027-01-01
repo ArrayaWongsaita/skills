@@ -7,7 +7,7 @@ description: Use when a module of an architecture project gets its first rules i
 
 `domain/` decides from values that are already checked, about things that can only be in a state the business has. `pnpm check` cannot see whether a rule accepts nonsense: a cart with `-1` pieces passes every check. This skill makes such a mistake a compile error, and makes the decisions that the task left open visible to the owner.
 
-The contract, `docs/architecture/contract.md`, says where a file goes. `readable-code` covers names and conditions.
+The contract, `docs/architecture/contract.md`, says where a file goes.
 
 ## 1. Before the code: the table
 
@@ -188,6 +188,8 @@ function isRealDay(text: string): boolean {
 The domain function gets everything the decision needs, and returns the new state or the refusal. The store finds what it needs, asks it once and saves the answer whole, so that no other request comes in between: `arch-application` shows how. A use case with a row of business refusals holds a decision that belongs here.
 
 Each decision has a `.rule` file that is named after it, as `reservationPaid` above, with its rejections, its limits and the questions that only it asks. The `.entity` file says what a thing is: its types, and the questions that several rules ask, such as `isPaid`. So the names of the files show what the module decides, and a new decision leaves the old files as they are.
+
+A condition that decides something is such a question, also when it is a single comparison. Its name says what it means here: `hasRunOut(reservation, paidAt)`, not `paidAt > …`.
 
 When two ways lead to the same outcome, such as a payment that is declined and a ticket that is given back, which both free a seat, both call the one function that decides it. Written twice, the two drift apart, and each has tests that pass. In the same way a number is either stored, such as the seats that are left, or counted from what is stored, and never both.
 

@@ -7,7 +7,7 @@ description: Use when a module of an architecture project gets its first use cas
 
 `application/` tells the steps. Read from top to bottom, a use case looks right even when two requests at the same time both get the last seat, or when a crash between two steps takes money for nothing. `pnpm check` sees neither.
 
-The contract, `docs/architecture/contract.md`, says where a file goes. `arch-domain` covers the rules, `readable-code` the names.
+The contract, `docs/architecture/contract.md`, says where a file goes. `arch-domain` covers the rules.
 
 ## 1. Before the code: the table of steps
 
