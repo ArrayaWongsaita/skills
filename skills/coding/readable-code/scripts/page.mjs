@@ -47,8 +47,9 @@ function namesIn(thing) {
   return thing === null ? [] : [...Object.getOwnPropertyNames(thing), ...namesIn(Object.getPrototypeOf(thing))];
 }
 
-// What a person reads there. A tab stands for a step to the right until all lines are there.
-
+// What a person reads there. A tab stands for a step to the right until all lines are there, and this sign for the
+// place between two parts that stand beside each other, until it is known what they are.
+const BESIDE = "\uE000";
 const BLOCKS = new Set("address article aside blockquote body br dd details dialog div dl dt fieldset figure footer form h1 h2 h3 h4 h5 h6 header hr legend li main nav ol p pre section summary table tr ul".split(" "));
 const SAID_ALOUD = ["alert", "status", "dialog", "alertdialog"];
 const TICKS = { checkbox: "[]", switch: "[]", radio: "()" };
@@ -76,14 +77,22 @@ export function seenOnPage(value) {
 }
 
 function linesIn(text) {
-  return text.split("\n").map((line) => line.replace(/ +/g, " ").replace(/^(\t*) /, "$1").trimEnd()).filter(Boolean);
+  return text.split("\n").map((line) => withSpaces(line).replace(/^(\t*) /, "$1").trimEnd()).filter(Boolean);
+}
+
+/** `<i>50</i><i>baht</i>` reads `50 baht`, and `<b>Ann</b>, hello` no `Ann ,`, which would look like a fault of the page. */
+function withSpaces(line) {
+  const isSpaceThere = new RegExp(`[ ${BESIDE}]* [ ${BESIDE}]*`, "g");
+  const goesOn = new RegExp(`${BESIDE}+(?=[,.;:!?)%/’”]|'\\w|["'](?:[\\s,.;:!?)]|$)|$)`, "g");
+  const begins = new RegExp(`(?<=^|[\\t(/“‘]|(?:^|\\s)["'])${BESIDE}+`, "g");
+  return line.replace(isSpaceThere, " ").replace(goesOn, "").replace(begins, "").replace(new RegExp(`${BESIDE}+`, "g"), " ");
 }
 
 function textOf(node) {
   if (node.nodeType === node.TEXT_NODE) return node.textContent.replace(/\s+/g, " ");
   if (isHidden(node)) return "";
   const text = textOfControl(node) ?? textInside(node);
-  return isBlock(node) || text.includes("\n") ? `\n${withItsMark(node, text)}\n` : ` ${text} `;
+  return isBlock(node) || text.includes("\n") ? `\n${withItsMark(node, text)}\n` : BESIDE + text + BESIDE;
 }
 
 function textInside(node) {

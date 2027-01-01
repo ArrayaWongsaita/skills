@@ -315,6 +315,13 @@ export function Ask({ name, isSending, onNo }: { name: string; isSending: boolea
         Not now
       </button>
       <small>It costs nothing.</small>
+      <p>
+        Hello <b>{name}</b>, you have {name.length} new letters
+      </p>
+      <input
+        aria-label="Note"
+        defaultValue={name}
+      />
     </section>
   );
 }
@@ -332,6 +339,8 @@ export default [
   ["While it is sent, the button is disabled.", ["isSending\\n", "Yes"], () => ask(true)[0]],
   ["`Not now` sends nothing.", "Not now", () => ask(false)[1]],
   ["It costs nothing.", "It costs nothing."],
+  ["It says how many letters there are.", "you have {name.length}"],
+  ["A note begins with the name.", "defaultValue={name}"],
 ];
 """
     shown = block_of(with_page, rows, ASK, "ask.tsx")
@@ -339,6 +348,8 @@ export default [
     assert "\n  :12  <button … disabled={isSending} …>\n  :10  <button …>Yes</button>\n" in shown
     assert """\n  :19  <button type="button" onClick={() => onNo()}>Not now</button>\n""" in shown
     assert "\n  :22  <small>It costs nothing.</small>\n" in shown
+    assert "\n  :23  <p>Hello <b>{name}</b>, you have {name.length} new letters</p>\n" in shown
+    assert "\n  :28  <input … defaultValue={name} />\n" in shown
     assert '"`Not now` sends nothing.": no call gets to `onNo()`.' in shown
 
 
@@ -369,3 +380,22 @@ def test_parts_of_a_name_do_not_run_into_each_other(with_page):
         | Water on
         | Water on "Monday"
 """ in block_of(with_page, rows, CARDS, "cards.tsx")
+
+
+LETTER = """
+export function Letter() {
+  return (
+    <article>
+      <p>Hello <b>Ann</b>, you owe <i>50</i><i>baht</i> (<a href="/why">why?</a>). It is <b>Ben</b>'s turn , too.</p>
+      <p><span>Seats:</span><span>3</span><span>, two of them free</span></p>
+    </article>
+  );
+}
+"""
+
+
+def test_a_text_keeps_its_own_spaces(with_page):
+    """Parts beside each other stand apart, as `50 baht`, but `Ann ,` would be a fault that the page does not have. One that it has stays."""
+    rows = 'import { render } from "@testing-library/react";\nimport { Letter } from "./letter.tsx";\nexport default [["All of it.", "<article>", () => render(<Letter />)]];'
+    shown = block_of(with_page, rows, LETTER, "letter.tsx")
+    assert "| Hello Ann, you owe 50 baht ([why?](/why)). It is Ben's turn , too.\n        | Seats: 3, two of them free\n" in shown or "→ Hello Ann, you owe 50 baht ([why?](/why)). It is Ben's turn , too. ↵ Seats: 3, two of them free\n" in shown, shown

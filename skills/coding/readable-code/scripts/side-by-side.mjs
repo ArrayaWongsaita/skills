@@ -334,15 +334,17 @@ function withItsTag(source, { from, to, line, text }) {
 }
 
 /** In full, and without its attributes. */
-function elementInOneLine({ openingElement, children, closingElement }) {
-  const [name, inside] = [openingElement.tagName.getText(), inOneLine(children.map((child) => child.getText()).join("").trim())];
+function elementInOneLine({ openingElement, closingElement }) {
+  const name = openingElement.tagName.getText();
+  const inside = inOneLine(openingElement.getSourceFile().text.slice(openingElement.end, closingElement.getStart()).trim());
   const short = openingElement.attributes.properties.length > 0 ? `<${name} …>` : `<${name}>`;
   return [tagInOneLine(openingElement), short].map((opening) => opening + inside + closingElement.getText());
 }
 
-function attributeInItsTag(attribute, { tagName, attributes: { properties } }) {
+function attributeInItsTag(attribute, tag) {
+  const { properties } = tag.attributes;
   const [before, after] = [attribute === properties[0] ? "" : " …", attribute === properties.at(-1) ? "" : " …"];
-  return `<${tagName.getText()}${before} ${tagInOneLine(attribute)}${after}>`;
+  return `<${tag.tagName.getText()}${before} ${tagInOneLine(attribute)}${after}${ts.isJsxSelfClosingElement(tag) ? " />" : ">"}`;
 }
 
 /** Without the spaces that a broken-up `disabled={ isSending } >` has left. */
