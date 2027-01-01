@@ -72,6 +72,18 @@ def test_every_field_of_the_report_is_explained(tmp_path):
     assert {"`by`", "`add`", "`to`"} <= set(re.findall(r"`\w+`", rows["`hidden_from_claude`"]))
 
 
+def test_the_user_is_offered_a_rule_on_how_code_is_written():
+    """In the words that were tried, when a wiki starts and when an older one is brought up to date. It stands outside the block: there
+    a project can change it, and no later run of setup.py brings it back."""
+    rule = "Write code that is short, easy to read, and says what it means."
+    sort, show = re.search(r"^## 2\. Sort\n(.*?)^## 3\. [^\n]*\n(.*?)^## 4\. ", text("references/start.md"), re.S | re.M).groups()
+    assert f"`{rule}`" in sort
+    assert f"- {rule}\n" in re.search(r"^AGENTS\.md, for every task\n((?:- .*\n)+)", show, re.M).group(1)
+    update = re.search(r"^## Update: [^\n]*\n(.*?)^## ", text("SKILL.md"), re.S | re.M).group(1)
+    assert re.search(rf"^\d\. .*outside the block.*`{re.escape(rule)}`", update, re.M)
+    assert rule not in text("template/agents-block.md")
+
+
 @pytest.fixture
 def message() -> str:
     """What the skill tells the main agent to send to a worker."""

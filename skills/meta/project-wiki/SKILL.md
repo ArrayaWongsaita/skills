@@ -38,7 +38,11 @@ What the user says in the conversation wins over the page and over the code. Cha
 
 Follow `references/start.md`: read what is there, sort it, show the user one list of what goes where and what is left out, and wait for the answer. **Write nothing before that answer,** also when the request sounds like a go. An agent without this skill wrote at once, and put the user's habits and the state of a pull request into the repository.
 
-`python3 <skill>/scripts/setup.py <project>` puts in the script and the block. Run it again at any time to bring both up to date; pages are never touched. When no page has an `about` yet, look at the folders in `covers`: one that is there only so that `for` finds the page moves to `about`, as `references/pages.md` says.
+## Update: the project has a wiki, and this skill is newer
+
+1. Run `python3 <skill>/scripts/setup.py <project>`: it brings the script and the block up to date, and never touches a page. Then run `python3 wiki/wiki.py check`.
+2. When no page has an `about` yet, look at the folders in `covers`: one that is there only so that `for` finds the page moves to `about`, as `references/pages.md` says.
+3. When nothing in the project says how code should read, end your reply with a question: may this line go into `AGENTS.md`, outside the block? `Write code that is short, easy to read, and says what it means.` Write it after a yes.
 
 ## Record: something was learned
 
