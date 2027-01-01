@@ -351,6 +351,8 @@ def test_a_value_that_does_not_fit_in_a_line_keeps_its_own_lines(project):
     rows = TOP + students + """;
 export default [["One.", "return bookings.length", () => students.map(({ name, price }) => book(name, price, start)).length]];"""
     assert used(project, rows)[3:] == [f"  {line}" for line in students.splitlines()]
+    described = subprocess.run(["node", str(SKILL / "scripts/side-by-side.mjs"), "--pull-request", "sentences.ts", "office.ts"], cwd=project, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    assert f"\n{students}\n```\n" in described.stdout
 
 
 def test_a_value_that_is_only_spread_is_used_too(project):

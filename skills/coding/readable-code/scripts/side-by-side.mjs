@@ -4,6 +4,7 @@
 // about what is open.
 //
 //   node side-by-side.mjs <file with the sentences> <file with code ...>
+//   node side-by-side.mjs --pull-request <file with the sentences> <file with code ...> >> description.md
 //
 //   export default [
 //     ["The sentence of the request.", "a piece of its line", () => cancel(1), () => { day = 13; return cancel(2); }],
@@ -11,7 +12,7 @@
 //     ["A sentence whose code is not written yet.", () => cancel(1)],
 //   ];
 import { readFileSync } from "node:fs";
-import { basename, resolve } from "node:path";
+import { basename, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { inspect } from "node:util";
 import { changedLines } from "./changes.mjs";
@@ -21,8 +22,9 @@ import { asManyAsFit, asShortAsItCanBe, inFull, inLines, inOneLine, shortened, t
 import { parse, stop, ts } from "./typescript.mjs";
 import { beginCall, isWatched, seenIn, watch, watchedPlaces } from "./watch.mjs";
 
-const [sentencesFile, ...files] = process.argv.slice(2);
-if (files.length === 0) stop("node side-by-side.mjs <file with the sentences> <file with code ...>");
+const isForPullRequest = process.argv.includes("--pull-request");
+const [sentencesFile, ...files] = process.argv.slice(2).filter((word) => word !== "--pull-request");
+if (files.length === 0) stop("node side-by-side.mjs [--pull-request] <file with the sentences> <file with code ...>");
 const sources = files.map(sourceOf);
 const functions = functionsIn(sources);
 const changes = changedLines();
@@ -49,7 +51,7 @@ const [withoutCall, withoutSentence] = [placesThatNoCallShows(), decisionsWithou
 const lastLines = [];
 if (withoutCall.length > 0) lastLines.push(`No call shows what these lines do: ${namesOfLines(withoutCall)}`);
 if (withoutSentence.length > 0) lastLines.push(`No sentence names what these lines decide: ${namesOfLines(withoutSentence)}`);
-console.log(withoutSpacesAtEnds(asBlock()));
+console.log(withoutSpacesAtEnds(isForPullRequest ? asList() : asBlock()));
 
 const callable = namesToCall();
 const silent = functionsThatGiveNothing();
@@ -58,14 +60,22 @@ const questions = rows.flatMap(questionsAbout);
 questions.push(...withoutCall.filter(({ sentence }) => sentence === undefined).map(({ node, line, text }) => `No call gets to ${asCode(inShort(text))} (${nameOf(node.getSourceFile(), line)}).`));
 if (withoutLine.length > 0) questions.push(`${withoutLine.length === 1 ? "1 sentence has" : `${withoutLine.length} sentences have`} no line yet, such as "${withoutLine[0].sentence}": put a piece of its line behind each.`);
 if (silent.length > 0) questions.push(`${silent.map(asCode).join(" and ")} ${silent.length === 1 ? "gives nothing back. Does the request say that it gives something?" : "give nothing back. Does the request say that they give something?"}`);
-if (questions.length > 0) console.log(["", "To look at:", ...questions.map((question) => `- ${question}`)].join("\n"));
+if (questions.length > 0) (isForPullRequest ? console.error : console.log)(["", "To look at:", ...questions.map((question) => `- ${question}`)].join("\n"));
 process.exit(0);
 
-/** A sentence whose line says it all stands directly above the next one. */
+/** For a reply. A sentence whose line says it all stands directly above the next one. */
 function asBlock() {
   const top = used.length > 0 ? [["The calls use:", ...used].join("\n").replaceAll("\n", "\n  ")] : [];
   const lines = sentences.flatMap(({ sentence, below, hasCalls }) => [...asManyAsFit(sentence.split(" "), " ", widthOfLines), ...below, ...(hasCalls ? [""] : [])]);
   return ["```text", [...top, lines.join("\n").trimEnd(), ...lastLines].join("\n\n"), "```"].join("\n");
+}
+
+/** For the description of a pull request, where GitHub keeps what the reviewer has ticked off. */
+function asList() {
+  const title = `\nEach sentence of the request, its lines in ${files.map((file) => asCode(relative(process.cwd(), resolve(file)))).join(" and ")}, and what came out when they were called:`;
+  const top = used.length > 0 ? [`<details><summary>The calls use these values.</summary>\n\n\`\`\`ts\n${used.join("\n")}\n\`\`\`\n\n</details>`] : [];
+  const list = sentences.flatMap(({ sentence, below }) => [`- [ ] ${sentence}`, ...(below.length > 0 ? ["  ```text", ...below, "  ```"] : [])]);
+  return [title, ...top, list.join("\n"), ...lastLines].join("\n\n");
 }
 
 function withoutSpacesAtEnds(text) {

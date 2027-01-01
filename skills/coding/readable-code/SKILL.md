@@ -80,7 +80,7 @@ Two scripts help here. Run them without opening them: they print all that they w
 
 1. Run `node <folder of this skill>/scripts/readable.mjs` in the project. It looks at the lines that changed since the last commit, or at the files that you name, and asks about places that are often longer or harder than their request. Change each one, or leave it when the code is clearer as it is.
 
-2. Put the request beside the code, which is also how you try it. Write `sentences.ts` beside `package.json`: it is no test, and goes again in step 4. It has a row for each sentence about what the code has to do: the sentence as it stands in the request, a piece of the line that does it, or a list of pieces when several lines do, and calls that show it, made as a user of the code makes them. Every line has to be reached by some call, and a limit needs a call on each side. An order, a sum or a text that is put together needs one with things where each part of it matters. A step that changes something needs one that looks at it from outside. A sentence that the calls of another one show already needs none of its own.
+2. Put the request beside the code, which is also how you try it. Write `sentences.ts` beside `package.json`: it is no test, and goes again in step 5. It has a row for each sentence about what the code has to do: the sentence as it stands in the request, a piece of the line that does it, or a list of pieces when several lines do, and calls that show it, made as a user of the code makes them. Every line has to be reached by some call, and a limit needs a call on each side. An order, a sum or a text that is put together needs one with things where each part of it matters. A step that changes something needs one that looks at it from outside. A sentence that the calls of another one show already needs none of its own.
 
    A call reads like its sentence. What the sentence counts is what a helper is given (`cancelDaysBefore(7)`), and it ends with what the sentence is about (`park(car).place`). It may be `async`. An error that is thrown is shown as it is.
 
@@ -158,12 +158,16 @@ Two scripts help here. Run them without opening them: they print all that they w
 
    The last line is for the reader: it stays in the block, and needs no answer. Below the block stand questions about what is open, for you alone, such as a line that no call gets to, a limit that no call stands at, or an order that the calls do not show. Mend the code or `sentences.ts` and run it again, until each call gives what its sentence says.
 
-4. End your reply with the whole block, copied as it was printed: the reviewer ticks it off. Then delete `sentences.ts`. Above the block, say what a helper does that it shows only as `{ … }`. Below it stands this list:
+4. End your reply with the whole block, copied as it was printed: the reviewer ticks it off. Above it, say what a helper does that it shows only as `{ … }`. Below it stands this list:
 
    Not in the request:
    - A student can book the same course twice, and has two places then.
 
    It has at most five cases that the request leaves open, each with what the code does then, the one that costs most first.
+
+   For a pull request, write the description with this list at its end, and let the script put the block below it, with a box to tick for each sentence: `node <folder of this skill>/scripts/side-by-side.mjs --pull-request sentences.ts src/office.ts >> description.md`.
+
+5. Delete `sentences.ts`.
 
 Code that needs more than Node, such as a browser, gets the same block by hand: the line from the finished file (`cat -n`), and what you tried in the way the project runs it.
 
