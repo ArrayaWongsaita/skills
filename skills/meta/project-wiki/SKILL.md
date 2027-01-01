@@ -5,7 +5,7 @@ description: Use when a project should keep what its code cannot tell an agent (
 
 # Project wiki
 
-A coding agent starts every session without what the project has learned. This skill gives a project one small wiki, written by agents for agents: a page for each part of the project, and a script that prints the lines a task needs, and names the pages whose code has changed since someone last compared the two. The project needs Python 3.9 or later and nothing else: the script is in it, and a block in `AGENTS.md` tells every agent how to use it.
+A coding agent starts every session without what the project has learned. This skill gives a project one small wiki, written by agents for agents: a page for each part of the project, and a script that prints the lines a task needs, and later each page whose files have changed since someone compared the two. The project needs Python 3.9 or later and nothing else: the script is in it, and a block in `AGENTS.md` tells every agent how to use it.
 
 Talk with the user in their language. Pages are in the language of the repository's documents.
 
@@ -42,7 +42,7 @@ Follow `references/start.md`: read what is there, sort it, show the user one lis
 
 ## Record: something was learned
 
-The block tells every agent how: read the pages of the files you touch, and correct them before you finish. `references/pages.md` says what makes a page good. Read it before you write one.
+The block tells every agent how: ask the script before the work, and do what `check` says after it. `references/pages.md` says what makes a page good. Read it before you write one.
 
 When you hand work to a cheaper worker, you still write the pages: in a trial, a cheap model wrote down what the code already says and made up reasons. The block says so to both of you, but the worker has to hear that it works for an agent. Run `for` yourself, such as `python3 wiki/wiki.py for "refund a payment that came in twice, charge" src/payment/webhook.ts`, and add this to the message, with what it printed:
 
@@ -68,21 +68,13 @@ Look first whether the worker left `wiki/` alone, and undo what it changed there
 
 ## Check: on request, or after a merge
 
-Run `python3 wiki/wiki.py check`. Each line is one problem:
-
-| Problem | What to do |
-|---|---|
-| `recheck` | A covered file changed, or the page was never checked. Read the page next to the code and correct what is no longer true, then `python3 wiki/wiki.py checked <page>`. When a folder causes it again and again and the page was right each time, the folder belongs under `about` |
-| `gone` | A file in `covers` or `about` is not there. Find where it went and correct the header, or delete the page when its part is gone |
-| `old` | The page has no `covers` and was last checked more than 90 days ago. Look at its sources again, then `checked` |
-| `link` | A relative link, or a file that the text names in backticks, is not there. Correct it. A file that is meant to be missing is written without backticks |
-| `format` | The script cannot read the page, or it is too long. The line says what is wrong |
-| `index` | Run `python3 wiki/wiki.py index` |
-| `secret` | Take it out. Tell the user which kind it is: when it was committed, only replacing it helps |
-
-After a merge conflict in `index.md`, take either side and run `python3 wiki/wiki.py index`. In `checked/` there is nothing to solve. A branch from before an update can still bring a `checked.json`: leave that file there, and run `setup.py` before `check`.
+Run `python3 wiki/wiki.py check` and do what it says. It prints a page when its files have changes that are not committed. When they changed in commits it only names the page, because most of the time that was somebody else. Here those pages are your task too: `python3 wiki/wiki.py check <page>...` prints each below what changed in its files.
 
 `checked` says that you compared the page with the code, so run it only for pages you have read next to their files. A page that was marked and not read is worse than an old one, because nobody looks at it again.
+
+When a folder brings a page up again and again and the page was right each time, the folder belongs under `about`.
+
+After a merge conflict in `index.md`, leave the conflict in the file and run `check`: it writes the file again. GitHub's web page cannot do that, so merge the two branches on the computer then. In `checked/` there is nothing to solve. A branch from before an update can still bring a `checked.json`: leave that file there, and run `setup.py` before `check`.
 
 When a page and the code disagree and nobody can say which is right, ask the user. Under Rules the page is right and the code has the fault: report that, and do not change the rule.
 

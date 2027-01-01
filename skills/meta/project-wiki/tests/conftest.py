@@ -65,7 +65,7 @@ def project(tmp_path) -> Project:
 
 def lines(result: subprocess.CompletedProcess, kind: str = "[a-z]+") -> list[str]:
     """The printed lines that name a problem: those of one kind, or all."""
-    return [line for line in result.stdout.splitlines() if re.match(f"{kind}  ", line)]
+    return [line for line in result.stdout.splitlines() if re.match(f"{kind}  wiki/", line)]
 
 
 def heads(result: subprocess.CompletedProcess) -> list[str]:

@@ -10,7 +10,6 @@ import wiki
 from conftest import SKILL_DIR
 
 REFERENCES = ("references/start.md", "references/pages.md")
-KINDS = ("recheck", "gone", "old", "link", "format", "index", "secret")
 
 
 def text(name: str) -> str:
@@ -45,14 +44,9 @@ def test_every_script_command_and_flag_in_the_texts_exists(everything):
     assert set(re.findall(r"<skill>/(scripts/[\w.]+)", everything)) == {"scripts/setup.py"}
     known = set(re.findall(r"wiki\.py ([a-z]+)", usage("template/wiki.py")))
     named = set(re.findall(r"wiki\.py ([a-z]+)", everything))
-    assert {"for", "check", "checked", "index"} == known and named <= known
+    assert {"for", "check", "checked"} == known and named <= known
     flags = set(re.findall(r"`(--[a-z-]+)", everything))
     assert flags == {"--name", "--local"} and all(flag in usage("scripts/setup.py") for flag in flags)
-
-
-def test_every_kind_of_problem_has_a_line_in_the_skill():
-    rows = re.findall(r"^\| `([a-z]+)` \|", text("SKILL.md"), re.M)
-    assert sorted(rows) == sorted(KINDS)
 
 
 def test_the_limits_in_the_texts_are_those_of_the_script(everything):

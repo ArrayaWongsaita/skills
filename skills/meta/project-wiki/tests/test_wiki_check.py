@@ -18,12 +18,12 @@ def snapshot(project) -> dict[str, bytes]:
 
 def test_a_page_is_named_until_it_is_checked_again(project):
     project.page("payment")
-    assert "recheck  wiki/payment.md  never checked" in project.run("check").stdout
+    assert lines(project.run("check")) == ["recheck  wiki/payment.md  never checked"]
     assert project.run("checked", "payment").returncode == 0
     assert (project.run("check").stdout, project.run("check").returncode) == ("ok: 1 page\n", 0)
     project.write("src/pay.ts", "export const fee = 2\n")
     result = project.run("check")
-    assert (result.stdout, result.returncode) == ("recheck  wiki/payment.md  src/pay.ts changed\n", 1)
+    assert (lines(result), result.returncode) == (["recheck  wiki/payment.md  src/pay.ts changed"], 1)
     assert heads(project.run("for", "src/pay.ts")) == ["wiki/payment.md  recheck: src/pay.ts changed"]
 
 
@@ -42,7 +42,7 @@ def test_a_covered_file_that_is_gone_is_named(project):
     project.run("checked", "payment")
     (project.root / "src/pay.ts").unlink()
     result = project.run("check")
-    assert (result.stdout, result.returncode) == ("gone  wiki/payment.md  src/pay.ts is not there\n", 1)
+    assert (lines(result), result.returncode) == (["gone  wiki/payment.md  src/pay.ts is not there"], 1)
     assert heads(project.run("for", "src/pay.ts")) == ["wiki/payment.md  recheck: src/pay.ts is not there"]
 
 
@@ -69,7 +69,7 @@ def test_a_covered_folder_changes_with_the_files_a_person_wrote(project, path, s
     project.page("payment", covers="[src]")
     project.run("checked", "payment")
     project.write(path, "x\n")
-    assert project.run("check").stdout == ("recheck  wiki/payment.md  src changed\n" if seen else "ok: 1 page\n")
+    assert lines(project.run("check")) == (["recheck  wiki/payment.md  src changed"] if seen else [])
 
 
 IGNORE = """\
@@ -133,17 +133,17 @@ def test_an_ignored_folder_counts_when_covers_names_it(project, ignore, rules):
     project.run("checked", "payment")
     project.write("src/made/x.ts", "2\n")
     project.write("src/pay.log", "2\n")
-    assert project.run("check").stdout.splitlines() == ["recheck  wiki/payment.md  src/made changed", "recheck  wiki/payment.md  src/pay.log changed"]
+    assert lines(project.run("check")) == ["recheck  wiki/payment.md  src/made changed", "recheck  wiki/payment.md  src/pay.log changed"]
 
 
 def test_a_covered_folder_changes_when_a_file_gets_another_name_or_text(project):
     project.page("payment", covers="[src]")
     project.run("checked", "payment")
     (project.root / "src/pay.ts").rename(project.root / "src/charge.ts")
-    assert project.run("check").stdout == "recheck  wiki/payment.md  src changed\n"
+    assert lines(project.run("check")) == ["recheck  wiki/payment.md  src changed"]
     project.run("checked", "payment")
     project.write("src/charge.ts", "export const fee = 2\n")
-    assert project.run("check").stdout == "recheck  wiki/payment.md  src changed\n"
+    assert lines(project.run("check")) == ["recheck  wiki/payment.md  src changed"]
 
 
 def test_a_file_that_cannot_be_read_counts_by_its_name(project):
@@ -152,7 +152,7 @@ def test_a_file_that_cannot_be_read_counts_by_its_name(project):
     assert project.run("checked", "payment").returncode == 0
     assert project.run("check").stdout == "ok: 1 page\n"
     (project.root / "src/broken.ts").unlink()
-    assert project.run("check").stdout == "recheck  wiki/payment.md  src changed\n"
+    assert lines(project.run("check")) == ["recheck  wiki/payment.md  src changed"]
 
 
 # What a page is about: to be read for it, and not wrong because of it
@@ -168,7 +168,7 @@ def test_a_change_in_what_a_page_is_about_asks_for_nothing(project):
     assert project.run("check").stdout == "ok: 1 page\n"
     assert heads(project.run("for", "docs/guide.md")) == ["wiki/payment.md"]
     project.write("src/pay.ts", "export const fee = 2\n")
-    assert project.run("check").stdout == "recheck  wiki/payment.md  src/pay.ts changed\n"
+    assert lines(project.run("check")) == ["recheck  wiki/payment.md  src/pay.ts changed"]
 
 
 @pytest.mark.parametrize("about", ["docs/none.md", "none/*.ts", "src/*/lessons", "**/*.test.ts", "src/**/*.{ts"])
@@ -196,7 +196,7 @@ def test_a_missing_file_that_a_page_was_about_is_no_reason_to_doubt_the_page(pro
     project.page("payment", about="[docs/guide.md]")
     project.run("checked", "payment")
     guide.unlink()
-    assert project.run("check").stdout == "gone  wiki/payment.md  docs/guide.md is not there\n"
+    assert lines(project.run("check")) == ["gone  wiki/payment.md  docs/guide.md is not there"]
     assert heads(project.run("for", "src/pay.ts")) == ["wiki/payment.md"]
 
 
@@ -205,8 +205,7 @@ def test_a_missing_file_that_a_page_was_about_is_no_reason_to_doubt_the_page(pro
 
 def test_a_page_that_covers_nothing_goes_by_its_date_whatever_it_is_about(project):
     page = project.page("payment", covers=None, about="[src]", checked="2020-01-01")
-    project.run("index")
-    assert project.run("check").stdout == "old  wiki/payment.md  checked 2020-01-01, more than 90 days ago\n"
+    assert lines(project.run("check")) == ["old  wiki/payment.md  checked 2020-01-01, more than 90 days ago"]
     project.run("checked", "payment")
     assert f"\nchecked: {TODAY}\n" in page.read_text(encoding="utf-8")
     project.write("src/pay.ts", "export const fee = 2\n")
@@ -218,8 +217,7 @@ def test_a_page_without_covers_goes_by_its_date(project):
     past = (date.today() - timedelta(days=91)).isoformat()
     for name, checked in [("fresh", TODAY), ("limit", limit), ("past", past), ("very-old", "2020-01-01"), ("undated", None)]:
         project.page(name, covers=None, checked=checked)
-    project.run("index")
-    assert project.run("check").stdout.splitlines() == [
+    assert lines(project.run("check")) == [
         f"old  wiki/past.md  checked {past}, more than 90 days ago",
         "recheck  wiki/undated.md  never checked",
         "old  wiki/very-old.md  checked 2020-01-01, more than 90 days ago",
@@ -364,7 +362,7 @@ def test_check_can_look_at_some_pages_only(project):
     project.page("payment")
     project.page("refund")
     result = project.run("check", "refund")
-    assert (result.stdout, result.returncode) == ("recheck  wiki/refund.md  never checked\n", 1)
+    assert (lines(result), result.returncode) == (["recheck  wiki/refund.md  never checked"], 1)
     project.run("checked", "refund")
     result = project.run("check", "refund")
     assert (result.stdout, result.returncode) == ("ok: 1 page\n", 0)
@@ -406,6 +404,17 @@ def test_a_page_with_the_records_of_two_branches_is_right_when_one_of_them_knows
     assert len(records(project)) == 1 and project.run("check").stdout == "ok: 1 page\n"
 
 
+def test_what_is_right_already_is_not_written_again(project):
+    """An editor or a watcher would take it for a change."""
+    project.page("payment")
+    project.run("checked", "payment")
+    files = [project.root / "wiki/index.md", *(project.root / "wiki/checked").iterdir()]
+    before = [file.stat().st_mtime_ns for file in files]
+    assert project.run("check").stdout == "ok: 1 page\n"
+    assert project.run("checked", "payment").returncode == 0
+    assert [file.stat().st_mtime_ns for file in files] == before
+
+
 @pytest.mark.skipif(os.geteuid() == 0, reason="root may write everything")
 def test_checked_says_when_it_cannot_write(project):
     project.page("payment")
@@ -422,10 +431,10 @@ def test_checked_says_when_it_cannot_write(project):
 
 
 @pytest.mark.parametrize("args", [[], ["chek"], ["for"], ["checked"], ["--help"]])
-def test_wrong_use_prints_the_four_commands(project, args):
+def test_wrong_use_prints_the_commands(project, args):
     result = project.run(*args)
     assert result.returncode == 2
-    for command in ('for "<what you will do', "check [page]...", "checked <page>...", "index"):
+    for command in ('for "<what you will do', "check  ", "check <page>...", "checked <page>..."):
         assert f"python3 wiki/wiki.py {command}" in result.stderr
 
 
@@ -440,6 +449,6 @@ def test_thai_is_printed_whatever_the_locale(project, env):
 @pytest.mark.skipif(not Path("/usr/bin/python3").exists(), reason="no system Python")
 def test_the_python_that_came_with_the_system_runs_every_command(project):
     project.page("payment", covers="[src]")
-    results = [project.run(*args, python="/usr/bin/python3") for args in (["index"], ["checked", "payment"], ["check"], ["for", "never a float", "src/pay.ts"])]
+    results = [project.run(*args, python="/usr/bin/python3") for args in (["checked", "payment"], ["check"], ["check", "payment"], ["for", "never a float", "src/pay.ts"])]
     assert [(result.returncode, result.stderr) for result in results] == [(0, "")] * 4
     assert heads(results[-1]) == ["wiki/payment.md"]

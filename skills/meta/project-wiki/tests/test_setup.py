@@ -279,7 +279,7 @@ FOR_GIT = "index.md merge=union\nchecked/* linguist-generated\n"
     ("checked/* linguist-generated\r\nindex.md merge=union\r\n", "checked/* linguist-generated\r\nindex.md merge=union\r\n"),
 ])
 def test_git_is_told_about_the_files_that_the_script_writes(app, before, after):
-    """It keeps the lines of both sides in the index, and `index` puts that right. The project's own lines in that file stay."""
+    """It keeps the lines of both sides in the index, and `check` puts that right. The project's own lines in that file stay."""
     set_up(app)
     path = app / "wiki/.gitattributes"
     path.unlink()

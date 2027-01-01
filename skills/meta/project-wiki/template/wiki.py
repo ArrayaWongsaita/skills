@@ -4,29 +4,20 @@
 """Written by the project-wiki skill. Do not edit this copy: the skill replaces it on update.
 
 The wiki keeps what the code cannot tell you, one page per part of the project. This script prints what it says about the
-files you will touch and the work you will do, and which pages may be wrong because a file changed after somebody last
-compared the two.
+files you will touch and the work you will do, and which pages your change may have made wrong.
 
     python3 wiki/wiki.py for "<what you will do, and other words for the things it touches>" [path]...
                                              what to know before you start: the lines that fit best, page by page
-    python3 wiki/wiki.py check [page]...     every problem, one per line
-    python3 wiki/wiki.py checked <page>...   after you compared the page with the code: records that it is true now
-    python3 wiki/wiki.py index               writes index.md again
+    python3 wiki/wiki.py check               before you finish: the pages about what you changed, and every problem
+    python3 wiki/wiki.py check <page>...     each of these pages below what changed since it was checked
+    python3 wiki/wiki.py checked <page>...   after you compared a page with the code: records that it is true now
 
-The files in checked/ hold fingerprints for this script only.
+`check` also writes index.md again, as after a merge conflict in it. The files in checked/ hold fingerprints for this script only.
 The header of a page:
     summary  what the page is about, in one line
     covers   files and folders whose change can make the page wrong: `check` names the page after it
     about    files, folders and patterns (*, **) that the page is about, although a change there leaves it true
     checked  the date, only in a page without `covers`: this script writes it
-Problems:
-    recheck  a covered file changed, or the page was never checked: compare the two, fix the page, then run `checked`
-    gone     a file in `covers` or `about` is not there: correct the header, or delete the page
-    old      a page without `covers` was checked more than 90 days ago: look at its sources again, then run `checked`
-    link     a relative link, or a file that the text names in `backticks`, is not there
-    format   the script cannot read the page, or it is too long
-    index    index.md does not match the pages: run `index`
-    secret   the page holds a key or a token: take it out, and tell the user, who has to replace it
 Exit codes: 0 nothing to do, 1 something to look at, 2 wrong use.
 """
 from __future__ import annotations
@@ -38,6 +29,8 @@ import math
 import os
 import posixpath
 import re
+import shlex
+import subprocess
 import sys
 from collections import Counter
 from dataclasses import dataclass, field
@@ -54,6 +47,17 @@ SHOWN_WORDS = 600  # that `for` prints: the lines that fit best, from whichever 
 SHOWN_NAMES = 3  # pages that `for` only names, because they fit as a whole and none of their lines is among the best
 KIND_WEIGHT = {"Rules": 2.0, "Facts": 0.6}  # breaking a rule costs the most, not knowing a fact the least
 PAGE_WEIGHT = 0.15  # how much of the fit of its whole page a line gets
+SHOWN_CHANGES = 40  # changed lines that `check <page>` prints; when there are more, it prints the command that shows them
+SHOWN_CHECKED = 3000  # words that `check` prints of the pages; the rest it only names. Agents cut off what is much longer
+ADVICE = {  # what to do about a kind of problem, printed once below the lines that name it
+    "gone": "gone: find where it went and correct the header, or delete the page when its part is gone.",
+    "old": "old: look at the sources of the page again, then run `checked`.",
+    "link": "link: correct it. A file that is meant to be missing is written without backticks.",
+    "secret": "secret: take it out, and tell the user which kind it is: when it was committed, only replacing it helps.",
+}
+CORRECT = "Correct each sentence that is no longer true."
+ADD = ("Did the user give a rule or a reason that the code cannot show, or did something fail that the next agent would try again? "
+       "Then add a line for it, or widen one. Otherwise add nothing: explain your own choices in the code.")
 INDEX = "index.md"
 RECORDS = "checked"  # a folder: each comparison of a page is a new file in it, so that branches have nothing to join
 LEFT_OUT = ("node_modules", "__pycache__", "venv")  # of a covered folder, also when no .gitignore names them
@@ -345,8 +349,7 @@ def index_text(found: list[Page]) -> str:
     """A list and not a table: a formatter would pad the cells of a table on every run."""
     rows = []
     for page in found:
-        covers = ", ".join(f"`{path}`" for path in page.covers)
-        rows.append(f"- [{page.name}]({page.name}.md): {page.summary}{f' ({covers})' if covers else ''}\n")
+        rows.append(f"- [{page.name}]({page.name}.md): {page.summary}\n")
     return "# Project wiki\n\nOne line per page, written by `wiki.py`. Do not edit this file.\n\n" + "".join(rows)
 
 
@@ -355,14 +358,26 @@ def write_text(path: Path, text: str) -> None:
         file.write(text)
 
 
+def write_index(wiki: Path, found: list[Page]) -> None:
+    """INDEX again, when it says something else than the pages do. A formatter may have broken its lines."""
+    path = wiki / INDEX
+    written = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+    if "".join(written.split()) != "".join(index_text(found).split()):
+        write_text(path, index_text(found))
+
+
 def _hash(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()[:16]
+
+
+def _content_fingerprint(data: bytes) -> str:
+    return _hash(data.replace(b"\r\n", b"\n"))
 
 
 def _file_fingerprint(path: str | Path) -> str:
     try:
         with open(path, "rb") as file:
-            return _hash(file.read().replace(b"\r\n", b"\n"))
+            return _content_fingerprint(file.read())
     except OSError:
         return "unreadable"
 
@@ -546,6 +561,11 @@ def _is_there(project: Path, named: str) -> bool:
     return False
 
 
+def _inside(path: str, folders: list[str]) -> bool:
+    """Whether the path is one of these files, or in one of these folders."""
+    return any(path == folder or path.startswith(folder + "/") for folder in folders)
+
+
 def _missing(path: str) -> int:
     """How many names at the end of the path are not there."""
     count = 0
@@ -576,19 +596,14 @@ def _named(wiki: Path, found: list[Page], names: list[str]) -> list[Page]:
     return chosen
 
 
-def _problems(wiki: Path, page: Page, recorded: Records, kinds: tuple[str, ...] = ()) -> list[str]:
-    """The page's problems, one line each: all of them, or only those of some kinds."""
+def problems_of(wiki: Path, page: Page, recorded: Records) -> list[tuple[str, str]]:
+    """Everything that is wrong with a page, as kinds and details."""
     found = [("format", detail) for detail in page.problems]
     found += [("secret", kind) for kind in page.secrets]
     found += [("link", f"{target} is not there") for target in broken_links(page)]
-    found += [("link", f"{path} is not there (is it meant to be missing? then write it without backticks)") for path in lost_files(wiki.parent, page)]
+    found += [("link", f"{path} is not there") for path in lost_files(wiki.parent, page)]
     found += [("gone", f"{named} is not there") for named in page.about if not _is_there(wiki.parent, named)]
-    found += changes(wiki.parent, page, recorded)
-    return [f"{kind}  {wiki.name}/{page.name}.md  {detail}" for kind, detail in found if not kinds or kind in kinds]
-
-
-def _ok(count: int) -> str:
-    return f"ok: {count} page{'' if count == 1 else 's'}"
+    return found + changes(wiki.parent, page, recorded)
 
 
 def _nearness(project: Path, page: Page, paths: list[str]) -> float:
@@ -672,21 +687,170 @@ def tell(wiki: Path, asked: list[str]) -> int:
     return 0
 
 
+def _git(project: Path, *args: str) -> str | None:
+    """What git prints; None when it is not there, refuses or takes too long. It takes no lock, and [id] in a path is no pattern."""
+    command = ["git", "-C", str(project), "-c", "core.quotePath=false", "--no-optional-locks", "--literal-pathspecs", *args]
+    try:
+        run = subprocess.run(command, capture_output=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return run.stdout.decode("utf-8", errors="surrogateescape") if run.returncode == 0 else None
+
+
+def uncommitted(project: Path) -> list[str] | None:
+    """The files that were changed and not committed, relative to the project; None when git does not tell."""
+    top = _git(project, "rev-parse", "--show-prefix")
+    status = _git(project, "status", "--porcelain", "--untracked-files=all", "--no-renames", "-z")
+    if top is None or status is None:
+        return None
+    start = 3 + len(top.rstrip("\n"))
+    return [entry[start:] for entry in status.split("\0") if len(entry) > 3 and entry[3:].startswith(top.rstrip("\n"))]
+
+
+def added_in(wiki: Path) -> dict[str, str]:
+    """For each record the commit that added it: the covered files looked there as they were compared."""
+    found: dict[str, str] = {}
+    commit = ""
+    log = _git(wiki.parent, "log", "-n", "500", "--no-color", "--format=commit %h", "--name-only", "--diff-filter=A", "--no-renames", "--",
+               f"{wiki.name}/{RECORDS}") or ""
+    for line in log.split("\n"):
+        if line.startswith("commit "):
+            commit = line[7:]
+        elif line:
+            found.setdefault(posixpath.basename(line), commit)
+    return found
+
+
+def changed_lines(diff: str) -> list[str]:
+    """The changed lines of a diff without context, below the name of each file."""
+    found, before, in_header = [], "", True
+    for line in diff.split("\n"):
+        if line.startswith("diff --git "):
+            in_header = True
+        elif line.startswith("@@"):
+            in_header = False
+        elif in_header and line.startswith("--- "):
+            before = line[4:]
+        elif in_header and line.startswith("+++ "):
+            found.append(f"{before} (deleted)" if line[4:] == "/dev/null" else line[4:] + (" (new)" if before == "/dev/null" else ""))
+        elif not in_header and line[:1] in ("+", "-") and line[1:].strip():
+            found.append(line)
+    return found
+
+
+def what_changed(wiki: Path, page: Page, recorded: Records, bases: dict[str, str]) -> list[str]:
+    """The changed lines of the covered files since the page was checked, or the command that shows them when they are many. `bases`
+    is what `added_in` found."""
+    project, since, unknown = wiki.parent, {}, []
+    for covered in page.covers:
+        known = recorded.get(page.name, {}).get(covered, {})
+        if known and fingerprint(project, covered) not in known:
+            commit = next((bases[name] for print_, name in known.items() if name in bases and _was(project, covered, bases[name], print_)), None)
+            if commit:
+                since.setdefault(commit, []).append(covered)
+            else:
+                unknown.append(covered)
+    result = []
+    for commit, paths in since.items():
+        diff = _git(project, "diff", "--no-color", "--no-ext-diff", "--no-prefix", "--no-renames", "-U0", "--relative", commit, "--", *paths)
+        untracked = _git(project, "ls-files", "--others", "--exclude-standard", "--", *paths)
+        lines = changed_lines(diff or "") + [f"{name} (new)" for name in (untracked or "").splitlines()]
+        count = sum(line[0] in "+-" for line in lines)
+        result += lines if count <= SHOWN_CHANGES else [f"{count} lines changed: git diff {commit} -- {shlex.join(paths)}"]
+    if unknown:
+        result.append(f"What changed in {', '.join(unknown)} is not known: compare the page with it as it is now.")
+    return result
+
+
+def _was(project: Path, covered: str, commit: str, print_: str) -> bool:
+    """Whether a file had this fingerprint in the commit that recorded it. A folder is taken on trust: hashing one from git is slow."""
+    if (project / covered).is_dir():
+        return True
+    text = _git(project, "show", f"{commit}:./{covered}")
+    return text is not None and _content_fingerprint(text.encode("utf-8", errors="surrogateescape")) == print_
+
+
 def check(wiki: Path, names: list[str]) -> int:
     found = pages(wiki)
     chosen = _named(wiki, found, names) if names else found
     try:
         drop_lost_records(wiki, found)
+        if found or (wiki / INDEX).is_file():
+            write_index(wiki, found)
     except OSError:
         pass  # whoever may only read the project can check it all the same
-    recorded = read_records(wiki, found)
-    problems = [problem for page in chosen for problem in _problems(wiki, page, recorded)]
-    index = wiki / INDEX
-    written = index.read_text(encoding="utf-8", errors="replace") if index.is_file() else ""
-    if not names and (found or written) and "".join(written.split()) != "".join(index_text(found).split()):  # a formatter may break lines
-        problems.append(f"index  {wiki.name}/{INDEX}  does not match the pages: run python3 {wiki.name}/wiki.py index")
-    print("\n".join(problems) if problems else _ok(len(chosen)))
-    return 1 if problems else 0
+    return report(wiki, chosen, read_records(wiki, found), named=bool(names))
+
+
+def _indented(lines: list[str]) -> list[str]:
+    return ["    " + line.replace("\n", "\n    ") for line in lines]
+
+
+def _beside(page: Page, change: list[str]) -> str:
+    """A page below what changed since it was checked, so that the two can be compared at once."""
+    says = [f"{line.heading or 'No heading'}: " + re.sub(r"^[-*+] ", "", line.text.rstrip()) for line in lines_of(page)]
+    return "\n".join([*_indented(change), "  The page says:", *_indented(says)])
+
+
+def _is_mine(wiki: Path, page: Page, found: list[tuple[str, str]], mine: list[str]) -> bool:
+    """Whether the page is open because of who asks: a file that it covers has changes that are not committed, or it was never
+    compared and no commit has it like that."""
+    if any(_inside(name, page.covers) for name in mine):
+        return True
+    path = f"{wiki.name}/{page.name}.md"
+    return any(detail.endswith("never checked") for _, detail in found) and (path in mine or not _git(wiki.parent, "ls-files", "--", path))
+
+
+def _is_new_ground(wiki: Path, chosen: list[Page], mine: list[str]) -> bool:
+    """Whether something changed, no page covers any of it, and nobody wrote on a page either."""
+    work = [name for name in mine if not _inside(name, [wiki.name, "AGENTS.md", "CLAUDE.md"])]
+    return bool(work) and not any(f"{wiki.name}/{page.name}.md" in mine or any(_inside(name, page.covers) for name in work) for page in chosen)
+
+
+def report(wiki: Path, chosen: list[Page], recorded: Records, named: bool = False, show: bool = True) -> int:
+    """Print the problems of the pages and what to do about them, and the pages whose files have changes that are not committed:
+    whoever made those has to correct the page, and knows what they are. The other pages are only named, because a commit is
+    mostly somebody else's change, such as a merge, and not the task of who asks. `named` pages are all printed, each below what
+    changed. Without `show` none is."""
+    problems = {page: problems_of(wiki, page, recorded) for page in chosen}
+    mine = uncommitted(wiki.parent)
+    learned = [f"No page covers what you changed. {ADD}"] if show and not named and _is_new_ground(wiki, chosen, mine or []) else []
+    if not any(problems.values()):
+        print("\n".join([f"ok: {len(chosen)} page{'' if len(chosen) == 1 else 's'}", *learned]))
+        return 0
+    bases = added_in(wiki) if named else {}
+    kinds, shown, more, committed, room = set(), [], [], [], SHOWN_CHECKED
+    for page, found in problems.items():
+        changed = any(kind == "recheck" for kind, _ in found)
+        own = named or mine is None or not page.covers or _is_mine(wiki, page, found, mine)
+        if changed and not own:
+            committed.append(page.name)
+            changed, found = False, [(kind, detail) for kind, detail in found if kind != "recheck"]
+        for kind, detail in found:
+            print(f"{kind}  {wiki.name}/{page.name}.md  {detail}")
+            kinds.add(kind)
+        if changed and show:
+            text = "" if more else _beside(page, what_changed(wiki, page, recorded, bases) if named else [])
+            if more or shown and word_count(text) > room:
+                more.append(page.name)
+            else:
+                print(text)
+                shown.append(page.name)
+                room -= word_count(text)
+    command = f"python3 {wiki.name}/wiki.py"
+    for kind, advice in ADVICE.items():
+        if kind in kinds:
+            print(advice)
+    if more:
+        print(f"Also changed, not shown here: `{command} check {' '.join(more)}` shows them.")
+    if committed:
+        print(f"Changed in commits: {', '.join(committed)}. If one of those commits is yours, or the wiki is your task, run "
+              f"`{command} check <page>...`: it shows each page below what changed. Leave the other pages, and say so in your reply.")
+    if shown:
+        learned = [f"{CORRECT} {ADD} Then run `{command} checked {' '.join(shown)}`."]
+    for line in learned:
+        print(line)
+    return 1
 
 
 def _write_date(path: Path, wanted: bool) -> None:
@@ -706,7 +870,8 @@ def _write_date(path: Path, wanted: bool) -> None:
 def record(wiki: Path, names: list[str]) -> int:
     found = pages(wiki)
     chosen = _named(wiki, found, names)
-    refused = [line for page in chosen for line in _problems(wiki, page, {}, ("format", "secret", "gone"))]
+    refused = [f"{kind}  {wiki.name}/{page.name}.md  {detail}" for page in chosen for kind, detail in problems_of(wiki, page, {})
+               if kind in ("format", "secret", "gone")]
     if refused:
         print("\n".join([*refused, "nothing was written"]))
         return 1
@@ -714,8 +879,10 @@ def record(wiki: Path, names: list[str]) -> int:
         _write_date(page.path, not page.covers)  # with `covers`, the record says more, and dates only cause merge conflicts
         write_record(wiki, page.name, {covered: str(fingerprint(wiki.parent, covered)) for covered in page.covers})
     drop_lost_records(wiki, found)
-    write_text(wiki / INDEX, index_text(found))
-    print(_ok(len(chosen)))
+    write_index(wiki, found)
+    print(f"checked: {', '.join(page.name for page in chosen)}")
+    found = pages(wiki)
+    report(wiki, found, read_records(wiki, found), show=False)
     return 0
 
 
@@ -729,9 +896,6 @@ def main(argv: list[str]) -> int:
             return check(wiki, rest)
         if command == "checked" and rest:
             return record(wiki, rest)
-        if command == "index":
-            write_text(wiki / INDEX, index_text(pages(wiki)))
-            return 0
     except WrongUse as error:
         print(error, file=sys.stderr)
         return 2
