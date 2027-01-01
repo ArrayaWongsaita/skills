@@ -24,7 +24,7 @@ uv run --no-project --python 3.12 --with pytest pytest skills/coding/readable-co
 
 The numbers are under "Results" in the [design](../../../../docs/superpowers/specs/2027-01-01-readable-code-design.md): nineteen tasks with DeepSeek V4.1 Flash, three with Claude Opus, against the same tasks without anything and with one sentence about style.
 
-The last four versions, which differ in the text about open questions and in the page for components, wrote 33 programs in rounds 27 to 30: all 33 passed their hidden tests. 24 of the 26 replies held the block exactly as it was printed, and the script wrote all seven descriptions of pull requests. After the last run the script got small changes that no worker has used yet: how a select, a link around a whole card and a broken-up tag are shown, and how packages are imported. Their tests were written first, and the script was run on some 150 kept programs again.
+The last four versions, which differ in the text about open questions and in the page for components, wrote 33 programs in rounds 27 to 30: all 33 passed their hidden tests. 24 of the 26 replies held the block exactly as it was printed, and the script wrote all seven descriptions of pull requests. After the last run the script got small changes that no worker has used yet: how a select, a link around a whole card, a broken-up tag and the spaces of a text are shown, and how packages are imported. Their tests were written first, and the script was run on some 150 kept programs again.
 
 What went wrong in earlier versions, and is worth a look after each change:
 

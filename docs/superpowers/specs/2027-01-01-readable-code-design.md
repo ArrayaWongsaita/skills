@@ -135,6 +135,6 @@ Claude Opus, three of the older tasks (a library, a report, an HTTP API), with v
 - It costs work: see the tokens and seconds above. Most of it goes into finding calls that try each limit, which is what a tester does. The price is paid once, and saves the reviewer the same work.
 - In larger programs the skill brings less: the author's own versions are up to half shorter still.
 - The page for a component has no stylesheet, so the block also shows what only a class hides. Nothing on it is measured: no size, no place, no color.
-- After the last run the script still got small changes (how a select, a link around a whole card and a broken-up tag are shown, and how packages are imported). They have tests, and no worker has used them yet.
+- After the last run the script still got small changes (how a select, a link around a whole card, a broken-up tag and the spaces of a text are shown, and how packages are imported). They have tests, and no worker has used them yet.
 - The sentences, the tasks and the hidden tests were written by the author of the skill.
 - A page with a reading test for the owner exists. Its result, when there is one, counts more than all of the above.
