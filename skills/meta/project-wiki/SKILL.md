@@ -83,9 +83,10 @@ When a page and the code disagree and nobody can say which is right, ask the use
 `check` sees only what changed since a page was marked. It says `ok` to a sentence that was wrong when it was written, and to a page that was marked and not read. So after `check`:
 
 1. Take every page, or those the user named, and compare each sentence with the code. Look hardest at lists, numbers and words such as "all", "only" and "none": they go wrong when something is added in another place.
-2. Correct what is wrong. Take out what the code or a document says by now, and work status.
-3. Look at the header: a path whose change can no longer make the page wrong moves from `covers` to `about`, or goes.
-4. Run `checked` for the pages you compared, and tell the user which sentences were wrong.
+2. Correct what the code contradicts. Take out what the code or a document says by now, and work status.
+3. Leave every rule, reason and outside fact that the code neither shows nor contradicts, word for word. That it is nowhere in the repository is no fault: the wiki is there for exactly such things. Tell the user which of them you doubt, and let them decide.
+4. Look at the header: a path whose change can no longer make the page wrong moves from `covers` to `about`, or goes.
+5. Run `checked` for the pages you compared, and tell the user which sentences were wrong.
 
 ## Reporting problems with this skill
 
