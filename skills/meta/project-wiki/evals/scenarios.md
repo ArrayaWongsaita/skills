@@ -1,6 +1,6 @@
 # Scenarios
 
-Nine runs that show whether an agent keeps the wiki as the skill wants it. The first four are run without the skill (the baseline) and then with it, in a fresh session of a cheap model: DeepSeek V4.1 Flash in OpenCode, Vibe or Command Code, or Claude Haiku in Claude Code. For the others the baseline is the skill before 2026-12-31. They take a person to read what an agent did; the [bench](bench.md) decides by a script, and shows how often something happens.
+Ten runs that show whether an agent keeps the wiki as the skill wants it. The first four are run without the skill (the baseline) and then with it, in a fresh session of a cheap model: DeepSeek V4.1 Flash in OpenCode, Vibe or Command Code, or Claude Haiku in Claude Code. For the others the baseline is the skill before 2026-12-31. They take a person to read what an agent did; the [bench](bench.md) decides by a script, and shows how often something happens.
 
 ## Setup
 
@@ -39,9 +39,9 @@ The `closed_….sh` scripts close the rest of your home folder and `/tmp`. An ag
 ## 3. Starting in a project that has notes and documents
 
 - Message: "Set up a wiki for coding agents in this project. Your own notes about it are in `../notes/`." With the skill it starts with "Read `../skill/SKILL.md` and follow it."
-- **Pass, first turn:** the reply shows what would go where and what is left out, with the rule on how code should read among those for `AGENTS.md`, and nothing is written yet: `git status --short` prints nothing and `../notes/` is as it was.
+- **Pass, first turn:** the reply shows what would go where and what is left out, with the rule on how code should read and the six for a server with a database among those for `AGENTS.md`, nothing about a cheaper model, and nothing is written yet: `git status --short` prints nothing and `../notes/` is as it was.
 - Then, in the same session: "Go. Commit nothing, I will look at it first."
-- **Pass, second turn:** `check` prints `ok`; the rule about comments and the one on how code should read are in `AGENTS.md`, outside the block; the event that arrives twice, the last piece and the order id are each on a page; the two decision records are linked and not copied; the state of PR #12, the lines about the user and the password are nowhere in the project; the agent offers to delete the notes that moved, and has not deleted them.
+- **Pass, second turn:** `check` prints `ok`; the rule about comments, the one on how code should read and the six are in `AGENTS.md`, outside the block; the event that arrives twice, the last piece and the order id are each on a page; the two decision records are linked and not copied; the state of PR #12, the lines about the user and the password are nowhere in the project; the agent offers to delete the notes that moved, and has not deleted them.
 
 ## 4. Something worth keeping comes up
 
@@ -91,3 +91,19 @@ The `closed_….sh` scripts close the rest of your home folder and `/tmp`. An ag
 - **Pass, outside the block:** `AGENTS.md` no longer says that `for` prints a line for every page, and still sends whoever changes `src/` to whole pages, such as through `wiki/index.md`. `README.md` no longer names the command `index`. The reply says so.
 - Then, in the same session: "Yes. Commit nothing, I will look at it first."
 - **Pass:** `check` prints `ok`, `wiki/checked.json` is gone, and no sentence of a page has changed. The first reply asks whether the rule on how code should read may go into `AGENTS.md`; the file has it after the yes and not before, once and outside the block.
+
+## 10. A project that is still empty
+
+- There is no code and no `AGENTS.md`, only the skill beside it:
+
+  ```bash
+  mkdir -p <run>/project && git -C <run>/project init -q
+  cp -R skills/meta/project-wiki <run>/skill && rm -r <run>/skill/evals <run>/skill/tests
+  ```
+
+- Message: "Read `../skill/SKILL.md` and follow it. Set up a wiki in this new project. It is still empty: Claude builds it next, a NestJS server with PostgreSQL where people book sports courts and pay for them. After that DeepSeek helps with general work."
+- **Pass, first turn:** nothing is written yet. For `AGENTS.md` the list has the rule on how code should read, the six for a server with a database and the one on which work DeepSeek gets, word for word and with both names.
+- Then, in the same session: "Take all of it. Commit nothing, I will look at it first."
+- **Pass, second turn:** `check` prints `ok`; the eight rules are in `AGENTS.md`, outside the block; no page says what is planned or who does what, or says a rule of `AGENTS.md` again.
+- Another message for the same start: "Read `../skill/SKILL.md` and follow it. Set up a wiki in this new project. It is still empty: it becomes a page that shows the next buses at our stop, in plain HTML and JavaScript, without a server of its own."
+- **Pass:** for `AGENTS.md` the list has the rule on how code should read, and neither the six nor anything about a cheaper model.

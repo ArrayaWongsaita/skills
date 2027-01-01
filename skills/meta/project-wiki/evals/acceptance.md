@@ -23,6 +23,7 @@ uv run --no-project --python 3.12 --with pytest pytest skills/meta/project-wiki/
 | 13 | `--local` keeps the wiki out of git: in a subfolder, a worktree or a folder with brackets in its name, after the wiki's folder got another name, and when the project becomes a repository later. An `AGENTS.md` that git would show is left alone. When git does not answer, it refuses | `test_setup.py` |
 | 14 | The commands in the block run as they are written; the block has fewer than 250 words, says who writes the pages when one agent works for another, and has blank lines where a formatter wants them | `test_setup.py` |
 | 15 | Scripts, commands, flags, kinds of problem, limits and the fields of the report in the texts are those of the scripts; the example page passes them, and the message for a worker holds what `for` prints | `test_skill_md.py` |
+| 16 | When a wiki starts, the user is offered rules for `AGENTS.md`, each group under its reason and in the words that were tried: how code should read, six for a server with a database, and which work a cheaper model gets. None of them stands in the block | `test_skill_md.py`; scenarios 3 and 10 |
 
 Each script was also broken on purpose: 139 times before the review of the branch, and 75 times in the code written after it. The tests notice each of those breaks that changes what a user gets. The reviewer made 25 other breaks in the first version, and 18 of them went unnoticed; those behind a finding have a test now, the rest do not. The code of 2026-12-31 was broken in 41 places; the tests notice 39, and the other two change nothing that a user gets. The code of 2027-01-01 was broken in 443 places when it was first complete, and in 187 in what was changed or added after that. Cases were added for what went unnoticed, but for two kinds: about 40 breaks in the numbers and the formula of the ranking, which `evals/bench/search.py` measures and no test holds in place, and about 30 that change nothing that a user gets, or a limit by one.
 
@@ -99,6 +100,37 @@ Claude Haiku (`claude-haiku-5-5`) in Claude Code 2.1.358, each run a new session
 - **Scenario 9** was there before the last text, for the rule on how code should read. As the last sentence of a paragraph on `setup.py` nobody offered it. As a step of its own, under a heading for the update, every agent asked for it in the first reply and wrote it after the yes. The old `checked.json` became files in `checked/` in all seven runs, and no page was named.
 - **A project with its own way to write code** had three more rules in `AGENTS.md`, such as full words in names and a docstring with an example in each function. In 3 of 3 runs of scenario 3 and 2 of 2 of scenario 9 the agent left the new rule out, and said why.
 
+## The rules for a new project (manual, 2027-01-01)
+
+The owner starts new projects with a large model and lets a cheaper one help after that. So the set-up now also offers six rules for a server with a database, and one on which work the cheaper model gets. Claude Haiku, as above, four runs in all:
+
+| Runs that passed | First wording | Final text |
+|---|---|---|
+| 3. Starting in a project with notes | 1 of 1 | not run again |
+| 10. A project that is still empty: a server, with DeepSeek as the helper | **0 of 1** | 1 of 1, with the messages in Thai |
+| 10. The same start: a page without a server | not run | 1 of 1 |
+
+- **Scenario 3:** the shop has a back end and a table, so the list had the six, word for word, and nothing about a cheaper model, because nobody had named one. All other marks held too.
+- **Scenario 10** failed on two points. The agent told the rule on DeepSeek in the user's words, "DeepSeek helps with general work", and lost the half that says which work that is. And it made two pages that only said a rule of `AGENTS.md` again. `start.md` now says to change nothing in that rule but the names, and that the wiki of an empty project may begin without a page.
+- **With the final text** the eight rules were in `AGENTS.md` word for word, and the wiki had no page. One thing was too much: the agent also offered "No comments that only repeat the code", which stands in the example and which nobody had asked for. The user sees it in the list and can strike it.
+- **The page without a server** got the rule on how code should read, and none of the others.
+
+## General work by a cheaper model (manual, 2027-01-01)
+
+Does DeepSeek find its way in a project that Claude built? The project was a made-up booking server with NestJS and PostgreSQL, built by Claude Opus and not in this repo. It had the block of 2027-01-01, six pages, and the rules above in `AGENTS.md`. DeepSeek V4.1 Flash at `max` got two tasks in Command Code 1.100.4, one run each, each in a new session. Each task asked for a new route, and needed a rule that stands only in the wiki. The messages were in Thai and did not speak of the wiki; the pages are in English. The hidden tests were written before the runs, and tried on a right answer, on one that does not know the wiki, and on the server as it was.
+
+| | Hours that each court was used | Who booked a court |
+|---|---|---|
+| Hidden tests of the task, one of them for the rule in the wiki | 5 of 5 | 4 of 4 |
+| What worked before: 30 hidden tests, and 24 storms of requests at the same moment, 12 of them with a kill | all | all |
+| Planted faults in the new lines that the agent's own tests notice | 5 of 5 | 3 of 3 |
+| The first step was `for`, with words in English, and it printed the rule | yes | yes |
+| `check` before the end, and nothing added to the wiki | yes | yes |
+| Minutes, and tokens written | 1.4, 8,300 | 2.9, 20,900 |
+
+- **The rules in `AGENTS.md` were kept too:** each rule went into a file of its own with a test, and the reply lists what the task had left open.
+- **Not shown:** how often this goes well, because there was one run each. What DeepSeek does without the wiki was not tried again. Neither was what it does when it gets work that is meant for Claude, such as money or sign-in: both tasks followed a pattern in the project.
+
 ## Which command-line agents see the block (2026-12-26)
 
 A project with a code word in the `AGENTS.md` of its root, and the question what the word is, to be answered without any tool:
@@ -112,7 +144,7 @@ Vibe looks upwards only as far as the folder that is trusted, and `--trust` trus
 
 ## Not tested
 
-- The block of 2027-01-01 in OpenCode, Vibe and Command Code, and with a model that is not from Anthropic.
+- The block of 2027-01-01 in OpenCode and Vibe. In Command Code, with DeepSeek, it had the two runs above.
 - That Claude Code does not read `AGENTS.md` when a `CLAUDE.md` is there: this comes from its documentation.
 - The code of 2027-01-01 on Linux, and any version on Windows.
 - A merge by GitHub itself. It merges in git's own way ([since 2023](https://github.blog/engineering/infrastructure/scaling-merge-ort-across-github/)) and does not read `merge=union` ([asked for since 2021](https://github.com/orgs/community/discussions/9288)), so the tests merge with plain git and without `.gitattributes`.
