@@ -39,8 +39,9 @@ def talk(run: Path, model: str, messages: list, env: dict[str, str] = ENV, secon
     function: it is called with the answers so far when its turn comes, such as to run a worker in between."""
     project, answers, row = run / "project", [], {"cost": 0, "turns": 0, "five_hours": 0}
     agents = project / "AGENTS.md"
-    first = WITH_AGENTS_MD.format(path=agents.resolve(), text=agents.read_text(encoding="utf-8"), message=messages[0])
-    waiting = [first, *messages[1:]]
+    waiting = list(messages)
+    if agents.is_file():
+        waiting[0] = WITH_AGENTS_MD.format(path=agents.resolve(), text=agents.read_text(encoding="utf-8"), message=messages[0])
     with open(run / log_name, "w", encoding="utf-8") as log, open(run / "errors.txt", "w", encoding="utf-8") as errors:
         claude = subprocess.Popen([str(HERE / "closed_claude.sh"), "-p", "--model", model, *OPTIONS], cwd=project, env=env, text=True,
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors)
