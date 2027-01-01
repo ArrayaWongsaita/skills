@@ -12,9 +12,13 @@ Open code only to see which files a note is about, and whether the note is still
 
 Give each thing one place, by the table "What goes where" in `SKILL.md`. Personal is what says something about the user and not about the project: a name, a habit, when they answer. When in doubt about one thing, put it in the list as a question.
 
-One more rule for every task goes into the list, in these words: `Write code that is short, easy to read, and says what it means.` With it agents wrote 15% to 33% fewer lines in trials, and the code was no less right. Leave it out when `AGENTS.md`, `CLAUDE.md` or a style guide already says how code should read in this project.
+Some rules for every task stand in no document, so this skill brings them. Put each group that fits into the list, in the words of the example in section 3. Leave out what the project already says in its own words, or has decided otherwise.
 
-Group what is left into pages, one for each part of the project. A rule or a pitfall for code that is not written yet goes on the page of its part too: whoever writes that code needs it most. That something is planned is work status. Each decision record that still holds gets a link on the page of its part, also when none of your notes mentions it: `for` prints lines of the wiki, and an agent hears of the record only through one of them. With fewer than three pages to write, do not make a wiki: propose only the rules for `AGENTS.md`, and say why. Make one all the same when the user asked for it.
+- **In every project:** `Write code that is short, easy to read, and says what it means.` With it agents wrote 15% to 33% fewer lines in trials, and the code was no less right. Leave it out when `AGENTS.md`, `CLAUDE.md` or a style guide already says how code should read in this project.
+- **In a server with a database, also one that is still to be built:** the six rules that stand there under this reason.
+- **When the user says that a cheaper model works on the project too:** the rule that stands there under this reason. Change nothing in it but the names of the two models: it spells out what the user may call "general work". It is a rule of the project, not a habit of the user.
+
+Group what is left into pages, one for each part of the project. A rule or a pitfall for code that is not written yet goes on the page of its part too: whoever writes that code needs it most. That something is planned is work status. Each decision record that still holds gets a link on the page of its part, also when none of your notes mentions it: `for` prints lines of the wiki, and an agent hears of the record only through one of them. With fewer than three pages to write, do not make a wiki: propose only the rules for `AGENTS.md`, and say why. Make one all the same when the user asked for it. In a project that is still empty it may begin without a page: do not make one only to say a rule of `AGENTS.md` again.
 
 ## 3. Show one list, and wait
 
@@ -26,6 +30,17 @@ This is what I would write. Nothing is written yet.
 AGENTS.md, for every task
 - Write code that is short, easy to read, and says what it means.
 - No comments that only repeat the code
+
+AGENTS.md, because this is a server with a database
+- Keep the business rules in files of their own that know neither the framework nor the database, one file for each decision.
+- Refuse a value that makes no sense where it comes in.
+- Two requests can come at the same moment, also to two copies of the program, and the program can stop between any two steps: nothing is given away twice, paid twice or lost.
+- No other website can act for a person who is signed in. What breaks is logged, and the caller does not hear the cause.
+- Test each limit on both sides, and the queries on a real database.
+- At the end, list each decision that the task left open.
+
+AGENTS.md, because DeepSeek works here too
+- DeepSeek gets only work that follows a pattern already in the project and that a test can check. New parts, changes to tables, money and sign-in are for Claude.
 
 wiki/payment.md, covers src/payment/webhook.ts and src/payment/refund.ts, to be read for all of src/payment
 - Pitfall: the same event can arrive twice

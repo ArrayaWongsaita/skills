@@ -72,16 +72,52 @@ def test_every_field_of_the_report_is_explained(tmp_path):
     assert {"`by`", "`add`", "`to`"} <= set(re.findall(r"`\w+`", rows["`hidden_from_claude`"]))
 
 
-def test_the_user_is_offered_a_rule_on_how_code_is_written():
+@pytest.fixture
+def start() -> tuple[str, str]:
+    """What start.md says about sorting, and about the list that the user sees."""
+    return re.search(r"^## 2\. Sort\n(.*?)^## 3\. [^\n]*\n(.*?)^## 4\. ", text("references/start.md"), re.S | re.M).groups()
+
+
+def offered(show: str, why: str) -> list[str]:
+    """The rules for AGENTS.md that stand in the example of the list under this reason."""
+    return re.findall(r"^- (.*)", re.search(rf"^AGENTS\.md, {why}\n((?:- .*\n)+)", show, re.M).group(1), re.M)
+
+
+def test_the_user_is_offered_a_rule_on_how_code_is_written(start):
     """In the words that were tried, when a wiki starts and when an older one is brought up to date. It stands outside the block: there
     a project can change it, and no later run of setup.py brings it back."""
     rule = "Write code that is short, easy to read, and says what it means."
-    sort, show = re.search(r"^## 2\. Sort\n(.*?)^## 3\. [^\n]*\n(.*?)^## 4\. ", text("references/start.md"), re.S | re.M).groups()
+    sort, show = start
     assert f"`{rule}`" in sort
-    assert f"- {rule}\n" in re.search(r"^AGENTS\.md, for every task\n((?:- .*\n)+)", show, re.M).group(1)
+    assert rule in offered(show, "for every task")
     update = re.search(r"^## Update: [^\n]*\n(.*?)^## ", text("SKILL.md"), re.S | re.M).group(1)
     assert re.search(rf"^\d\. .*outside the block.*`{re.escape(rule)}`", update, re.M)
     assert rule not in text("template/agents-block.md")
+
+
+def test_a_server_with_a_database_is_offered_six_more_rules(start):
+    """In the words that were tried, with the framework and the database in place of their names."""
+    sort, show = start
+    assert re.search(r"^- \*\*.*server with a database.*\*\* .*six rules", sort, re.M)
+    assert offered(show, "because this is a server with a database") == [
+        "Keep the business rules in files of their own that know neither the framework nor the database, one file for each decision.",
+        "Refuse a value that makes no sense where it comes in.",
+        "Two requests can come at the same moment, also to two copies of the program, and the program can stop between any two steps: "
+        "nothing is given away twice, paid twice or lost.",
+        "No other website can act for a person who is signed in. What breaks is logged, and the caller does not hear the cause.",
+        "Test each limit on both sides, and the queries on a real database.",
+        "At the end, list each decision that the task left open.",
+    ]
+
+
+def test_the_work_of_a_cheaper_model_is_offered_as_a_rule(start):
+    """Only when the user names one. Said as "DeepSeek helps me" it would count as a habit of the user, and be left out."""
+    sort, show = start
+    assert re.search(r"^- \*\*When the user says that a cheaper model .*\*\* .*nothing in it but the names", sort, re.M)
+    assert offered(show, "because DeepSeek works here too") == [
+        "DeepSeek gets only work that follows a pattern already in the project and that a test can check. "
+        "New parts, changes to tables, money and sign-in are for Claude."
+    ]
 
 
 @pytest.fixture
