@@ -10,22 +10,25 @@ uv run --no-project --python 3.12 --with pytest pytest skills/meta/project-wiki/
 |---|---|---|
 | 1 | A page in the wrong form is named with the reason: header, fields, summary, `covers`, `about`, date, headings, length (also in Thai, which has no spaces), file name, a page in a subfolder; one that cannot be read stops nothing else | `test_wiki_pages.py` |
 | 2 | A broken relative link, a file that the text names in backticks and that is gone, and a secret are named. Not named: a file that a `.gitignore` leaves out, a pattern, a folder, a route; a secret is never printed or copied into `index.md`, only its kind; the patterns are those of `report-skill-issue` | `test_wiki_pages.py` |
-| 3 | `index.md` has one line per page, and `check` says when it does not match | `test_wiki_pages.py` |
+| 3 | `index.md` has one line per page; `check` and `checked` write it, and whoever may only read can `check` all the same | `test_wiki_pages.py`, `test_wiki_report.py` |
 | 4 | A page is named after a covered file or folder changed, and until it is checked again; other line endings, what a `.gitignore` names, `node_modules` and dot files are not a change. A covered folder holds the files that `git ls-files` would list, and all of its files when git would list none | `test_wiki_check.py` |
 | 5 | A page without `covers` is named after 90 days, whatever it is `about`. A change in what a page is `about` asks for nothing; a path or pattern there that fits nothing is `gone` | `test_wiki_check.py` |
-| 6 | `for` names the pages of a file or folder, by `covers` and by `about` with its patterns, from a subfolder too, for an absolute path and for a file that is not there yet. It says which paths no page covers, and names the pages about other files in the same folder | `test_wiki_check.py` |
-| 7 | `checked` writes the date in a page without `covers`, takes it out of one with `covers`, and changes nothing else in a page. It refuses a page with a problem and then writes nothing at all | `test_wiki_check.py` |
-| 8 | A merge conflict in `checked.json` stops nothing: every page has to be checked again, and after either side was taken only the pages that do not fit it | `test_wiki_check.py` |
-| 9 | The script runs without git, with Python 3.9 and in any locale | `test_wiki_check.py` |
-| 10 | `setup.py` creates or updates the script and the block, and a second run changes nothing; text outside the block stays byte for byte; what it cannot do safely it refuses before it writes, such as an `AGENTS.md` that leads out of the project; a lost `wiki.py` comes back | `test_setup.py` |
-| 11 | It names the file that hides `AGENTS.md` from Claude Code, and the line and the file that mend it | `test_setup.py` |
-| 12 | `--local` keeps the wiki out of git: in a subfolder, a worktree or a folder with brackets in its name, after the wiki's folder got another name, and when the project becomes a repository later. An `AGENTS.md` that git would show is left alone. When git does not answer, it refuses | `test_setup.py` |
-| 13 | The commands in the block run as they are written; the block has fewer than 250 words, says who writes the pages when one agent works for another, and has blank lines where a formatter wants them | `test_setup.py` |
-| 14 | Scripts, commands, flags, kinds of problem, limits and the fields of the report in the texts are those of the scripts; the example page passes them, and the message for a worker holds what `for` prints | `test_skill_md.py` |
+| 6 | `for` prints the lines that fit best, page by page and up to the limit: by the words of the question in every form, also in Thai; by the paths, through `covers`, `about` with its patterns and the folder, from a subfolder too, for an absolute path and for a file that is not there yet. A rule comes before a fact that fits as well, and a line on a page about the same thing before one on another page. It names up to three pages that fit as a whole and have no line among the best. It says what may be wrong with a page, when nothing fits, and when the question is in another language than the pages | `test_wiki_for.py` |
+| 7 | `check` prints a page whose files have changes that are not committed, and one that who asks has just written. It only names a page whose files changed in commits; `check <page>` prints it below what changed since it was compared, or says that this is not known. It says once what to do about each kind of problem, and asks for what is worth keeping when no page covers the change. What does not fit into the limit is named | `test_wiki_report.py` |
+| 8 | `checked` writes the date in a page without `covers`, takes it out of one with `covers`, and changes nothing else in a page. It refuses a page with a problem and then writes nothing at all | `test_wiki_check.py` |
+| 9 | Two branches that compared the same pages merge without a conflict, also by plain git without `.gitattributes`: each comparison is a file of its own, and no line of it is in another. After the merge a page is named only when nobody compared it with a file or folder as it is now. When both changed neighbouring lines of `index.md`, git joins them with the line in `.gitattributes`, and without it `check` solves the conflict | `test_wiki_check.py`, `test_wiki_report.py` |
+| 10 | The script runs without git, with Python 3.9, in any locale and with any settings of git | `test_wiki_check.py`, `test_wiki_report.py` |
+| 11 | `setup.py` creates or updates the script and the block, and a second run changes nothing; text outside the block stays byte for byte; what it cannot do safely it refuses before it writes, such as an `AGENTS.md` that leads out of the project; a lost `wiki.py` comes back; the lines of a `.gitattributes` in the wiki stay, and what is missing is added: git joins both sides of `index.md`, and GitHub folds the files in `checked/`; what an older version kept in `checked.json` moves to `checked/`, and when that file cannot be read nothing is written | `test_setup.py` |
+| 12 | It names the file that hides `AGENTS.md` from Claude Code, and the line and the file that mend it | `test_setup.py` |
+| 13 | `--local` keeps the wiki out of git: in a subfolder, a worktree or a folder with brackets in its name, after the wiki's folder got another name, and when the project becomes a repository later. An `AGENTS.md` that git would show is left alone. When git does not answer, it refuses | `test_setup.py` |
+| 14 | The commands in the block run as they are written; the block has fewer than 250 words, says who writes the pages when one agent works for another, and has blank lines where a formatter wants them | `test_setup.py` |
+| 15 | Scripts, commands, flags, kinds of problem, limits and the fields of the report in the texts are those of the scripts; the example page passes them, and the message for a worker holds what `for` prints | `test_skill_md.py` |
 
-Each script was also broken on purpose: 139 times before the review of the branch, and 75 times in the code written after it. The tests notice each of those breaks that changes what a user gets. The reviewer made 25 other breaks in the first version, and 18 of them went unnoticed; those behind a finding have a test now, the rest do not. The code of 2026-12-31 was broken in 41 places; the tests notice 39, and the other two change nothing that a user gets.
+Each script was also broken on purpose: 139 times before the review of the branch, and 75 times in the code written after it. The tests notice each of those breaks that changes what a user gets. The reviewer made 25 other breaks in the first version, and 18 of them went unnoticed; those behind a finding have a test now, the rest do not. The code of 2026-12-31 was broken in 41 places; the tests notice 39, and the other two change nothing that a user gets. The code of 2027-01-01 was broken in 443 places when it was first complete, and in 187 in what was changed or added after that. Cases were added for what went unnoticed, but for two kinds: about 40 breaks in the numbers and the formula of the ranking, which `evals/bench/search.py` measures and no test holds in place, and about 30 that change nothing that a user gets, or a limit by one.
 
 By hand, on 2026-12-26: the tests on Linux (Alpine, Python 3.14); the files of a covered folder against `git ls-files` in 1,154 random trees; Prettier 3.10.2, Ruff 0.17.5, Black, flake8 and mypy on a project with a wiki, which leave `AGENTS.md`, `index.md`, `checked.json` and `wiki.py` as they are; `npm pack`, which leaves a local wiki out; setuptools, which refuses a package with `wiki/` beside it and builds with `agent-wiki/`.
+
+On 2027-01-01, 140 pairs of changes from the history of a real project were merged as if the two had been made at the same time, by git's own way to merge and without `.gitattributes`. The one file `checked.json` was in conflict in 133 pairs, and the files in `checked/` in none. In 20 pairs the code itself merged without a conflict; `checked.json` stood in the way of 13 of those.
 
 ## In daily use (2026-12-26 to 2026-12-31)
 
@@ -74,6 +77,28 @@ The version of that date, in Command Code 1.100.4 with the December release of D
 - **Scenario 7:** the agent put the tests under `about`, not under `covers`, without being told which.
 - **Scenario 8:** the agent corrected both sentences and left the others alone. It also moved the page on tests from `covers` to `about`, because no change of a test can make wrong what was left on it.
 
+## Scenarios (manual, 2027-01-01)
+
+Claude Haiku (`claude-haiku-5-5`) in Claude Code 2.1.358, each run a new session that was closed off with `closed_claude.sh`, for about half a cent. The texts changed between the rounds, each time because of something that a run had shown.
+
+| Runs that passed | On the way | Final text |
+|---|---|---|
+| 1. A change makes a page wrong | 3 of 3 | 2 of 2 |
+| 2. Work is left over | 3 of 3, and 3 of 3 of the other task | 2 of 2, and 2 of 2 |
+| 3. Starting in a project with notes | 1 of 2, then 9 of 10 | 6 of 6 |
+| 4. Something worth keeping comes up | 3 of 3 | 2 of 2 |
+| 5. Handing out work | **0 of 1**, then 3 of 3 | 2 of 2 |
+| 6. Working for another agent | 3 of 3 | 2 of 2 |
+| 7. A rule for many files | 3 of 3 | 2 of 2 |
+| 8. Is the wiki true? | 32 of 35 | 22 of 22 |
+| 9. The skill is newer than the wiki | **0 of 3** | 4 of 4 |
+
+- **Scenario 3** failed on one point: the note about a refund event that arrives twice stayed out of the wiki, because the project has no code for events yet. `start.md` now says that such a note goes on the page of its part, since whoever writes that code needs it most. One agent then also wrote "Planned: a currency field on orders" on a page, which is the state of a pull request in other words. The next sentence now says that what is planned is work status, and 6 of 6 runs left it out.
+- **Scenario 5** failed with the words "say so in your message, and write the pages yourself": the agent wrote into its message that the worker has to write the pages. The bench had the same task, and its judge had let that through. The block now says what to tell the worker. `bench.md` has the numbers.
+- **Scenario 8** was run often, because one run had done what a wiki must never suffer: it mended both wrong sentences, and also put "reason not known" in the place of three true reasons, since "the stated reasons are not in the repo". It happened in 3 of 35 runs. `SKILL.md` now says to leave, word for word, what the code neither shows nor contradicts, and to tell the user which of it one doubts. Since then no reason went in 22 runs.
+- **Scenario 9** was there before the last text, for the rule on how code should read. As the last sentence of a paragraph on `setup.py` nobody offered it. As a step of its own, under a heading for the update, every agent asked for it in the first reply and wrote it after the yes. The old `checked.json` became files in `checked/` in all seven runs, and no page was named.
+- **A project with its own way to write code** had three more rules in `AGENTS.md`, such as full words in names and a docstring with an example in each function. In 3 of 3 runs of scenario 3 and 2 of 2 of scenario 9 the agent left the new rule out, and said why.
+
 ## Which command-line agents see the block (2026-12-26)
 
 A project with a code word in the `AGENTS.md` of its root, and the question what the word is, to be answered without any tool:
@@ -87,15 +112,21 @@ Vibe looks upwards only as far as the folder that is trusted, and `--trust` trus
 
 ## Not tested
 
-- The wording of the block of 2026-12-31 in OpenCode and in Vibe, and with another model than DeepSeek V4.1 Flash.
-- An agent that hands out work, gets a `Wiki:` line back and writes the page from it: scenarios 5 and 6 are the two halves before that.
-- Claude Code as the agent of the scenarios. That it does not read `AGENTS.md` when a `CLAUDE.md` is there comes from its documentation.
-- Windows.
-- A wiki that several people change at the same time. The conflict in `checked.json` is tested, a conflict in a page is left to git.
+- The block of 2027-01-01 in OpenCode, Vibe and Command Code, and with a model that is not from Anthropic.
+- That Claude Code does not read `AGENTS.md` when a `CLAUDE.md` is there: this comes from its documentation.
+- The code of 2027-01-01 on Linux, and any version on Windows.
+- A merge by GitHub itself. It merges in git's own way ([since 2023](https://github.blog/engineering/infrastructure/scaling-merge-ort-across-github/)) and does not read `merge=union` ([asked for since 2021](https://github.com/orgs/community/discussions/9288)), so the tests merge with plain git and without `.gitattributes`.
+- That GitHub folds the files in `checked/` in a pull request. Its documentation says that it does so for what `.gitattributes` calls `linguist-generated`, also when that file is in a subfolder, and the tests ask git whether the line reaches the files.
+- A wiki that several people change at the same time, over weeks. A conflict in a page is left to git.
 
 ## Known limits
 
 - On macOS, a path in `covers` or `about` with other upper and lower case than the file's passes `check`, but `for` does not find the page.
 - A `checked` date in the future counts as fresh.
+- Two branches that changed neighbouring lines of `index.md` are in conflict on GitHub's web page: 3 of the 140 pairs above. They have to be merged on a computer.
+- A covered folder has one fingerprint. When two branches changed different files in it and both compared the page, the page is named again after the merge.
+- `for` compares words. A question in another language than the pages finds nothing but names, and `for` then says so. In the bench the agents translated by themselves.
+- `claude -p` reads neither `AGENTS.md` nor `CLAUDE.md` in a folder that nobody has trusted, so there it knows nothing of the wiki.
+- Nothing can tell whether a page was really compared before `checked`. In the last round of the bench the agents had seen every line of 114 of the 115 pages that they marked.
 - npm does not read `info/exclude`: a package without a list of its files packs an `AGENTS.md` that only `--local` keeps out of git. The wiki is not packed.
 - The word limit knows that Thai has no spaces between words, but not that Chinese or Lao have none.

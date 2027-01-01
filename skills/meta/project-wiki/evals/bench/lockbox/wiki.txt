@@ -1,0 +1,336 @@
+=== wiki/parcels.md
+---
+summary: Parcels, their sizes and what happens at intake
+covers: [app/parcels/parcel.py, app/parcels/sizes.py, app/parcels/intake.py]
+about: [app/parcels]
+---
+## Rules
+- The size is measured at intake, never taken from the sender's label: one shop in five writes a smaller one to save money.
+- A parcel is never deleted, not even a test parcel. The insurance asks for the whole list once a year.
+## Decisions
+- Three sizes and not five. A trial with five in 2024 left couriers sorting at the locker for 40 seconds longer per parcel. Dropped: XS and XL.
+- Weight is stored but decides nothing. The locker floors carry 30 kg, and couriers refuse what is heavier before it gets here.
+- `register()` does everything in one call, so that a courier with a bad connection has either a stored parcel or none. Dropped: a draft that is confirmed later; half of the drafts were never confirmed.
+## Pitfalls
+- The limits in `LIMITS` are the inside of a locker. The outside in the maker's catalogue is 3 cm more on each side, and somebody used it once: 200 parcels did not fit.
+- A tube for posters is longer than an L locker although its volume is tiny. Do not decide by volume.
+- Couriers scan the same parcel twice when the light is bad. The second scan arrives within two seconds of the first.
+## Facts
+- About 70% of the parcels are S, 22% M and 8% L (count of the first quarter of 2026, by the operations team).
+=== wiki/labels.md
+---
+summary: The label that the courier's printer makes
+covers: [app/parcels/labels.py]
+about: [app/parcels, app/couriers]
+---
+## Rules
+- No name, phone number or street on a label: it lies open in the van.
+- At most five lines. The sixth is cut off by the printer without a word.
+## Decisions
+- Plain text and no picture of the site. The printers take 9 seconds for a picture, and a courier prints 80 labels each morning.
+- The parcel id stands last, because the thumb of a right-handed courier covers the first line. Dropped: a bar code, since a third of the vans have old printers.
+## Pitfalls
+- The printers know Thai only in the encoding `cp874`. The driver of the printer converts it; do not do it here, or it happens twice.
+- Paper from another maker curls in the heat, and the label then reads as empty. That is no fault of the text.
+## Facts
+- The printer is a Bixolon SPP-R310 in all vans (list of the fleet, March 2026).
+=== wiki/lockers.md
+---
+summary: Lockers: which one a parcel gets, rows and sizes, and those that are out of order
+covers: [app/lockers/assign.py, app/lockers/locker.py, app/lockers/health.py]
+about: [app/lockers]
+---
+## Rules
+- A locker that is out of order keeps its parcel until a technician has taken it out. Never clear `parcel_id` when it is marked.
+## Decisions
+- A parcel gets the smallest free locker it fits in, so that the large ones stay free for large parcels. Dropped: the locker nearest to the entrance, because it filled the L lockers with letters within a week.
+- No reservation before the courier arrives. It was tried with one shop: every fourth reserved locker stayed empty all day.
+- A site is never full on purpose. We do not keep a spare locker back; the operations team would rather send the courier on.
+## Pitfalls
+- Two couriers at one site can get the same locker when both ask within the same second. The database has a lock for it; the dictionaries in the tests have none.
+- The number in a locker's id is painted on its door. A new locker gets the next free number, also when an old one was taken away.
+## Facts
+- Row 1 is 20 cm above the floor and row 6 at 185 cm (drawing of the maker, sheet 4).
+- A locker costs about 9,000 baht, a repair visit 1,200 baht (offer of the maker, 2026).
+=== wiki/doors.md
+---
+summary: The hardware behind the doors: the gateway, its commands and what the firmware does by itself
+covers: [app/lockers/doors.py]
+about: [app/lockers, app/pickup]
+---
+## Rules
+- Never open two doors of one site in the same second. The power supply is made for one lock at a time and switches the whole site off.
+## Decisions
+- We send a command and do not ask for the state of the door. The sensors report "open" for a door that is only pressed. Dropped: polling the sensors every minute.
+## Pitfalls
+- A locker forgets a code 7 days after it was written, whatever our database says: its firmware does that and it cannot be changed. The customer then stands before a door that does not open, and a technician has to come. So no code may be valid for longer than 7 days after `created_at`.
+- `send` returns `True` when the gateway has taken the command, not when the door has moved.
+- After a power cut the gateway answers for about 90 seconds and does nothing. The driver repeats the command; do not repeat it here as well.
+- A door that is pushed while it opens jams. That is why the command has a time in it, and 4 seconds is what the maker allows at most.
+## Facts
+- The gateway at each site is a Teltonika RUT241, and its log holds the last 500 commands (manual, page 31).
+=== wiki/pickup.md
+---
+summary: Codes and how a customer takes a parcel out
+covers: [app/pickup/codes.py, app/pickup/pickup.py]
+about: [app/pickup, app/api/handlers.py]
+---
+## Rules
+- The answer to a wrong code never says why it is wrong. "Too old" tells a thief that the digits are right.
+## Decisions
+- A code has 6 digits, because the displays of the lockers show no more. Dropped: letters, which the keypads do not have.
+- One code for each parcel: [decision 2](../docs/adr/0002-one-code-per-parcel.md).
+- `secrets` and not `random`: a student guessed the next code from the last ten in 2024, and showed it to us.
+- No limit on wrong tries in this code. The keypad itself waits for a minute after five of them.
+## Pitfalls
+- Customers send the code to a friend who picks up for them. A check of the phone number at the locker was built for this and taken out after two days.
+- A code that was used stays in the table. Support looks there when somebody says "I was never there".
+- The digits may begin with 0. They are text and never a number.
+## Facts
+- Half of all parcels are fetched within 9 hours, 90% within two days (operations team, May 2026).
+=== wiki/overdue.md
+---
+summary: Parcels that nobody fetches: the free days, and what happens after them
+covers: [app/pickup/overdue.py]
+about: [app/pickup, app/billing]
+---
+## Rules
+- A parcel is never sent back by the program. A person at the site calls the customer first.
+## Decisions
+- Three free days for every size. The shops wanted seven, but the lockers at the train stations are full from Thursday on. Dropped: fewer days for large parcels, because nobody understood it.
+- The days count from the arrival and not from the first SMS, so that a lost SMS does not keep a locker for weeks.
+## Pitfalls
+- `days_overdue` gives whole days, so a parcel that is 23 hours late is not overdue yet. The managers know that and plan with it.
+- At Songkran in April nobody fetches anything for five days. The managers ask for a pause each year; it is done by hand.
+## Facts
+- About 2% of the parcels become overdue, and half of those are fetched within two more days (operations team, May 2026).
+=== wiki/prices.md
+---
+summary: What a parcel costs, and how a charge is written
+covers: [app/billing/prices.py, app/billing/charges.py]
+about: [app/billing, app/parcels/sizes.py]
+---
+## Rules
+- Prices already hold the 7% tax. Never add it again; the tax office gets its share out of the total.
+- The amount and the reason of a charge are never changed. Whoever got one sees it in the app, so a mistake is refunded and written anew.
+## Decisions
+- The price depends on the size alone. Prices by distance were dropped: the couriers get the same for each stop.
+- The price stands in the code and not in a table, because it changes once a year and the change has to be reviewed. Dropped: a page for the office.
+- A charge has a reason in plain words. The customers read it on their invoice.
+## Pitfalls
+- The app rounds to whole baht on its first screen. When somebody reports "one baht too much", look there first.
+## Facts
+- The card company takes 2.3% of each payment, and nothing for a refund within the same day (contract of 2025, page 6).
+=== wiki/invoices.md
+---
+summary: Monthly invoices, and what the accountant does with our numbers
+covers: [app/billing/invoices.py]
+about: [app/billing]
+---
+## Rules
+- An invoice that was sent keeps its number and its lines for ten years, by law.
+## Decisions
+- One invoice a month and not one for each parcel: the accountant pays for each document he files. Dropped: weekly invoices for shops.
+- A refunded charge is left off, instead of a line with a minus. The accountant asked for it.
+## Pitfalls
+- The month of a charge goes by Bangkok time. With UTC the charges of the first seven hours fell into the month before.
+- The accountant's program reads amounts in baht with a decimal comma and two digits, as in `25,00`. It takes `25.00` for 2500 baht and says nothing. Each file that goes to him needs the comma.
+- He opens files in Excel first. An id with leading zeros loses them there, so an id always starts with letters.
+## Facts
+- The accountant is an outside office. He gets everything by the 5th of the month (his letter of January 2026).
+=== wiki/refunds.md
+---
+summary: Giving money back
+covers: [app/billing/refunds.py]
+about: [app/billing]
+---
+## Rules
+- Only a manager gives money back. Support may ask for it, in the chat of the site.
+## Decisions
+- A refund gives back the whole charge. For a part of it, refund the charge and write a smaller new one. Dropped: a refund with an amount, because the card company took a fee for each part.
+- No time limit. The law gives the customer a year, and nobody has asked for money after two weeks.
+## Pitfalls
+- The card company needs up to five days. Customers call on the second day and think that nothing happened; the charge has `refunded_at` by then.
+- A refund on the last day of a month is still on the invoice of that month when the invoice was made before it.
+## Facts
+- We give back about 40 charges a month, most of them for a door that did not open (support, April 2026).
+=== wiki/messages.md
+---
+summary: The texts for customers, and the gateway that carries SMS and e-mail
+covers: [app/notify/sms.py, app/notify/email.py, app/notify/templates.py]
+about: [app/notify]
+---
+## Rules
+- No link in an SMS. The banks have taught everybody that such an SMS is a fraud.
+- Texts are in plain English for now. The Thai ones are written by the marketing team and come in through the gateway.
+## Decisions
+- One gateway for both: [decision 3](../docs/adr/0003-messages-through-one-gateway.md).
+- The text says the name of the site and no address, because people know the stations. Dropped: a map link.
+## Pitfalls
+- An SMS of more than 160 characters is sent and paid as two. With a 6-digit code and our longest site name, the arrival text has 34 characters left.
+- The gateway answers "accepted" for a number that does not exist. The only sign is that no receipt comes within an hour.
+- E-mails without a subject go to the spam folder of the two large providers.
+## Facts
+- An SMS costs 0.35 baht, an e-mail nothing (price list of the gateway, 2026).
+=== wiki/reminders.md
+---
+summary: Reminders for overdue parcels: when they go out and how often
+covers: [app/notify/reminders.py]
+about: [app/notify]
+---
+## Rules
+- At most one reminder a day for each parcel. More of them made people block our number.
+## Decisions
+- A job calls the function once an hour, and the function finds out by itself whether there is something to do. Dropped: one job for each parcel; they were lost when the server started again.
+- No reminder between 21:00 and 08:00. The telecom office fines a sender for advertising at night, and it counts a reminder as advertising. We paid 50,000 baht in 2025. The arrival SMS is not meant: the customer waits for it.
+- The text gives the number of days and no threat. "Your parcel will be sent back" brought angry calls and fewer pickups.
+## Pitfalls
+- Whether a reminder went out today is seen from the text of the messages, since the number of days changes each day. When the text changes, that check has to change with it.
+## Facts
+- A reminder brings one in three customers to the locker on the same day (operations team, May 2026).
+=== wiki/couriers.md
+---
+summary: Couriers: handing over, routes and their tokens
+covers: [app/couriers/handover.py, app/couriers/routes.py, app/couriers/courier.py]
+about: [app/couriers]
+---
+## Rules
+- A courier never sees the name of a customer, only the parcel id and the locker.
+## Decisions
+- What finds no locker stays with the courier, and the customer hears nothing about it. The parcel usually gets in on the next morning, and a message would only worry people.
+- The site with the most waiting parcels comes last on the route. Couriers asked for it: they do the quick stops before the heat of the day.
+- Couriers log in with a token and no password. They wear gloves, and typed it wrong three times out of four.
+## Pitfalls
+- A courier who leaves gets `active = False`. Do not delete the row, or old parcels point to nobody.
+- One phone is often shared by two couriers in one van. Do not take the phone for the person.
+## Facts
+- A van holds about 120 parcels, and a stop takes 6 minutes (operations team, March 2026).
+=== wiki/customers.md
+---
+summary: Private and business customers, and how they come into the system
+covers: [app/customers/customer.py]
+about: [app/customers]
+---
+## Rules
+- Business customers pay one flat price a month, by contract. Never charge them for a single parcel, for a day or for being late.
+- A phone number belongs to one customer. When it comes a second time, it is the same person with a new name.
+## Decisions
+- Customers do not sign up. The shop sends name and phone with the order, and the first parcel makes the customer. Dropped: a form in the app, which one in nine filled in.
+- `kind` is a word and not a flag, because the owner plans a third kind for schools.
+## Pitfalls
+- Shops send the same person as "Malee S." and "Malee Srisuk". Only the phone number tells that it is one.
+- The e-mail is empty for half of the private customers. Never rely on it.
+## Facts
+- There are 61 business customers, and they receive a fifth of all parcels (sales, May 2026).
+=== wiki/privacy.md
+---
+summary: Personal data: what may be shown to whom, and forgetting a customer
+covers: [app/customers/privacy.py]
+about: [app/customers, app/reports, app/notify, app/admin, app/api]
+---
+## Rules
+- No answer of the API and no report holds a whole phone number, only the last three digits with dots before them, as in `•••678`. The lawyers asked for it after a list was photographed at a counter.
+- A customer who was forgotten appears in no list and no search.
+- Personal data never goes into a log, also not at the level for errors.
+## Decisions
+- Forgetting empties the fields and keeps the row, because the invoices need it for ten years. Dropped: deleting the row.
+- We keep no birthday and no address. What we do not have cannot get lost.
+## Pitfalls
+- Messages hold the phone number too. A job empties them after 90 days; it runs in the database and not here.
+## Facts
+- The law is the PDPA of 2019. A customer gets an answer within 30 days (lawyers, February 2026).
+=== wiki/reports.md
+---
+summary: Numbers for the site managers and the owner
+covers: [app/reports/daily.py, app/reports/kpis.py]
+about: [app/reports]
+---
+## Rules
+- A report shows numbers and no opinion: no "good" or "bad", no colours. The managers are paid by them and argue about each word.
+## Decisions
+- Each number is counted anew when somebody asks. Dropped: a table with sums for each night, which was wrong after each correction.
+- `hours_until_pickup` is a mean, so one parcel that waited for two weeks spoils a whole month. The owner knows that and wants it: it shows him that something is stuck.
+## Pitfalls
+- A broken locker is not free and not in use. The two numbers do not add up to all lockers, and each new manager reports that as a bug.
+- Parcels of the test site `lab` count like all others. Leave that site out by hand.
+## Facts
+- The managers read the numbers on a phone at about 07:30 (survey, January 2026).
+=== wiki/time.md
+---
+summary: Time: zones, and what a day is
+covers: [app/shared/clock.py]
+about: [app]
+---
+## Rules
+- A working day runs from 04:00 to 04:00 Bangkok time and not from midnight. The night couriers deliver until about 03:00, and what they bring belongs to the evening before. Whatever is counted or listed by date uses it.
+- Every moment is stored in UTC. A time without a zone is a mistake, also in a test.
+## Decisions
+- Functions get `now` as a parameter, so that a test needs no trick to set the time. Dropped: a clock object that is passed around.
+- Bangkok is written as seven hours and not looked up by name. Thailand has had no summer time since 1920, and the lockers' small computers have no list of zones.
+## Pitfalls
+- The gateway of the lockers sends local time without a zone. It is changed at the edge, before it comes here.
+## Facts
+- The clocks of the lockers are off by up to 40 seconds (measured at six sites in 2025).
+=== wiki/store.md
+---
+summary: The tables, and what the database does that the tests do not
+covers: [app/shared/store.py]
+about: [app]
+---
+## Rules
+- No module keeps rows in a variable of its own. Three servers run at the same time, and each would know something else.
+## Decisions
+- One object `store` for everything, and no repository classes: the program is small, and each table is read in two or three places. Dropped: an ORM, whose queries nobody could read.
+## Pitfalls
+- `where` compares with `==` and nothing else. In the database an index stands behind each field that is asked for today; a new field makes a slow query, so tell the operations team.
+- `all()` on parcels is fine in a test and reads four million rows in production. Ask by site or by customer where you can.
+## Facts
+- The database is PostgreSQL 17, and a backup is made at 04:30 each night (operations team, 2026).
+=== wiki/api.md
+---
+summary: The API for our apps: names, errors, and what old versions of the apps need
+covers: [app/api/handlers.py, app/api/errors.py, app/api/paging.py]
+about: [app/api]
+---
+## Rules
+- A field that was once in an answer stays there. Old apps are on the phones for two years, and one of them stops when a field is missing.
+- Each handler that changes something for the office writes a line with `log`.
+## Decisions
+- One function for each request and no framework. The driver before it knows the addresses. Dropped: classes for each resource.
+- Errors are short words and not sentences. The apps show their own texts in the language of the phone.
+## Pitfalls
+- The courier app sends every request twice when the net is bad. A handler has to give the same answer the second time or say clearly that it was done.
+- Status 401 logs the app out. For something that a role may not do, use 403.
+## Facts
+- The oldest app in use is version 3.2, on about 4% of the phones (store statistics, May 2026).
+=== wiki/admin.md
+---
+summary: The office: roles, and the record of what people did
+covers: [app/admin/roles.py, app/admin/audit.py]
+about: [app/admin, app/api]
+---
+## Rules
+- Nobody gives a role to themselves, not even a manager. The owner does it, in the database.
+## Decisions
+- Three roles that hold a fixed list of actions. Dropped: rights for each person; after a year nobody knew who could do what.
+- A line of the record is never changed or deleted. The insurance pays only with it.
+## Pitfalls
+- People share a login at the smaller sites. `who` is then the site and not a person; that is known, and no bug.
+- Technicians often lose the net in the basement. Their entries arrive up to an hour late, with the right time in them.
+## Facts
+- 14 people work in the office, 9 of them in support (list of April 2026).
+=== wiki/testing.md
+---
+summary: How tests are written here
+covers: [tests/helpers.py]
+about: [tests]
+---
+## Rules
+- The name of a test says what the customer or the courier sees, not what the function is called.
+- No test sleeps or asks for the real time.
+## Decisions
+- `unittest` and nothing to install, because the tests also run on the computer of a technician. Dropped: pytest.
+- One site with four lockers in `a_site()` for all tests. A test that needs more adds it itself.
+## Pitfalls
+- `NOON` is noon in Bangkok and 05:00 in UTC. Two tests once compared the hour without the zone and passed.
+- Ids go up over all tests, since the counter is never set back. Do not compare with a fixed id.

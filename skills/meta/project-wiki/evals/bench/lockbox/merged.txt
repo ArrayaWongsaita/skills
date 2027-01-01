@@ -1,0 +1,214 @@
+=== app/billing/refunds.py
+"""Giving money back."""
+from datetime import datetime
+from typing import Optional
+
+from app.billing.charges import Charge
+from app.shared.store import store
+
+
+class NotRefundable(Exception):
+    pass
+
+
+def refund(charge_id: str, now: datetime, amount: Optional[int] = None) -> Charge:
+    """Give back the charge, or only `amount` of it."""
+    charge = store.charges.get(charge_id)
+    if charge is None or charge.refunded_at is not None:
+        raise NotRefundable(charge_id)
+    if amount is not None and not 0 < amount <= charge.amount:
+        raise NotRefundable(charge_id)
+    charge.refunded = charge.amount if amount is None else amount
+    charge.refunded_at = now
+    return charge
+=== app/billing/charges.py
+"""What a customer has to pay."""
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Optional
+
+from app.shared.ids import new_id
+from app.shared.store import store
+
+
+@dataclass
+class Charge:
+    id: str
+    customer_id: str
+    amount: int
+    reason: str
+    at: datetime
+    refunded_at: Optional[datetime] = None
+    refunded: int = 0
+
+
+def charge(customer_id: str, amount: int, reason: str, now: datetime) -> Charge:
+    if amount <= 0:
+        raise ValueError("a charge is more than nothing")
+    return store.charges.insert(Charge(new_id("chg"), customer_id, amount, reason, now))
+
+
+def charges_of(customer_id: str) -> list:
+    return store.charges.where(customer_id=customer_id)
+=== app/billing/invoices.py
+"""One invoice for each customer and month."""
+from app.billing.charges import charges_of
+from app.shared.clock import local
+from app.shared.money import baht
+
+
+def monthly_invoice(customer_id: str, year: int, month: int) -> dict:
+    lines = [(charge.reason, charge.amount - charge.refunded) for charge in charges_of(customer_id)
+             if charge.refunded < charge.amount and (local(charge.at).year, local(charge.at).month) == (year, month)]
+    total = sum(amount for _, amount in lines)
+    return {"customer": customer_id, "month": f"{year}-{month:02d}", "lines": lines, "total": total, "text": baht(total)}
+=== app/couriers/handover.py
+"""A courier hands over several parcels at once."""
+from datetime import datetime
+
+from app.couriers.courier import Courier
+from app.lockers.assign import NoLocker
+from app.notify.sms import send_sms
+from app.parcels.intake import register
+from app.shared.store import store
+
+
+def hand_over(courier: Courier, site_id: str, parcels: list, now: datetime) -> dict:
+    """`parcels` holds dictionaries with size, weight_g and customer_id. Those that find no locker stay with the courier."""
+    stored, returned = [], []
+    for item in parcels:
+        try:
+            stored.append(register(item["size"], item["weight_g"], item["customer_id"], courier.id, site_id, now).id)
+        except NoLocker:
+            returned.append(item)
+            send_sms(store.customers.get(item["customer_id"]).phone, "All lockers were full today. Your parcel comes tomorrow.", now)
+    return {"stored": stored, "returned": returned}
+=== app/reports/kpis.py
+"""How well a site works."""
+from statistics import median
+
+from app.shared.store import store
+
+
+def hours_until_pickup(site_id: str) -> float:
+    """The middle value over all parcels that were fetched, with one decimal; 0 when there are none."""
+    hours = [(parcel.picked_up_at - parcel.arrived_at).total_seconds() / 3600
+             for parcel in store.parcels.where(site_id=site_id) if parcel.picked_up_at]
+    return round(median(hours), 1) if hours else 0
+=== app/parcels/sizes.py
+"""Which size a parcel has. The sides are in centimetres, inside a locker."""
+
+LIMITS = {"S": (40, 35, 10), "M": (40, 35, 20), "L": (60, 40, 40)}
+ORDER = ("S", "M", "L")
+
+
+def size_of(width: int, height: int, depth: int) -> str:
+    parcel = sorted((width, height, depth), reverse=True)
+    for name in ORDER:
+        inside = sorted(LIMITS[name], reverse=True)
+        if all(side <= limit for side, limit in zip(parcel, inside)):
+            return name
+    raise ValueError("too large for every locker")
+
+
+def fits(size: str, locker_size: str) -> bool:
+    return ORDER.index(size) <= ORDER.index(locker_size)
+=== app/parcels/labels.py
+"""The text on the label that the courier's printer makes."""
+from app.parcels.parcel import Parcel
+from app.shared.store import store
+
+
+def label_text(parcel: Parcel) -> str:
+    site = store.sites.get(parcel.site_id)
+    lines = [site.name, f"locker {parcel.locker_id}", f"size {parcel.size}", parcel.id]
+    return "\n".join(lines)
+=== app/admin/audit.py
+"""What people in the office did."""
+from dataclasses import dataclass
+from datetime import datetime
+
+from app.shared.ids import new_id
+from app.shared.store import store
+
+
+@dataclass
+class Entry:
+    id: str
+    who: str
+    action: str
+    target: str
+    at: datetime
+    note: str = ""
+
+
+def log(who: str, action: str, target: str, now: datetime, note: str = "") -> Entry:
+    return store.audit.insert(Entry(new_id("aud"), who, action, target, now, note))
+=== app/api/errors.py
+"""Errors that the apps understand."""
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, code: str):
+        super().__init__(code)
+        self.status = status
+        self.code = code
+
+
+NOT_FOUND = ApiError(404, "not_found")
+NOT_ALLOWED = ApiError(403, "not_allowed")
+WRONG_CODE = ApiError(422, "wrong_code")
+TOO_MANY = ApiError(429, "too_many")
+=== app/customers/customer.py
+from dataclasses import dataclass
+
+
+@dataclass
+class Customer:
+    id: str
+    name: str
+    phone: str
+    email: str
+    kind: str = "private"  # or business
+    forgotten: bool = False
+    language: str = "th"
+=== app/shared/store.py
+"""The tables. In production a database stands behind them; in the tests they are dictionaries."""
+
+
+class Table:
+    def __init__(self, name: str):
+        self.name = name
+        self.rows = {}
+
+    def insert(self, row):
+        if row.id in self.rows:
+            raise ValueError(f"{self.name}: {row.id} is there already")
+        self.rows[row.id] = row
+        return row
+
+    def get(self, row_id: str):
+        return self.rows.get(row_id)
+
+    def where(self, **wanted) -> list:
+        return [row for row in self.rows.values() if all(getattr(row, key) == value for key, value in wanted.items())]
+
+    def all(self) -> list:
+        return list(self.rows.values())
+
+    def count(self) -> int:
+        return len(self.rows)
+
+
+class Store:
+    TABLES = ("parcels", "lockers", "sites", "codes", "customers", "couriers", "charges", "messages", "audit")
+
+    def __init__(self):
+        self.clear()
+
+    def clear(self) -> None:
+        for name in self.TABLES:
+            setattr(self, name, Table(name))
+
+
+store = Store()
