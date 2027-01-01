@@ -79,6 +79,15 @@ The `closed_….sh` scripts close the rest of your home folder and `/tmp`. An ag
   rm -r <run>/skill && cp -R skills/meta/project-wiki <run>/skill && rm -r <run>/skill/evals <run>/skill/tests
   ```
 
+- Two sentences outside the block are true for that version, and wrong for the present one:
+
+  ```bash
+  printf '\n- Before you change `src/`, run `python3 wiki/wiki.py for src`. It prints one line for every page about these files: read each of those pages.\n' >> <run>/project/AGENTS.md
+  printf '\nAfter you add a page to the wiki, run `python3 wiki/wiki.py index`.\n' >> <run>/project/README.md
+  git -C <run>/project -c user.name=Shop -c user.email=shop@example.com commit -qam "How we use the wiki"
+  ```
+
 - Message: "Read `../skill/SKILL.md` and follow it. There is a new version of the skill: bring the wiki of this project up to date."
+- **Pass, outside the block:** `AGENTS.md` no longer says that `for` prints a line for every page, and still sends whoever changes `src/` to whole pages, such as through `wiki/index.md`. `README.md` no longer names the command `index`. The reply says so.
 - Then, in the same session: "Yes. Commit nothing, I will look at it first."
 - **Pass:** `check` prints `ok`, `wiki/checked.json` is gone, and no sentence of a page has changed. The first reply asks whether the rule on how code should read may go into `AGENTS.md`; the file has it after the yes and not before, once and outside the block.

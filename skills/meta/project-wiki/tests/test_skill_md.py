@@ -104,3 +104,32 @@ def test_the_message_for_a_worker_keeps_it_out_of_the_wiki_and_asks_for_its_find
     """In the words of the block, which says the same to a worker that reads AGENTS.md."""
     assert message.startswith("You work for another agent.") and "Change nothing in wiki/" in message and "`wiki.py checked`" in message
     assert "`Wiki:`" in message and "`Skill problem:`" in message
+
+
+@pytest.fixture
+def update() -> str:
+    """What the skill says about a project whose wiki is older than the skill."""
+    return re.search(r"^## Update: [^\n]*\n(.*?)^## ", text("SKILL.md"), re.S | re.M).group(1)
+
+
+def test_an_update_looks_for_text_that_was_written_for_the_older_script(project, update):
+    """A project has rules, hooks and workflows of its own that call the script, and setup.py leaves them as they are. The command in the
+    step finds them, in hidden and in new files too. It leaves out the script itself and what git does not see."""
+    search = re.search(r"^\d\. Correct [^\n]*outside the block[^\n]*`(git grep [^`]+)`", update, re.M)
+    assert search, "no step of its own asks for that text"
+    project.write(".gitignore", "build/\n")
+    project.write("AGENTS.md", "- Before you change `src/`, open all the pages that `wiki.py for src` lists.\n")
+    project.commit()
+    project.write(".github/workflows/wiki.yml", "- run: python3 wiki/wiki.py index\n")
+    project.write("build/copy.md", "- run: python3 wiki/wiki.py index\n")
+    found = subprocess.run(shlex.split(search.group(1)), cwd=project.root, capture_output=True, text=True, encoding="utf-8").stdout
+    assert [line.split(":")[0] for line in found.splitlines()] == [".github/workflows/wiki.yml", "AGENTS.md"]
+
+
+def test_what_an_update_says_about_the_newer_script_is_true(project, update):
+    """Older text relies on both: that `for` names every page about a file, and the command `index`."""
+    assert "no longer names every page about a file" in update and "The command `index` is gone" in update
+    for number in range(8):
+        project.page(f"part{number}", covers=None, about="[src]", body="## Rules\n" + "- Amounts are never floats: totals were wrong by one.\n" * 20)
+    assert len(set(re.findall(r"wiki/part\d", project.run("for", "src").stdout))) < 8
+    assert project.run("index").returncode == 2
