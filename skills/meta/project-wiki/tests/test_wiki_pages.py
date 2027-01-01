@@ -11,7 +11,7 @@ def header(line: str = "covers: [src/pay.ts]", summary: str | None = "Payments")
     return "\n".join(["---", *first, line, "---", ""])
 
 
-TOO_LONG = "at most 600: move one subject, with all its reasons, to a page of its own"
+TOO_LONG = "at most 600. Whoever adds a line also makes room for it: move one subject, with all its reasons, to a page of its own"
 FORMAT = [
     ("## Rules\n- x\n", "no header"),
     ("---\nsummary: Payments\n## Rules\n- x\n", "no header"),  # it never ends

@@ -192,7 +192,8 @@ def _read_body(page: Page) -> None:
         page.problems.append("no heading")
     words = word_count(page.body)
     if words > MAX_WORDS:
-        page.problems.append(f"{words} words, at most {MAX_WORDS}: move one subject, with all its reasons, to a page of its own")
+        page.problems.append(f"{words} words, at most {MAX_WORDS}. Whoever adds a line also makes room for it: move one subject, with all its "
+                             "reasons, to a page of its own")
 
 
 def without_secrets(text: str) -> tuple[str, list[str]]:
