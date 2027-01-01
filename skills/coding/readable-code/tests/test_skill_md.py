@@ -6,6 +6,7 @@ import subprocess
 import textwrap
 
 from conftest import SKILL, places
+from test_on_a_page import with_packages
 
 TEXT = (SKILL / "SKILL.md").read_text(encoding="utf-8")
 EXAMPLE, SENTENCES = (textwrap.dedent(block) for block in re.findall(r"^ *```ts\n(.*?)^ *```", TEXT, re.DOTALL | re.MULTILINE))
@@ -60,6 +61,50 @@ def test_the_script_prints_the_block_that_the_text_shows(project):
     shown = textwrap.dedent(re.search(r"^ *```text\n(.*?)^ *```", TEXT, re.DOTALL | re.MULTILINE).group(1))
     assert shown.count("→") == 11
     assert done.stdout == f"```text\n{shown}```\n"
+
+
+PLANT_LIST = """import { useState } from "react";
+
+type Plant = { name: string; daysDry: number };
+
+export function PlantList({ plants }: { plants: Plant[] }) {
+  const [onlyThirsty, setOnlyThirsty] = useState(false);
+  const shown = plants.filter((plant) => !onlyThirsty || plant.daysDry >= 7);
+
+  return (
+    <section>
+      <label>
+        <input type="checkbox" checked={onlyThirsty} onChange={(event) => setOnlyThirsty(event.target.checked)} />
+        Only thirsty
+      </label>
+      <ul>
+        {shown.map((plant) => (
+          <li key={plant.name}>
+            {plant.name}
+            {plant.daysDry >= 7 && <b>thirsty</b>}
+            <button>Water</button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+"""
+
+
+def test_the_example_of_a_component(project):
+    """The text shows the first of its two sentences."""
+    with_packages(project, "jsdom")
+    [sentences] = re.findall(r"^```tsx\n(.*?)^```", TEXT, re.DOTALL | re.MULTILINE)
+    (project / "src").mkdir()
+    (project / "src/plant-list.tsx").write_text(PLANT_LIST)
+    (project / "sentences.tsx").write_text(sentences)
+    done = subprocess.run(["node", str(SKILL / "scripts/side-by-side.mjs"), "sentences.tsx", "src/plant-list.tsx"], cwd=project, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+
+    shown = re.findall(r"^```text\n(.*?)^```", TEXT, re.DOTALL | re.MULTILINE)[0]
+    assert f"\n\n{shown}\n" in done.stdout, done.stdout + done.stderr
+    assert '→ - Fern thirsty [Water]\n' in done.stdout
+    assert "To look at:" not in done.stdout
 
 
 def test_the_sentences_stand_in_the_request():

@@ -3,6 +3,12 @@
   "private": true,
   "type": "module",
   "devDependencies": {
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "happy-dom": "21.0.4",
+    "jsdom": "31.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "typescript": "5.9.3",
     "typescript-7": "npm:typescript@7.1.2"
   }

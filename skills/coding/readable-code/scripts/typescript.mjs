@@ -25,7 +25,7 @@ function compilersOnThePath() {
   return process.env.PATH.split(delimiter).map((folder) => join(folder, "tsc")).filter(existsSync).map((file) => realpathSync(file));
 }
 
-function fileOf(name, from) {
+export function fileOf(name, from) {
   try {
     return createRequire(from).resolve(name);
   } catch {

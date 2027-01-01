@@ -80,7 +80,7 @@ Two scripts help here. Run them without opening them: they print all that they w
 
 1. Run `node <folder of this skill>/scripts/readable.mjs` in the project. It looks at the lines that changed since the last commit, or at the files that you name, and asks about places that are often longer or harder than their request. Change each one, or leave it when the code is clearer as it is.
 
-2. Put the request beside the code, which is also how you try it. Write `sentences.ts` beside `package.json`: it is no test, and goes again in step 5. It has a row for each sentence about what the code has to do: the sentence as it stands in the request, a piece of the line that does it, or a list of pieces when several lines do, and calls that show it, made as a user of the code makes them. Every line has to be reached by some call, and a limit needs a call on each side. An order, a sum or a text that is put together needs one with things where each part of it matters. A step that changes something needs one that looks at it from outside. A sentence that the calls of another one show already needs none of its own.
+2. Put the request beside the code, which is also how you try it. Write `sentences.ts` beside `package.json`, or `sentences.tsx` for a component (see below): it is no test, and goes again in step 5. It has a row for each sentence about what the code has to do: the sentence as it stands in the request, a piece of the line that does it, or a list of pieces when several lines do, and calls that show it, made as a user of the code makes them. Every line has to be reached by some call, and a limit needs a call on each side. An order, a sum or a text that is put together needs one with things where each part of it matters. A step that changes something needs one that looks at it from outside. A sentence that the calls of another one show already needs none of its own.
 
    A call reads like its sentence. What the sentence counts is what a helper is given (`cancelDaysBefore(7)`), and it ends with what the sentence is about (`park(car).place`). It may be `async`. An error that is thrown is shown as it is.
 
@@ -169,7 +169,33 @@ Two scripts help here. Run them without opening them: they print all that they w
 
 5. Delete `sentences.ts`.
 
-Code that needs more than Node, such as a browser, gets the same block by hand: the line from the finished file (`cat -n`), and what you tried in the way the project runs it.
+### A component
+
+In `sentences.tsx` each call gets an empty page, made with the jsdom or happy-dom of the project. It ends with the part of the page that its sentence is about:
+
+```tsx
+import { fireEvent, render } from "@testing-library/react";
+import { PlantList } from "./src/plant-list.tsx";
+
+const plants = [{ name: "Fern", daysDry: 7 }, { name: "Cactus", daysDry: 6 }];
+const open = () => render(<PlantList plants={plants} />);
+
+export default [
+  ["A plant that had no water for 7 days is thirsty.", "daysDry >= 7 &&", () => open().getByRole("list")],
+  ["`Only thirsty` hides the others.", "!onlyThirsty ||",
+    () => { const page = open(); fireEvent.click(page.getByLabelText("Only thirsty")); return page.getByRole("list"); }],
+];
+```
+
+The block shows what a person reads there. `[Water]` is a button, `Search "fe"` a field with its text, and `[x] Only thirsty` a box that is ticked:
+
+```text
+A plant that had no water for 7 days is thirsty.
+  :19  {plant.daysDry >= 7 && <b>thirsty</b>}
+      open().getByRole("list") → - Fern thirsty [Water] ↵ - Cactus [Water]
+```
+
+Code that needs more than Node and such a page gets the same block by hand: the line from the finished file (`cat -n`), and what you tried in the way the project runs it.
 
 ## To review code
 

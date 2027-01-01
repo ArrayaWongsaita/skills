@@ -18,6 +18,7 @@ import { inspect } from "node:util";
 import { changedLines } from "./changes.mjs";
 import "./import-hooks.mjs";
 import { allNodesIn, childrenOf, holds, isInFunction, lastLineOf, lineOf, nameOf as nameOfFunction } from "./nodes.mjs";
+import { emptyPage, isOnPage, openPage, seenOnPage } from "./page.mjs";
 import { asManyAsFit, asShortAsItCanBe, inFull, inLines, inOneLine, shortened, textOf, widthOfLines } from "./texts.mjs";
 import { parse, stop, ts } from "./typescript.mjs";
 import { beginCall, isWatched, seenIn, watch, watchedPlaces } from "./watch.mjs";
@@ -33,6 +34,8 @@ watch(sources);
 const longTexts = new Set();
 Date.prototype[inspect.custom] = function () { return asShortAsItCanBe(this); };
 
+const isForAPage = /\.[jt]sx$/.test(sentencesFile);
+const hasPage = isForAPage && (await openPage());
 const rows = [];
 for (const { sentence, pieces, calls } of await rowsIn(sentencesFile)) {
   const tried = [];
@@ -40,10 +43,12 @@ for (const { sentence, pieces, calls } of await rowsIn(sentencesFile)) {
     const one = { steps, call: inLines(steps) };
     beginCall(one);
     tried.push(Object.assign(one, await outcomeOf(steps, run)));
+    if (hasPage) await emptyPage();
   }
   rows.push({ sentence, code: pieces.map((piece) => ({ piece, places: placesOf(piece, tried) })), tried });
 }
 const allTried = rows.flatMap(({ tried }) => tried);
+if (allTried.some(({ breaks }) => /^ReferenceError: (document|window) is not defined/.test(breaks))) stop(whatItNeeds());
 
 const sentences = withWhatStandsBelow(rows);
 const used = usedByCalls();
@@ -88,7 +93,7 @@ function sourceOf(file) {
 
 async function rowsIn(file) {
   const rows = await import(pathToFileURL(resolve(file)).href).then((module) => module.default).catch((error) => {
-    stop(`${file} cannot run: ${error.message}\nWhen the code needs more than Node, such as a browser, write the block by hand.`);
+    stop(`${file} cannot run: ${error.message}\n${whatItNeeds()}`);
   });
   if (!Array.isArray(rows) || !rows.every(Array.isArray)) stop(`${file} has no rows, one for each sentence: export default [["The sentence.", "a piece of its line", () => cancel(1)]];`);
 
@@ -99,6 +104,12 @@ async function rowsIn(file) {
     const written = writtenIn(inFile.length === rows.length ? inFile[index] : undefined, calls);
     return { sentence, pieces, calls: calls.map((run, position) => ({ run, steps: stepsOf(written[position]) })) };
   });
+}
+
+function whatItNeeds() {
+  const byHand = "When the code needs more than Node and a page, write the block by hand, with what you tried in the way the project runs it.";
+  if (!isForAPage) return `A component gets a page when this file is called sentences.tsx. ${byHand}`;
+  return hasPage ? byHand : `A component needs jsdom or happy-dom among the packages of the project, which make its page. ${byHand}`;
 }
 
 /** The calls as they stand in the row, or as Node sees them when the file computes its rows. */
@@ -213,7 +224,9 @@ async function outcomeOf(steps, run) {
     for (const one of things.length > 1 ? await Promise.all(value) : [value]) gave.push(await shown(one));
     return { things, gave };
   } catch (error) {
-    return { things: [last], gave: [error?.message ?? String(error)], isThrown: true, breaks: error instanceof TypeError || error instanceof ReferenceError ? String(error) : undefined };
+    const notOnThePage = error?.name === "TestingLibraryElementError" ? error.message.split("\n")[0].replace(/ This could be because .*/, "") : undefined;
+    const isBroken = error instanceof TypeError || error instanceof ReferenceError;
+    return { things: [last], gave: [notOnThePage ?? error?.message ?? String(error)], isThrown: true, breaks: isBroken ? String(error) : notOnThePage };
   }
 }
 
@@ -227,6 +240,7 @@ function thingsIn(last) {
 /** How it looks right after the call, because the next one can change it. A text gets its form where it is printed. */
 async function shown(value) {
   if (value instanceof Response) return shownResponse(value);
+  if (isOnPage(value)) return seenOnPage(value);
   return value === undefined || typeof value === "string" ? value : inFull(value);
 }
 
