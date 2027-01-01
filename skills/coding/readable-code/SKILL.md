@@ -160,10 +160,10 @@ Two scripts help here. Run them without opening them: they print all that they w
 
 4. End your reply with the whole block, copied as it was printed: the reviewer ticks it off. Above it, say what a helper does that it shows only as `{ … }`. Below it stands this list:
 
-   Not in the request:
-   - A student can book the same course twice, and has two places then.
+   The request leaves open:
+   - Can a student book the same course twice? Now they can, and have two places then.
 
-   It has at most five cases that the request leaves open, each with what the code does then, the one that costs most first.
+   It has at most three questions to the person who wrote the request, each with what the code does now, the one that costs most first.
 
    For a pull request, write the description with this list at its end, and let the script put the block below it, with a box to tick for each sentence: `node <folder of this skill>/scripts/side-by-side.mjs --pull-request sentences.ts src/office.ts >> description.md`.
 
