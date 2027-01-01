@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -7,12 +8,14 @@ from pathlib import Path
 import pytest
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
+GIT = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "Ann", "GIT_AUTHOR_EMAIL": "ann@example.com",
+       "GIT_COMMITTER_NAME": "Ann", "GIT_COMMITTER_EMAIL": "ann@example.com"}  # and not the settings of whoever runs the tests
 sys.path.insert(0, str(SKILL_DIR / "scripts"))
 sys.path.insert(0, str(SKILL_DIR / "template"))
 
 
 class Project:
-    """A made-up project without git: one source file, and a wiki that holds only its script."""
+    """A made-up project: one source file, and a wiki that holds only its script. It has no git before `commit` is called."""
 
     def __init__(self, root: Path):
         self.root = root
@@ -38,7 +41,19 @@ class Project:
         """Run the project's own copy of the script, by its path from `cwd`, the way an agent does."""
         folder = self.root / cwd
         return subprocess.run([python, os.path.relpath(self.root / script, folder), *args], cwd=folder, capture_output=True,
-                              text=True, encoding="utf-8", env={**os.environ, **(env or {})})
+                              text=True, encoding="utf-8", env={**os.environ, **GIT, **(env or {})})
+
+    def git(self, *args: str, cwd: Path | None = None) -> str:
+        return subprocess.run(["git", *args], cwd=cwd or self.root, check=True, capture_output=True, text=True, encoding="utf-8",
+                              env={**os.environ, **GIT}).stdout
+
+    def commit(self, message: str = "Work") -> str:
+        """Commit everything, in a new repository when there is none; the short name of the commit."""
+        if not (self.root / ".git").exists():
+            self.git("init", "-q", "-b", "main")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+        return self.git("rev-parse", "--short", "HEAD").strip()
 
 
 @pytest.fixture
@@ -48,6 +63,11 @@ def project(tmp_path) -> Project:
     return Project(root)
 
 
-def lines(result: subprocess.CompletedProcess, kind: str) -> list[str]:
-    """The printed lines of one kind of problem."""
-    return [line for line in result.stdout.splitlines() if line.startswith(f"{kind}  ")]
+def lines(result: subprocess.CompletedProcess, kind: str = "[a-z]+") -> list[str]:
+    """The printed lines that name a problem: those of one kind, or all."""
+    return [line for line in result.stdout.splitlines() if re.match(f"{kind}  wiki/", line)]
+
+
+def heads(result: subprocess.CompletedProcess) -> list[str]:
+    """The lines of `for` that start a page."""
+    return [line for line in result.stdout.splitlines() if line.startswith("wiki/")]

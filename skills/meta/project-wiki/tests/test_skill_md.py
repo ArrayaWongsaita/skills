@@ -1,5 +1,6 @@
 import json
 import re
+import shlex
 import subprocess
 import sys
 
@@ -9,7 +10,6 @@ import wiki
 from conftest import SKILL_DIR
 
 REFERENCES = ("references/start.md", "references/pages.md")
-KINDS = ("recheck", "gone", "old", "link", "format", "index", "secret")
 
 
 def text(name: str) -> str:
@@ -44,14 +44,9 @@ def test_every_script_command_and_flag_in_the_texts_exists(everything):
     assert set(re.findall(r"<skill>/(scripts/[\w.]+)", everything)) == {"scripts/setup.py"}
     known = set(re.findall(r"wiki\.py ([a-z]+)", usage("template/wiki.py")))
     named = set(re.findall(r"wiki\.py ([a-z]+)", everything))
-    assert {"for", "check", "checked", "index"} == known and named <= known
+    assert {"for", "check", "checked"} == known and named <= known
     flags = set(re.findall(r"`(--[a-z-]+)", everything))
     assert flags == {"--name", "--local"} and all(flag in usage("scripts/setup.py") for flag in flags)
-
-
-def test_every_kind_of_problem_has_a_line_in_the_skill():
-    rows = re.findall(r"^\| `([a-z]+)` \|", text("SKILL.md"), re.M)
-    assert sorted(rows) == sorted(KINDS)
 
 
 def test_the_limits_in_the_texts_are_those_of_the_script(everything):
@@ -77,6 +72,18 @@ def test_every_field_of_the_report_is_explained(tmp_path):
     assert {"`by`", "`add`", "`to`"} <= set(re.findall(r"`\w+`", rows["`hidden_from_claude`"]))
 
 
+def test_the_user_is_offered_a_rule_on_how_code_is_written():
+    """In the words that were tried, when a wiki starts and when an older one is brought up to date. It stands outside the block: there
+    a project can change it, and no later run of setup.py brings it back."""
+    rule = "Write code that is short, easy to read, and says what it means."
+    sort, show = re.search(r"^## 2\. Sort\n(.*?)^## 3\. [^\n]*\n(.*?)^## 4\. ", text("references/start.md"), re.S | re.M).groups()
+    assert f"`{rule}`" in sort
+    assert f"- {rule}\n" in re.search(r"^AGENTS\.md, for every task\n((?:- .*\n)+)", show, re.M).group(1)
+    update = re.search(r"^## Update: [^\n]*\n(.*?)^## ", text("SKILL.md"), re.S | re.M).group(1)
+    assert re.search(rf"^\d\. .*outside the block.*`{re.escape(rule)}`", update, re.M)
+    assert rule not in text("template/agents-block.md")
+
+
 @pytest.fixture
 def message() -> str:
     """What the skill tells the main agent to send to a worker."""
@@ -89,7 +96,8 @@ def test_the_message_for_a_worker_holds_what_the_script_printed(project, message
     project.write("wiki/payment.md", re.search(r"^```markdown\n(---\n.*?)^```$", text("references/pages.md"), re.S | re.M).group(1))
     project.run("checked", "payment")
     project.write("src/payment/webhook.ts", "y\n")
-    assert project.run("for", "src/payment/webhook.ts").stdout in message
+    asked = re.search(r'wiki\.py for ("[^"<]+" [^`<]+)`', text("SKILL.md")).group(1)
+    assert project.run("for", *shlex.split(asked)).stdout in message
 
 
 def test_the_message_for_a_worker_keeps_it_out_of_the_wiki_and_asks_for_its_finds(message):

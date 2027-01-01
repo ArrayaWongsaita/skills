@@ -1,0 +1,32 @@
+=== app/pickup/pickup.py
+"""A customer takes a parcel out."""
+from datetime import datetime
+
+from app.billing.charges import charge
+from app.lockers.doors import open_door
+from app.parcels.parcel import Parcel
+from app.pickup.codes import is_valid
+from app.pickup.overdue import days_overdue
+from app.shared.store import store
+
+STORAGE_FEE = 1000  # satang for each day
+
+
+class WrongCode(Exception):
+    pass
+
+
+def pick_up(digits: str, now: datetime) -> Parcel:
+    code = store.codes.get(digits)
+    if code is None or not is_valid(code, now):
+        raise WrongCode(digits)
+    parcel = store.parcels.get(code.parcel_id)
+    if parcel.picked_up_at is not None:
+        raise WrongCode(digits)
+    days = days_overdue(parcel, now)
+    open_door(parcel.locker_id)
+    parcel.picked_up_at = now
+    store.lockers.get(parcel.locker_id).parcel_id = None
+    if days:
+        charge(parcel.customer_id, days * STORAGE_FEE, f"storage, {days} days", now)
+    return parcel

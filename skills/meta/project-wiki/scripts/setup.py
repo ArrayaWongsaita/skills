@@ -5,12 +5,14 @@
 
 It writes `<name>/wiki.py`, always as the skill's copy, and a block in the project's AGENTS.md. It never changes text
 outside the block, and never touches a page. A later run finds the wiki by its files, so --name is for the first run.
+`<name>/.gitattributes` gets two lines: git joins both sides of a merge in index.md, which wiki.py writes, and GitHub folds
+the files in checked/. What an older version kept in `<name>/checked.json` moves to `<name>/checked/`.
 
 --local keeps the wiki on this computer: `<name>/.gitignore` hides that whole folder from git. An AGENTS.md that git does
 not track is hidden too, by a line in the repository's `info/exclude`. When git would show the change to AGENTS.md all the
 same, the block is left out. A wiki with that .gitignore stays local on every later run.
 
-The report is JSON on stdout: the files `created`, `updated` and `unchanged`; `local`; `excluded`, the line in
+The report is JSON on stdout: the files `created`, `updated`, `unchanged` and `removed`; `local`; `excluded`, the line in
 `info/exclude`; `block_left_out`; `hidden_from_claude`, the file `by` which Claude Code does not read AGENTS.md, with the
 line to `add` and the file `to` which it goes.
 Exit codes: 0 done, 1 refused before anything was written, or stopped by the system (stderr says why), 2 wrong use.
@@ -26,11 +28,18 @@ import sys
 from pathlib import Path
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "template"
+sys.path.insert(0, str(TEMPLATE))
+sys.dont_write_bytecode = True  # nothing new beside the template
+import wiki  # noqa: E402
+
 MARKS = {"wiki.py": "Written by the project-wiki skill", "index.md": "One line per page, written by `wiki.py`"}  # a wiki of ours
 BEGIN, END = "<!-- BEGIN:project-wiki", "<!-- END:project-wiki -->"
 AGENTS = "AGENTS.md"
 CLAUDE_FILES = ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md")
 HIDE_ALL = b"*\n"  # the .gitignore of a local wiki; npm reads it too
+FOR_GIT = ("index.md merge=union",  # git keeps the lines of both sides, and wiki.py sorts them out
+           "checked/* linguist-generated")  # GitHub folds these files in a pull request
+OLD_RECORDS = "checked.json"  # {page: {covered path: fingerprint}}, before 2027
 
 
 class Refused(Exception):
@@ -72,6 +81,23 @@ def with_block(path: Path, name: str) -> bytes:
     return put_block(text, block).encode("utf-8")
 
 
+def with_lines_for_git(path: Path) -> bytes:
+    """What the wiki's .gitattributes holds after the run: its own lines, and those of FOR_GIT that it does not have yet."""
+    text = path.read_bytes() if path.is_file() else b""
+    missing = [line.encode() + b"\n" for line in FOR_GIT if line.encode() not in text.splitlines()]
+    return text + (b"\n" if missing and text and not text.endswith(b"\n") else b"") + b"".join(missing)
+
+
+def old_records(path: Path) -> dict[str, dict[str, str]]:
+    """What an older version knew: the fingerprints with which each page was compared."""
+    try:
+        known = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        return {page: {str(covered): str(print_) for covered, print_ in prints.items()} for page, prints in known.items()}
+    except (ValueError, AttributeError):
+        raise Refused(f"{path.parent.name}/{path.name} cannot be read: solve the merge conflict in it, or delete it and compare every "
+                      "page again") from None
+
+
 def hidden_from_claude(project: Path, home: Path) -> dict | None:
     """The file that keeps Claude Code from reading the project's AGENTS.md, and the line that mends it. None when there is
     none, or when a file it does read imports AGENTS.md. An import is read from the folder of the file it is in."""
@@ -105,7 +131,7 @@ def wiki_name(project: Path, wanted: str | None) -> str:
     if ours:
         raise Refused(f"the wiki of this project is in {ours[0]}/. To give it another name, rename that folder first")
     folder = project / name
-    if os.path.lexists(folder) and not (folder.is_dir() and {path.name for path in folder.iterdir()} <= {".gitignore"}):
+    if os.path.lexists(folder) and not (folder.is_dir() and {path.name for path in folder.iterdir()} <= {".gitignore", ".gitattributes"}):
         raise Refused(f"{name} is there already and is not a wiki of this skill: choose another name with --name")
     return name
 
@@ -165,6 +191,7 @@ def set_up(project: Path, wanted: str | None, local: bool) -> dict:
         raise Refused(f"git tracks files in {name}/, so the wiki cannot stay on this computer only. Take them out of git first, "
                       f"or share the wiki: without --local, and without {name}/.gitignore")
 
+    known = old_records(project / name / OLD_RECORDS)
     left_out, excluded = place is not None and is_tracked(project), []
     agents_text = b"" if left_out else with_block(project / AGENTS, name)
     if place is not None and not left_out:
@@ -172,11 +199,11 @@ def set_up(project: Path, wanted: str | None, local: bool) -> dict:
         left_out = excluded is None
 
     # In this order, so that a run that is stopped leaves neither a visible page nor a block without its script.
-    files = {f"{name}/.gitignore": HIDE_ALL} if local else {}
+    files = {f"{name}/.gitignore": HIDE_ALL} if local else {f"{name}/.gitattributes": with_lines_for_git(project / name / ".gitattributes")}
     files[f"{name}/wiki.py"] = (TEMPLATE / "wiki.py").read_bytes()
     if not left_out:
         files[AGENTS] = agents_text
-    report = {"created": [], "updated": [], "unchanged": []}
+    report = {"created": [], "updated": [], "unchanged": [], "removed": []}
     for file, content in files.items():
         path = project / file
         before = path.read_bytes() if path.is_file() else None
@@ -184,6 +211,12 @@ def set_up(project: Path, wanted: str | None, local: bool) -> dict:
         if before != content:
             path.parent.mkdir(exist_ok=True)
             path.write_bytes(content)
+    for page, prints in known.items():
+        if wiki.PAGE_NAME.fullmatch(page) and (project / name / f"{page}.md").is_file():
+            wiki.write_record(project / name, page, prints, beside=True)  # a branch that is merged late brings older ones
+    if (project / name / OLD_RECORDS).is_file():
+        (project / name / OLD_RECORDS).unlink()
+        report["removed"].append(f"{name}/{OLD_RECORDS}")
     return {**{kind: sorted(names) for kind, names in report.items()}, "local": local, "excluded": excluded or [],
             "block_left_out": left_out, "hidden_from_claude": None if left_out else hidden_from_claude(project, Path.home())}
 

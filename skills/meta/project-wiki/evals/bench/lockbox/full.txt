@@ -1,0 +1,32 @@
+=== wiki/reports.md
+---
+summary: Numbers for the site managers and the owner, and the files with them
+covers: [app/reports/daily.py, app/reports/kpis.py]
+about: [app/reports]
+---
+## Rules
+- A report shows numbers and no opinion: no "good" or "bad", no colours. The managers are paid by them and argue about each word.
+- The numbers of a site never go to the manager of another one. Two of them compete for the same bonus, and one had the other's numbers on the wall.
+- The columns of the accountant's file stay in the order of 2024, with the date first and the amount third. His program knows them by their place and not by their name.
+- A file holds one month at most. The owner's mail server refuses more than 10 MB, and nobody hears of it.
+## Decisions
+- Each number is counted anew when somebody asks. Dropped: a table with sums for each night, which was wrong after each correction.
+- `hours_until_pickup` is a mean, so one parcel that waited for two weeks spoils a whole month. The owner knows that and wants it: it shows him that something is stuck.
+- A share is rounded to whole percents. With one decimal the managers talked about a tenth of a point in each meeting.
+- Free lockers are one number over all sizes, because the managers want to see it at a glance. Dropped: a number for each size, after two managers had added them up wrongly in the same week.
+- Files are CSV and no workbook: the accountant's program is from 2009 and reads nothing else. Dropped: a workbook with a sheet for each site, which the managers wanted and opened once.
+- A file is made when somebody asks for it, and is not kept. Dropped: a folder with the file of each month, because after a correction in May nobody knew which of three files was right.
+- The times in a file are those of Bangkok, without a zone. The managers compare them with their watch, and the first version, in UTC, brought forty calls in a week.
+## Pitfalls
+- A broken locker is not free and not in use. The two numbers do not add up to all lockers, and each new manager reports that as a bug.
+- Parcels of the test site `lab` count like all others. Leave that site out by hand.
+- A parcel that was fetched by mistake and put back does not count as waiting. The sum over all sites is therefore lower than what lies in the lockers, and the owner has asked about it twice.
+- Around Songkran and New Year hardly anybody fetches a parcel. The numbers of these weeks say nothing about a site, and the bonus leaves them out.
+- The accountant's program stops at the first empty line and reports success. A site without parcels therefore gets no line at all, not an empty one.
+- A name with a comma in it needs quotes in a file. For two months the amounts of one shop stood in the wrong column, and nobody saw it.
+- The managers' phones show a file of more than 500 lines as empty. They get their own site only.
+- Excel takes an id such as `3E5` for a number and saves it as 300000. So each id in a file begins with a letter.
+## Facts
+- The managers read the numbers on a phone at about 07:30 (survey, January 2026).
+- The bonus is a tenth of a manager's pay. It depends on two numbers, the hours until pickup and the share of free lockers (contract, 2025).
+- The accountant gets his files on the third working day of a month, and the shops get their bills on the fifth (his mail of March 2025).

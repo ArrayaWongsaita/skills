@@ -1,0 +1,1217 @@
+=== wiki/alerts.md
+---
+summary: Alerts for the on-call person: what fires them, after how long, and how they are grouped
+covers: [app/monitoring/alerts.py]
+about: [app/monitoring, app/lockers]
+---
+## Rules
+- Every alert goes to a named person on call, and an alert with nobody to read it is switched off rather than left to pile up.
+- An alert that repeats for the same locker within 30 minutes is sent once, with a count.
+## Decisions
+- A locker counts as out of order only after 30 minutes of faults, since a jam that frees itself within a minute is normal.
+- A door left open for over 60 seconds alerts the site's technician, not the on-call person. Dropped: a night page for it, which woke the on-call person for doors a courier had not closed.
+## Pitfalls
+- After a power cut, alerts from every site arrive together within a minute; forty alerts from one site in one minute are one event, so the power log is read first.
+- A keypad that repeats a key raises one alert per press, so alerts are grouped by site and not by key.
+## Facts
+- The on-call person changes once a week, and an alert reached the phone in 20 seconds on average (on-call log, 2026).
+=== wiki/app-reviews.md
+---
+summary: App store reviews: when we ask for one, and who answers
+covers: [app/notify/review_prompt.py]
+about: [app/notify, app/support]
+---
+## Rules
+- A review is answered by a person in the marketing team within 2 working days, never by a bot.
+- A review that names a customer, a courier or a parcel is passed to support, and the answer never repeats the name.
+## Decisions
+- We ask for a review only after a parcel was fetched without a complaint, and only once per phone per year. Dropped: asking at the first start, when 1 star in 3 came from people who had not yet used the app.
+- Reviews are read in Thai and English. Other languages are translated by the team once a week.
+## Pitfalls
+- Reviews about a "missing button" are almost always from version 3.2. The answer tells the customer to update, and the store then shows the new version to the phone.
+- A review that the store removes for a phone number is still copied to the team's file, so the file is cut each month.
+## Facts
+- The average rating in May 2026 was 4.1 of 5 across both stores, from 2,300 ratings (store statistics, May 2026).
+=== wiki/backups.md
+---
+summary: Database backups: when they run, how long they live, and the monthly restore test
+covers: [app/shared/backup.py]
+about: [app/shared, app/store]
+---
+## Rules
+- A backup that was never restored does not count; a restore is tried on a copy every month, and the result is written in the operations log.
+- A restore never runs on the live database; it always goes to a copy with a new name.
+## Decisions
+- Backups are kept 35 days for each night and 12 months for the first night of each month. Dropped: hourly backups, since each one took 11 minutes to write at the busy hour.
+- Invoices are not restored from backups; they are kept in their own archive for the ten years the law asks.
+## Pitfalls
+- A restore brings back codes that were used after 04:30 as unused, so the pickup record for that night is checked before any customer is told anything.
+- After a restore, messages older than the restore point can be sent a second time, so the messages table is checked too.
+## Facts
+- A restore of the whole database takes about 40 minutes (restore test of March 2026).
+=== wiki/big-parcels.md
+---
+summary: Parcels too big for an L locker, and the desk where they wait
+covers: [app/couriers/oversize.py]
+about: [app/couriers, app/pickup, app/parcels]
+---
+## Rules
+- A parcel bigger than an L locker, or heavier than 30 kg, goes to the desk at the site. It never goes into a locker or into a van cabin.
+- The desk keeps a parcel for the same three free days as a locker. The overdue rule applies to it as well.
+- The customer gets the code for the desk, and the desk hands the parcel over only when the customer shows that code.
+## Decisions
+- A desk and not an extra big locker. The XL locker was dropped, so a big parcel waits at a desk with a staff member who signs it out.
+## Pitfalls
+- The desk opens at 10:00 and closes at 20:00, but the working day starts at 04:00. A big parcel that arrives at 05:00 waits without staff until 10:00.
+## Facts
+- 1.5% of parcels go to the desk, most of them bicycle parts and mattress toppers (operations team, May 2026).
+=== wiki/break-rules.md
+---
+summary: Rest breaks and weekly hours for couriers, as the law sets them
+covers: [app/couriers/hours.py]
+about: [app/couriers, app/couriers/shifts.py]
+---
+## Rules
+- After 5 hours of work a courier takes a rest of at least one hour. The app does not show the next stop until the rest has been logged.
+- A courier works at most 48 hours in a week. The app warns at 44 hours and does not block the courier at that point.
+## Decisions
+- A rest is counted from the logged break and not from the clock. Dropped: an automatic break at noon, because couriers were on the road during it.
+- The app does not block a courier who comes back late from a break. Only the hours are changed in the payroll file.
+## Pitfalls
+- A rest is counted in whole minutes. 59 minutes is not a rest, and the courier sees a stop he cannot open until the minute is up.
+## Facts
+- Couriers spend an average of 7 hours 40 minutes on the road in a shift (operations team, February 2026).
+=== wiki/card.md
+---
+summary: Card payments: tokens, one charge at a time, and what a declined card means
+covers: [app/payments/card.py, app/payments/tokens.py]
+about: [app/payments, app/billing]
+---
+## Rules
+- We never store a card number, not even its last four digits. The card company keeps the number and gives us a token, which stops working when the customer removes the card.
+- Each charge is one card payment with the charge id as the reference. A sum of several parcels is never sent as one payment.
+## Decisions
+- Several parcels of one customer are charged one by one. A payment of six parcels together was declined more often, and one declined sum then blocked all six.
+- Shops do not save a card. They pay by transfer or by contract, so the app has no card form for them.
+## Pitfalls
+- A card is declined at night for reasons the bank does not tell us. The customer sees "declined", and we can only pass on the card company's code.
+- The sandbox of the card company resets every Monday at 02:00, so a test payment from Sunday evening is gone by morning.
+## Facts
+- 6% of card attempts are declined, most of them for insufficient funds (payment report, April 2026).
+=== wiki/cash.md
+---
+summary: Cash at the counter: what may be taken, and how each note is written down
+covers: [app/payments/cash.py]
+about: [app/payments, app/admin]
+---
+## Rules
+- Cash is taken only at a counter with a staff member on shift. A locker never takes coins or notes.
+- Each cash payment is written as a receipt in the same minute. No sum is typed in later from memory.
+## Decisions
+- A cash payment is limited to 1,000 baht. The note checker at the counters is set for 100 and 500 baht notes only, and a bigger payment is asked to be paid by card or transfer.
+- Change is given from the drawer only. The money of the next customer is never used for it.
+## Pitfalls
+- When the net is down, the receipt is written by hand in the blue book. The book's number goes into the notes field, or the morning count cannot match it.
+- A receipt printer out of paper gives no receipt at the counter. The customer then gets it by SMS, and the staff must check that it was sent.
+## Facts
+- Cash is 3% of all payments, and 11% of the payments at the stations (payments report, April 2026).
+=== wiki/changes.md
+---
+summary: Changing a price: notice to shops, the day it takes effect, and charges already written
+covers: [app/billing/changes.py]
+about: [app/billing, app/customers]
+---
+## Rules
+- A price change is announced to the shops 30 days ahead, by e-mail to the address in the contract. It never applies to a charge already written.
+- A price change never takes effect on the last day of a month. It takes effect at 04:00 Bangkok time on the first day of the next month.
+## Decisions
+- A flat contract keeps its price until the contract ends. The change applies only to new contracts and to the normal charges.
+- Dropped: a rise for overdue parcels, which was proposed to cover the cost of the extra days. The overdue rule has no price in it.
+## Pitfalls
+- The bounce list for notice e-mails was 9% of the addresses in 2025, so every bounce is called by phone.
+- A change on 31 December gave two prices in one month of the accountant's file, and the accountant had to split the file by hand.
+## Facts
+- Prices changed on 1 January 2025 and on 1 January 2026. The 2026 change raised the S size by 5 baht.
+=== wiki/chargebacks.md
+---
+summary: Disputes: when a customer says a card payment was not theirs
+covers: [app/payments/chargebacks.py]
+about: [app/payments, app/billing]
+---
+## Rules
+- A dispute is answered within the card company's 14 days, with the pickup log that shows the time and the code. A guess is never sent.
+- We do not refund a charge while its dispute is open. The card company decides, and a refund on top of its decision is a loss.
+## Decisions
+- We send the card company the pickup log and not the customer's phone number, as the privacy rule says.
+- Dropped: refunding every dispute to keep customers calm. Disputes were 1 in 300 charges, and the card company takes a fee of 500 baht for each one.
+## Pitfalls
+- A customer disputes a parcel that a friend fetched with the code. The log then shows that the code was used, and that is the right evidence.
+- A refund given before a dispute comes in is taken back by the card company. The refund and the dispute are matched by the charge id.
+## Facts
+- 0.2% of card charges were disputed in 2025, and we won 7 of 10 (accounts, 2026).
+=== wiki/closing.md
+---
+summary: Closing a shop account: what is kept, what is removed, and what happens to the deposit
+covers: [app/accounts/closing.py]
+about: [app/accounts, app/customers, app/payments]
+---
+## Rules
+- A closed shop keeps its invoices, charges and contract for ten years. Its logins are removed on the same day.
+- A shop cannot be closed while it owes money. The debt is moved to the debt list first.
+## Decisions
+- Closing is a date and not a delete, the same as for a courier who leaves.
+- Dropped: a closing that removes the shop's parcels from the reports, since the owner needs them for the year.
+## Pitfalls
+- A shop that closes in the middle of a month gets its last invoice at the end of the next month, once the accountant has the lines.
+- A shop that comes back with the same phone number is the old customer row, but the old contract is not revived. A new contract is signed.
+## Facts
+- 4 shops closed in 2025, and 2 of them came back within a year (sales, March 2026).
+=== wiki/commissioning.md
+---
+summary: Putting a new or moved site into service, step by step, and what counts as done
+covers: [app/sites/commission.py]
+about: [app/sites, app/lockers, app/parcels]
+---
+## Rules
+- A site goes live only after a test parcel has gone into and out of every locker, and each step is recorded with its locker id.
+- A test parcel is never deleted; it stays in the list with the reason `commission`.
+## Decisions
+- One technician and one day for six lockers. Dropped: a second person on site, which doubled the cost and found no more faults.
+- Each door, keypad and sensor is tested by hand before the first code is issued. Dropped: a test by command only, since a sensor once said "closed" with the door open.
+## Pitfalls
+- A locker painted with the wrong number gets the wrong id in the program; check the number on each door against the list before the first test.
+- A gateway SIM with less than 1 GB left on its plan can fail within a month, so the plan is checked before go-live.
+## Facts
+- Commissioning takes about one hour of work per locker (operations, 2026).
+=== wiki/config.md
+---
+summary: Settings and secrets: where they come from, and how a change reaches the three servers
+covers: [app/shared/config.py]
+about: [app/shared, app/lockers]
+---
+## Rules
+- No secret is in the code or in the repository; passwords and keys come from each server's environment.
+- A secret is changed on the gateway or the outside service first, then here, and the old value stays valid for one day.
+## Decisions
+- Settings are read once at start, and a change needs a restart, done one server at a time so one is always up. Dropped: reloading settings on the fly, which had two servers on different values for an hour.
+- The gateway password changes every 90 days, by a script the operations team runs.
+## Pitfalls
+- A trailing space in the environment file becomes part of the value, and the gateway login fails with no error in our log, only "auth failed" on the gateway's side.
+- A setting added to one server is missing on the other two until their restart.
+## Facts
+- The three servers stand in one rented rack in Bangkok (infrastructure note, 2026).
+=== wiki/consent.md
+---
+summary: Consent for marketing messages, what is stored and when it is asked
+covers: [app/customers/consent.py]
+about: [app/customers, app/notify]
+---
+## Rules
+- A marketing message needs a consent record with a time and the text the customer saw. Without one, nothing is sent.
+- Consent is never taken from a parcel order, however often a shop has sent parcels to the customer.
+## Decisions
+- Consent is asked once in the app, on its own screen and not inside the terms. Dropped: a tick box in the terms, which the lawyers said does not count.
+- Withdrawing is a new record and never an edit, so the last record decides.
+## Pitfalls
+- Customers who agreed in 2023 under the old wording are asked again. Their old records stay but are not used.
+- Consent is tied to the phone number. A number that changes owner has no consent, and the new owner is asked on the first start of the app.
+## Facts
+- About 1 in 5 customers gave consent when asked in the app (app statistics, April 2026).
+=== wiki/contracts.md
+---
+summary: Business contracts: the flat monthly price, the term, and what ends it
+covers: [app/billing/contracts.py]
+about: [app/billing, app/customers]
+---
+## Rules
+- A business contract has a start date, an end date and one flat price per month. No clause in it prices a single parcel.
+- A contract is signed on paper by the shop and by the owner. The code keeps the id of the scanned copy, never the scan itself.
+## Decisions
+- A term is 12 months and renews itself, unless the shop writes 60 days before the end. Dropped: 3-year terms, which no shop signed.
+- The flat price does not change with the number of parcels. Dropped: a price per parcel above a number of parcels, which would charge a shop for single parcels.
+- Dropped: a 2-month trial at a lower price, because the parcels of the trial months cost the same to carry.
+## Pitfalls
+- A contract that starts on 31 January gets its first flat charge for February. The count of months starts with the first full month.
+- A shop that asks for a lower price by phone is not changed in the code. Only a signed amendment changes it, after a phone call led one shop to pay two prices in one year.
+## Facts
+- 61 business customers have a contract, and the longest one runs until 2029 (contract list, May 2026).
+=== wiki/counter.md
+---
+summary: Refunds at the counter: when a customer stands at the site and asks for money back
+covers: [app/payments/counter.py]
+about: [app/payments, app/billing]
+---
+## Rules
+- A counter refund is a refund of the whole charge, typed under a manager's login. A staff member on shift cannot press it.
+- The money goes back to the card or by transfer, never from the cash drawer, even for a charge paid in cash.
+## Decisions
+- Dropped: a counter refund in cash, after a drawer was 300 baht short on the day of a refund.
+- The refund asks the customer for a bank account for transfers, and the account is checked by a manager at the counter. It is not typed by the customer alone.
+## Pitfalls
+- A counter refund does not cancel the code. The customer can still type it at the keypad until the locker's 7 days are over, so support asks the manager to say so at the counter.
+- The parcel stays in the locker after a counter refund. A technician or the courier takes it out; the refund does not move it.
+## Facts
+- 9 of the 40 refunds in April 2026 were made at a counter (support, April 2026).
+=== wiki/courier-certification.md
+---
+summary: The test that a courier passes before getting a route
+covers: [app/training/certify.py]
+about: [app/training, app/couriers]
+---
+## Rules
+- A courier gets a route only after passing the test, with 16 correct answers out of 20.
+- The dangerous goods part must be passed in full. A courier who fails it gets no route with batteries.
+## Decisions
+- The certificate is kept as a date and not as a yes or no, so that it runs out after 12 months. Dropped: a permanent flag, since the rules on dangerous goods changed twice.
+## Pitfalls
+- A certificate that runs out during a shift does not stop the shift. The app warns 30 days before the date, and the office renews it, since the courier cannot do it himself.
+## Facts
+- About 1 in 8 candidates fails the first test (training office, 2026).
+=== wiki/courier-pay.md
+---
+summary: How couriers are paid per stop, and where the working day cuts the pay
+covers: [app/couriers/pay.py]
+about: [app/couriers, app/billing]
+---
+## Rules
+- A courier is paid per stop and not per parcel. A stop with 12 parcels is one stop.
+- No pay is worked out for scans that are still offline. They wait until the queue has been synced.
+## Decisions
+- The same amount for each stop, whatever its size. Dropped: pay per parcel, because couriers then took the S parcels first and left the L ones for last.
+- A night stop pays 20% more than a day stop, since the night routes are longer.
+## Pitfalls
+- A stop done at 03:58 is paid in the day that ends at 04:00, and one at 04:02 in the next. The payroll file must use the working day of [time](time.md).
+## Facts
+- A day stop pays 11 baht and a night stop 13 baht (payroll office, 2026).
+=== wiki/courier-training.md
+---
+summary: Training for new couriers: how long it runs, where, and who rides along
+covers: [app/training/course.py]
+about: [app/training, app/couriers]
+---
+## Rules
+- A new courier drives no route alone before the third training day. The trainer rides in the van.
+- Training runs on the lab site only. Lab parcels are marked so the reports can leave them out.
+## Decisions
+- Three days and not two. In a 2025 trial, couriers from the two-day course made 23% more wrong-locker scans in their first week.
+- The course is in Thai. The slides in English are kept for the office only.
+## Pitfalls
+- The lab printer runs out of paper on the second day of each week. The trainer carries a spare roll, since a trainee who cannot print a label learns nothing that day.
+## Facts
+- 412 couriers were trained in 2025, and 37 of them left within the first month (operations team, January 2026).
+=== wiki/credit.md
+---
+summary: Credit for shops: how much they may owe before we stop accepting their parcels
+covers: [app/accounts/credit.py]
+about: [app/accounts, app/billing]
+---
+## Rules
+- The program never stops a shop's parcels by itself. A manager writes the stop, and the stop is listed in the report to the owner.
+- The deposit is taken off the debt before the credit limit is checked.
+## Decisions
+- The limit is one month of the flat price. Dropped: a fixed sum of 50,000 baht, which a shop with a contract of 5,000 baht a month could reach without anybody seeing it.
+## Pitfalls
+- The limit is checked when the invoice is made, not when a parcel arrives. A shop can be over the limit for up to 30 days before anybody sees it.
+- A shop's credit is shown in the app as "open balance", not as "credit", so that it is not read as money the shop can take out.
+## Facts
+- Three shops were over their limit in May 2026, and all three paid within a week (accounts, May 2026).
+=== wiki/damage-claims.md
+---
+summary: Claims for damaged parcels: who is paid, how much, and what is needed
+covers: [app/couriers/claims.py]
+about: [app/couriers, app/billing]
+---
+## Rules
+- A claim is opened only with the two photos from the courier. No photos, no claim.
+- The shop is told within 24 hours of the damage. The customer is told only when the customer asks.
+## Decisions
+- We pay up to 2,000 baht for one parcel. A claim above that is decided by the insurance office.
+- A paid claim comes back as a refund of the charge to the shop's account. Dropped: cash, since the payments could not be traced.
+## Pitfalls
+- The shop writes the value of the goods in full on the claim form. Fourteen claims in 2025 asked for more than the goods cost, so an invoice is always asked for.
+## Facts
+- 110 claims were opened in 2025, 61 were paid, and 2 went to the insurance (claims office, January 2026).
+=== wiki/damaged.md
+---
+summary: Damaged parcels: how they are found, photographed and kept out of the lockers
+covers: [app/couriers/damage.py]
+about: [app/couriers, app/depots, app/parcels]
+---
+## Rules
+- A damaged parcel never goes into a locker. The courier takes it back to the depot.
+- The courier photographs the outside and the label before the parcel is moved. Without both photos the depot does not open a file.
+## Decisions
+- A damaged parcel keeps its status and gets a flag. Dropped: a status "damaged", because a damaged parcel is still a parcel and has to be counted.
+## Pitfalls
+- Water stains on a label look like damage in a photo. The depot checks by hand, and about one photo in three shows a wet label and not a broken box.
+## Facts
+- About 0.6% of parcels arrive damaged, and 8 in 10 of the damages are at the corners of S boxes (operations team, 2026).
+=== wiki/dangerous-goods.md
+---
+summary: Dangerous goods: what couriers refuse, and what happens when one is found
+covers: [app/couriers/hazmat.py]
+about: [app/couriers, app/depots, app/parcels]
+---
+## Rules
+- No courier takes lithium batteries above 100 Wh, gas canisters, liquids in glass, aerosols or fuel.
+- A courier who finds one of these in a parcel stops, photographs it and calls the depot. The parcel is not opened.
+- A parcel of this kind is never put into the cabin of a van. It rides on the floor at the back.
+## Decisions
+- The shop ticks a box for "contains battery" when it orders. Dropped: a list of goods, because the shops did not know which goods counted.
+## Pitfalls
+- A battery that is damaged smells before it smokes. The courier leaves the parcel outside the van, not in the cabin.
+## Facts
+- In October 2025 a parcel of loose lithium cells caught fire in a van. Nobody was hurt, but the van was written off (fleet office, 2025).
+=== wiki/debt.md
+---
+summary: Money that customers and shops do not pay, and how we ask for it
+covers: [app/payments/debt.py]
+about: [app/payments, app/notify]
+---
+## Rules
+- The program never sends a debt to a collection agency. A manager decides, after a letter with the amount and the charge ids.
+- Debt messages go out at most twice a week, and never between 21:00 and 08:00, the same as reminders.
+## Decisions
+- A debt is opened after 30 days without payment. The shop gets a call before the 31st day. Dropped: opening at 14 days, when most of those were a card that had been declined once.
+- The app shows the debt as a list of charge ids with their amounts, not as one sum, because customers asked which parcel it was.
+## Pitfalls
+- A customer who pays a debt by transfer often leaves out the reference. The transfer is then booked against the oldest open charge, and the next letter lists a charge that was paid.
+- A debt for a parcel refunded after the debt was opened still gets messages. It stays so until a person closes it by hand.
+## Facts
+- Open debts were about 0.4% of all charges in 2025, about 310 baht per case on average (accounts, 2026).
+=== wiki/deposits.md
+---
+summary: Deposits from business customers, and when they go back
+covers: [app/payments/deposits.py]
+about: [app/payments, app/customers]
+---
+## Rules
+- A deposit is held in full. It is not invested and not used for a charge while the contract runs.
+- A deposit goes back by transfer to the account in the contract, and never to an account sent later by e-mail.
+## Decisions
+- A shop pays a deposit of two months of its flat price before its first parcel. Dropped: no deposit, after two shops left 40,000 baht unpaid in 2025.
+- The deposit is paid out within 30 days after the last invoice of the contract. The last invoice cannot be made before the month is over.
+## Pitfalls
+- A deposit paid in cash can only be returned by transfer. The counter cannot pay out more than 1,000 baht in cash.
+- An e-mail asked to change the account for a return, and the money went to a stranger. The rule came after that.
+## Facts
+- 17 shops paid a deposit in 2026 (accounts, May 2026).
+=== wiki/depot-access.md
+---
+summary: Who may enter the shelf area of a depot, and how badges are kept
+covers: [app/depots/access.py]
+about: [app/depots, app/admin]
+---
+## Rules
+- Only staff with a depot badge enter the shelf area. A visitor waits at the gate, and nobody lets a visitor through to a rack.
+- A courier from one site may not take a parcel off a shelf, even if a locker at his own site is out of order.
+## Decisions
+- Badges expire after 90 days. The depot manager issues them, not the office, because the office did not know who had a badge in 2025.
+- Dropped: badges without an end date. Fourteen badges stayed active after their holders had left.
+## Pitfalls
+- The badge reader at depot north stops working in the rain and opens the side door for anybody who holds a badge close to it.
+- A badge that is reported lost is blocked in the reader at once, but the reader at the second depot takes up to 15 minutes to learn it.
+## Facts
+- 38 badges are active across both depots (list of April 2026).
+=== wiki/depot-handover.md
+---
+summary: Handover at the depot: from the shop's parcels to the courier's van
+covers: [app/depots/transfer.py]
+about: [app/depots, app/couriers]
+---
+## Rules
+- A parcel changes hands only with a scan at the depot and a scan at the van. A parcel with one scan stays on its shelf.
+- A van's list closes at 06:00 and is not reopened. A parcel that comes later goes on the afternoon run at 13:00.
+## Decisions
+- Parcels are loaded by van and not by stop, because the sorting table is shared by six vans and sorting by stop took 40 minutes.
+- Dropped: a paper sheet that the courier signs at the gate. Eleven sheets out of a hundred were lost in the first month.
+## Pitfalls
+- A van that leaves with a parcel not on its list is stopped at the gate by the guard. The guard has no access to the system and can only call the depot.
+- The afternoon run is often the first to see a parcel that was scanned at the depot the night before. The list then shows it as "waiting" for the courier who has already left.
+## Facts
+- Depot south sends 14 vans in the morning, between 06:00 and 07:15 (operations team, April 2026).
+=== wiki/depot-stock.md
+---
+summary: Stock counts at the depots, and what a count may change
+covers: [app/depots/stock.py]
+about: [app/depots, app/parcels]
+---
+## Rules
+- The count of a day is taken at 04:00, when the working day starts. Nothing scanned after that changes yesterday's number.
+- A parcel that is on a shelf but not in the system is reported to the operations team. Depot staff do not move it themselves.
+- No parcel is removed from the count. A lost parcel is marked as lost, and the mark is kept.
+## Decisions
+- The count is done by hand each Sunday, although the system knows every parcel. The system was wrong in about one case in 300, and only a count on the shelves finds those.
+- Dropped: a count from the scans alone, which showed 40 parcels more than the racks held at the end of each busy week.
+## Pitfalls
+- A parcel scanned twice at the depot appears twice in the count. The duplicate is taken out by parcel id and not by shelf, since a second scan can come from another shelf.
+## Facts
+- The stock counts found 9 lost parcels for every 10,000 handled in 2026 (operations team, May 2026).
+=== wiki/depots.md
+---
+summary: Depots: where parcels wait before the vans, and what a depot holds
+covers: [app/depots/depot.py]
+about: [app/depots, app/couriers]
+---
+## Rules
+- Every parcel from a shop goes through a depot before it reaches a site. No shop van drives to a site.
+- A parcel waits at a depot for at most 24 hours. After that the operations team is called the same morning.
+## Decisions
+- Two depots for the whole city and not one for each site. The second depot opened in 2026, because the first was 41 km from the train stations and the vans lost 50 minutes each morning.
+- A depot has no locker. A parcel waits on a numbered shelf, and the shelf number is written only in the parcel's record.
+## Pitfalls
+- Shelf numbers are painted on the racks. A rack moved to the other depot keeps its old numbers, so two shelves can carry the same number for a week.
+- The shelf count of 400 for the north depot is a number for the managers to plan with. The program does not stop a parcel from going onto a full rack.
+## Facts
+- Depot south holds about 2,600 parcels on a busy day and depot north about 1,900 (depot managers, March 2026).
+=== wiki/discounts.md
+---
+summary: Discounts for shops and promotions: what they may reduce and what they may not
+covers: [app/billing/discounts.py]
+about: [app/billing, app/customers]
+---
+## Rules
+- A discount takes sums off a charge but never takes it below zero. It is written into the reason in plain words, for example "Promotion, 2 months".
+- A discount is never given per parcel to a business customer. A lower price for a shop is a change of its contract.
+## Decisions
+- A discount is a percentage or a fixed sum, not both at once. Dropped: stacking two discounts, after one promotion gave a charge of 0.00 baht and the tax on it was wrong.
+- Promotions end at the end of the working day, so a code that ends on a Sunday stops at 04:00 Monday.
+## Pitfalls
+- A promotion code that is typed at 03:30 in the night belongs to the working day before, so the customer may see it expire at once.
+- A discount added after the charge was written is not applied. The charge's amount is fixed, so the difference is paid as a new charge.
+## Facts
+- Discounts were given on 11% of charges in the first quarter of 2026 (sales, April 2026).
+=== wiki/drawer.md
+---
+summary: The cash drawer: the count at the end of a working day, and differences
+covers: [app/payments/drawer.py]
+about: [app/payments, app/admin]
+---
+## Rules
+- A difference is never covered from another site's drawer or from the owner's money. It is written as a difference, with the name of the person on shift.
+- A second person signs the count only when the difference is over 100 baht.
+## Decisions
+- The count belongs to the working day that began at 04:00 Bangkok time the day before, the same as every other report by date.
+- Dropped: the total of the receipts as the expected sum. A receipt that was never typed made the expected sum wrong, so the drawer is counted against the till's opening sum.
+## Pitfalls
+- A difference of 10 baht is most often a coin given twice as change. The count does not show that, so the person on shift is asked first.
+- The two differences over 500 baht in 2025 were both a receipt typed as 100 baht instead of 1,000.
+## Facts
+- Differences over 100 baht come in about one count in fifty (payments report, 2025).
+=== wiki/heating.md
+---
+summary: Heat in the lockers and the cabinet fan that keeps it below the screen's limit
+covers: [app/lockers/climate.py]
+about: [app/lockers, app/monitoring]
+---
+## Rules
+- The cabinet fan runs whenever the inside reaches 35 °C, and no one switches it off for a noise complaint.
+- A cabinet above 50 °C is reported at once, since the screen goes dark there and customers cannot enter a code.
+## Decisions
+- A filtered fan and not air conditioning: an air conditioner at one site cost 18,000 baht and failed in its first summer.
+- The temperature is read every 10 minutes, not every second, because the air in a cabinet changes slowly. Dropped: the second-by-second reading.
+## Pitfalls
+- The fan filter clogs with dust in about 3 months, and a clogged filter looks exactly like a hot cabinet.
+- The sensor sits in row 6 and reads about 4 °C more than row 1, so the limit is set on row 6 only.
+## Facts
+- Sites on the south side reached 62 °C inside the cabinet in April (measured at two sites in 2025).
+=== wiki/holidays.md
+---
+summary: The list of public holidays, what it is used for, and what it is not used for
+covers: [app/shared/holidays.py]
+about: [app/shared, app/reports, app/couriers]
+---
+## Rules
+- The owner sets the list each December for the coming year, and the program never works out a holiday from a calendar rule.
+- Each holiday is written with its date in Bangkok time, and one that falls on a weekend is moved to the Monday in the list itself.
+## Decisions
+- Only national holidays are counted; the shops' own closing days are not, since the couriers still deliver on them.
+- The list feeds the reports and the courier route plan and nothing else. Dropped: a pause of overdue on holidays, because the managers ask for it by hand each year (see overdue).
+## Pitfalls
+- A year missing from the list gives no holiday and no warning, so the January route plan looks like any other day.
+- Lunar holidays are typed in by hand each year, and a wrong date is found only when the couriers complain.
+## Facts
+- The list for 2027 has 16 days (owner's list, December 2026).
+=== wiki/incidents.md
+---
+summary: What counts as an incident, who is called, and the written review afterwards
+covers: [app/ops/incident.py]
+about: [app/ops, app/admin]
+---
+## Rules
+- A severity 1 incident is one where no locker opens at a site, or a fault touches 5 or more sites. The on-call person calls the owner within 15 minutes, day or night.
+- A review is written within 5 working days. It names the system and the step that failed, never a person.
+## Decisions
+- Two levels only: severity 1, and severity 2 for one site or a fault with a workaround. Dropped: a level 3 for "annoying", which the on-call sorted by feel.
+- Each review is kept in the wiki beside the page of the part that failed, so the next agent reads it before changing that code. Dropped: a separate review folder that nobody opened.
+## Pitfalls
+- The first hour goes to finding the cause while the couriers wait. The operations desk prints the list of parcels for each van, so the vans can work without the app.
+- A fix made on a server during an incident is not in git. It is copied into the repository on the next working day, or the next deploy removes it.
+## Facts
+- There were 2 severity 1 incidents in 2026 so far (operations team, May 2026).
+=== wiki/jobs.md
+---
+summary: Background jobs: which run, how often, and how they avoid running twice
+covers: [app/shared/jobs.py]
+about: [app/shared, app/notify, app/pickup]
+---
+## Rules
+- A job that fails twice in a row pages the person on call; a job that fails once writes its error to the log only.
+- Every job writes its start, its end and the number of rows it changed to the log.
+## Decisions
+- Jobs run inside the three servers, with no queue service. A queue was one more thing to watch, and the jobs take under a second each.
+- Only one server does a job's work: it takes a database lock under the job's name, and the other two skip. Dropped: a lock in memory, which the servers do not share.
+## Pitfalls
+- Two jobs at the same minute write the same rows, so the jobs get different minutes, never the same one.
+- A job missed during a restart is not caught up later; each run finds what is due by itself.
+## Facts
+- There are 9 jobs, and the busiest is the reminder job, which runs every hour (scheduler config, 2026).
+=== wiki/logs.md
+---
+summary: What our logs hold, how long they live, and what is cut from them
+covers: [app/shared/log.py]
+about: [app/shared, app/api]
+---
+## Rules
+- A log line holds the parcel id, the site code and the action, never a phone number, a code or a name.
+- A log of an office action is kept for one year, apart from the audit record in the admin area.
+## Decisions
+- Logs stay 90 days on the servers and one year in cold storage. Dropped: keeping logs forever, which filled the disk in 2025.
+- One JSON line for each event, with the time in UTC. Dropped: free text, which nobody could search by site.
+## Pitfalls
+- A line longer than 2000 characters is cut, and the cut is marked with `...` so the reader knows the end is missing.
+- A gateway error can echo the whole command, code included, so the gateway text is cut to 200 characters before it is logged.
+## Facts
+- The logs take about 1.2 GB a month (operations team, 2026).
+=== wiki/moving.md
+---
+summary: Moving a site to another shop or place: what is kept and what is redone
+covers: [app/sites/move.py]
+about: [app/sites, app/lockers]
+---
+## Rules
+- A site moves only after the operations team has the list of every parcel still in its lockers, and each one is either fetched or sent with a courier to the new site.
+- The site code and the locker numbers stay the same when a site moves.
+## Decisions
+- The same site id after a move. Dropped: a new id, because the parcels and invoices under the old id would split in two.
+- The move is done in one day by one technician, and the lockers are tested as for a new site (see commissioning). Dropped: a second visit a week later, which the shops refused.
+## Pitfalls
+- The gateway gets a new address at the new shop, and the old address stays in our database for a week and sends commands to whatever box now stands there.
+- A site moved to a shop with a low ceiling can lose row 6, so a size L parcel no longer fits; check the row heights before the truck leaves.
+## Facts
+- A move costs about 4,500 baht for the truck and one day of a technician (maker's offer, 2026). Three sites were moved in 2025.
+=== wiki/newsletters.md
+---
+summary: The monthly newsletter to customers who gave consent
+covers: [app/notify/newsletter.py]
+about: [app/notify, app/customers]
+---
+## Rules
+- A newsletter goes out only on weekdays between 10:00 and 18:00 Bangkok time, never at night, as for reminders.
+- Each newsletter has a link to stop in one tap, and that link sets the same flag as an SMS STOP.
+## Decisions
+- Once a month. Dropped: weekly, which raised unsubscribes from 1 in 100 to 4 in 100.
+- E-mail only. Dropped: SMS newsletters, at 0.35 baht each, which the gateway flagged as spam within a week.
+## Pitfalls
+- The list of recipients is built when sending starts. A customer who gave consent during the send gets the next newsletter, not this one.
+- An image of a parcel in a newsletter sends it to the spam folder. The newsletter is plain text with one link.
+## Facts
+- The last newsletter reached 1,100 customers, and 14 of them unsubscribed (marketing team, April 2026).
+=== wiki/night-shift.md
+---
+summary: Night routes: which sites the night couriers serve and what they may take
+covers: [app/couriers/night.py]
+about: [app/couriers, app/depots]
+---
+## Rules
+- A night courier takes no parcel after 03:00. A parcel that comes later waits for the day shift.
+- Night routes go only to the sites on the list in `night.py`. The operations team keeps the list, and a site is added only by a manager.
+## Decisions
+- Night routes cover the train stations and the hospitals only, since those lockers fill overnight. Dropped: all sites, because the night vans were half empty at 60% of them.
+- The night stop pays more, see [courier pay](courier-pay.md).
+## Pitfalls
+- A van still on the road at 06:00 has parcels that the morning count does not show, because a night parcel counts only after its locker scan.
+## Facts
+- 19 couriers work nights, and they deliver about 14% of all parcels (operations team, April 2026).
+- The list has 17 sites (operations team, May 2026).
+=== wiki/noise.md
+---
+summary: The noise of doors and fans, the limit in the shop leases, and the slow door profile at night
+covers: [app/lockers/motor.py]
+about: [app/lockers]
+---
+## Rules
+- The noise of a site must stay under 55 dB at 5 m, the limit written into every shop lease.
+- A noise complaint is answered by a technician within 3 working days, and the reading goes into the site's report.
+## Decisions
+- Between 21:00 and 08:00 the doors open on the slow profile, 3 seconds instead of 1.5. Dropped: a quiet fan at night, which was tried and was not quiet enough.
+- Brushless motors, which were 6 dB quieter in the test than brushed ones. Dropped: brushed motors, which ticked after a year.
+## Pitfalls
+- A worn motor ticks, and the slow profile does not hide it; the technician changes the motor and leaves the profile as it is.
+- The noise test is done with a courier's van parked outside, since the van's engine is louder than any locker.
+## Facts
+- Five noise complaints came in during 2025, all from sites next to a hotel (support, 2025).
+=== wiki/offline.md
+---
+summary: The courier app without a net: the queue of scans on the phone
+covers: [app/couriers/offline.py]
+about: [app/couriers, app/api]
+---
+## Rules
+- Without a net the app keeps its scans on the phone, up to 500. At 500 it takes no new scan and says so in plain words.
+- A scan made offline keeps the phone's time and an "offline" flag. The phone's time never decides whether a parcel is overdue.
+## Decisions
+- The queue is kept on the phone's storage and not in the app's memory. Dropped: the memory queue, which lost 30 scans in a test when the couriers closed the app in the van to save battery.
+- The queue is sent only after the phone has had a net for 10 seconds in a row. A single second of signal in a basement broke each send.
+## Pitfalls
+- A phone under 15% battery in the van stops the sync, because the operating system kills the background job first.
+## Facts
+- About 20% of stops have no net, mostly in basements (operations team, April 2026).
+=== wiki/offline-sync.md
+---
+summary: What happens when the offline queue is sent: order, conflicts and the list for the morning
+covers: [app/couriers/sync.py]
+about: [app/couriers, app/lockers]
+---
+## Rules
+- The queue is applied in the order of the phone's time. A scan that is refused is never dropped; it goes onto the conflict list.
+- A parcel whose locker was taken out of service while the courier was offline is reported, and its locker is not reopened.
+## Decisions
+- A conflict goes to a person and not to a rule. About 1 in 300 synced scans conflicts with a newer scan, and the rules could not sort them reliably.
+## Pitfalls
+- On the old phones the clock drifts up to 3 minutes a week. A scan from an offline phone can then sort before a scan that was made earlier.
+## Facts
+- 30 to 40 conflicts come to the morning list each week (operations team, May 2026).
+=== wiki/opt-out.md
+---
+summary: Customers who reply STOP, what that switches off, and how it is kept
+covers: [app/notify/optout.py]
+about: [app/notify, app/customers]
+---
+## Rules
+- A reply of STOP or หยุด switches off marketing for the customer within one hour. It never switches off a reminder about a parcel in a locker.
+- The word is read in Thai and in English, in capitals or in small letters.
+## Decisions
+- One flag for the whole customer, not one for SMS and one for e-mail, since customers do not know the difference. Dropped: two flags, after 6 customers thought the e-mails had stopped and complained.
+- The phone number is kept as a hash after forgetting, so that a shop's list cannot write it back in unnoticed.
+## Pitfalls
+- A newsletter sent before the stop was processed still reaches the customer. The one hour is the gap.
+- A STOP reply to an SMS from the gateway goes to the gateway's inbox and not to us. That inbox is read by hand once a day.
+## Facts
+- About 1 in 300 customers replies STOP each month (marketing team, April 2026).
+=== wiki/partner-onboarding.md
+---
+summary: How a shop or partner is connected, step by step
+covers: [app/partners/onboard.py]
+about: [app/partners, app/api, app/sites]
+---
+## Rules
+- A partner goes live only after 10 test parcels in `lab` have each been registered, stored and picked up, with a webhook received for all three events.
+- The partner's webhook address must start with `https://`. The program refuses a plain `http://` address, not a person.
+## Decisions
+- The partner gets a key for `lab` first, and a key for its live site after the test. Dropped: one key that works in both, which once sent a test parcel to a real shop's locker.
+- Onboarding is one script that creates the site, the key and the webhook test in one run. Dropped: a form in the office, which the sales team filled in with the wrong site code twice in 2025.
+## Pitfalls
+- A partner's test server often has an expired certificate. The webhook test then fails with a short message; the TLS page says how to check it.
+- Partners ask for customers' phone numbers in the webhook in the first week. The answer is no, and the reason is the privacy rule.
+## Facts
+- 26 partners are live, and onboarding one takes about 3 working days (sales, May 2026).
+=== wiki/partners.md
+---
+summary: Partners who host a locker, and the invoices we send them each month
+covers: [app/billing/partner_invoices.py]
+about: [app/billing, app/lockers]
+---
+## Rules
+- A partner invoice lists the lockers and the months. It never lists parcels, and a partner gets no data about its customers.
+- The invoice for a month is not sent until the power and net bills of that month are in the file.
+## Decisions
+- A partner pays 1,500 baht a month for each locker, for power and net. Dropped: a share of the charges of the site, because the partner then asked to see the parcels.
+- Dropped: a monthly visit to read the meters, which cost more than the power.
+## Pitfalls
+- A partner says the power is its own. The invoice then shows only the power the gateway used, and the partner's meter is not checked by us.
+- A month in which a site was closed for repair is still invoiced in full. The partner asked for a credit note, which is written by hand because the code has no field for it.
+## Facts
+- 23 of the sites are hosted by partners, the rest are in rooms we rent (site list, March 2026).
+=== wiki/payouts.md
+---
+summary: Paying money back to shops and customers who have a credit balance
+covers: [app/accounts/payouts.py]
+about: [app/accounts, app/payments]
+---
+## Rules
+- A payout goes only to the bank account in the shop's contract, and a manager approves it with the owner's word.
+- Payouts run once a week on Friday, in one batch. A single payout is never sent by hand.
+## Decisions
+- The batch file and our total must agree to the satang before the file is sent to the bank. Dropped: a check after sending, because the bank could not take back a payout.
+- Dropped: instant payouts. The bank's fee for an instant transfer was 10 baht each, and no owner needed the money in an hour.
+## Pitfalls
+- A balance from an overpayment is called "credit" in the app. The word "refund" is not used, since refunds are only ever for whole charges.
+- The bank sends a payout back for a closed account, two days after the batch. The balance is then opened again, and the account is checked before the next batch.
+## Facts
+- About 14 payouts a month in 2026 (accounts, May 2026).
+=== wiki/push.md
+---
+summary: Push messages to the phones, what they say and how often they go out
+covers: [app/notify/push.py]
+about: [app/notify, app/customers]
+---
+## Rules
+- A push never holds a code, a phone number or a parcel id. It names the site and says that a parcel waits.
+- A parcel gets at most two pushes in total, and the second only on the day before its free days end.
+## Decisions
+- A push goes only to a phone with the app, and everyone else gets the SMS. Dropped: a push and an SMS for the same arrival, since both came within the same minute and customers saw two alerts.
+- The push token belongs to the phone, and a phone that signs out loses it. Dropped: keeping old tokens for 30 days, which sent pushes to the next user of a shared phone.
+## Pitfalls
+- In station basements 1 in 4 pushes arrive hours late, so the text never says "now".
+- A phone set to do not disturb hides the push without any sign, and the job counts it as sent.
+## Facts
+- About 63% of active customers have pushes allowed (app statistics, May 2026).
+=== wiki/qr.md
+---
+summary: QR payments: how a customer pays with a QR code from a bank app
+covers: [app/payments/qr.py]
+about: [app/payments]
+---
+## Rules
+- A QR code is made for one charge and one amount, and it expires after 15 minutes. A code is never used twice.
+- The bank's confirmation is the only proof of payment. A screen that says "paid" on the customer's phone is not.
+## Decisions
+- QR is offered at the counter and not in the app. Dropped: a QR in the app, which stayed valid for a month, and an old one was paid for a new charge.
+- The amount in the QR has two decimals, as the bank standard asks.
+## Pitfalls
+- A customer may pay a QR after it expired. The bank still shows success, and the confirmation arrives late, so the charge is refunded at the counter.
+- The confirmation comes one to three minutes later, and the customer's app shows "waiting" the whole time. Pressing the button again makes a second QR for the same charge.
+## Facts
+- QR was 4% of the payments at the counters in April 2026 (payments report).
+=== wiki/queue.md
+---
+summary: The queue that holds SMS, e-mails and webhooks until they are sent
+covers: [app/shared/queue.py, app/shared/dead.py]
+about: [app/shared, app/notify, app/partners]
+---
+## Rules
+- Each queued item has a key made of the parcel id and the kind of message. A second item with the same key is sent once, so that a server stopping mid-send does not send it twice.
+- An item that fails 6 times goes to the dead table, and the program does not try it again.
+## Decisions
+- A courier's SMS waits at most 2 minutes in the queue. An older one is still sent, but marked late, since a customer told at 09:40 that the parcel is in the locker expects it to be 09:00.
+- The queue is a table in the database, polled every 5 seconds. Dropped: a message broker, one more server to keep running for a few thousand messages a day.
+## Pitfalls
+- A gateway answer lost on the way leaves the item as not sent, and it goes out again. The key stops the second copy only while the gateway remembers it, which for SMS it does not, so the duplicate is paid.
+- The dead table grows without a sound. Its count goes on the operations list each morning, since nobody looks at a table they were not told about.
+## Facts
+- The queue usually holds fewer than 50 items, and during the morning routes it reaches 400 (operations team, 2026).
+=== wiki/receipts.md
+---
+summary: Receipts for cash and transfers: what is printed, sent, and kept
+covers: [app/payments/receipts.py]
+about: [app/payments, app/notify]
+---
+## Rules
+- A receipt holds the charge id, the amount and the reason in the same words as the charge. It holds no card number, and the phone number only as the last three digits.
+- A receipt is never changed. A wrong one is cancelled by a new receipt that says "cancel of" and gives the old number.
+## Decisions
+- Receipts are numbered for each site, so that two counters do not share one sequence.
+- Dropped: a PDF to the e-mail address, since half of the private customers have no e-mail.
+## Pitfalls
+- The receipt printer cuts a line of more than 32 characters. The reason is wrapped into two lines by us, because the printer does it badly.
+- A receipt sent by SMS holds only the amount and the charge id. A longer text would be sent as two SMS and paid as two.
+## Facts
+- 6% of the cash payments got a printed receipt. The rest were sent by SMS (counter report, April 2026).
+=== wiki/reconcile.md
+---
+summary: Reconciliation: matching our charges to the card company's statement each night
+covers: [app/payments/reconcile.py]
+about: [app/payments, app/billing]
+---
+## Rules
+- A difference between our total and the card company's total is shown as a list of charge ids. It is never forced to zero.
+- The statement is read from the file that the card company sends. The program never asks the card company for one live.
+## Decisions
+- The matching runs at 05:30, after the file arrives at 05:00.
+- Dropped: matching by amount and day. It paired two different parcels of 45 baht each.
+## Pitfalls
+- The card company's day ends at midnight, not at 04:00. A charge made after 23:00 is on the next day's statement, though it belongs to the same working day for us.
+- A charge on the last day of a month may land on the next month's statement. Our invoice does not change for that, see invoices.md.
+## Facts
+- About 1 in 2,000 charges is missing on one side each month (reconciliation, March 2026).
+=== wiki/reroute.md
+---
+summary: Changing a route during the day, when a locker goes out of order
+covers: [app/couriers/reroute.py]
+about: [app/couriers, app/lockers]
+---
+## Rules
+- When a locker goes out of order on the route, the courier gets another locker at the same site. The parcel is not carried to another site.
+- A changed route is shown in the app with a line that says why. A change is never silent.
+- The new locker is never smaller than the parcel needs. The rule of [lockers](lockers.md) still applies.
+## Decisions
+- The new locker is the next free one at the same site, not the nearest, so that the courier does not walk back to the shelf.
+- Dropped: reroutes across sites, since a courier lost 25 minutes on each one.
+## Pitfalls
+- A reroute sent to a courier in a basement arrives only when the phone has a net. The courier then stands at the broken locker with the old number on his screen.
+## Facts
+- About 60 reroutes a week in 2026 (operations team, May 2026).
+=== wiki/retries.md
+---
+summary: Failed card payments: when they are tried again, and when they stop
+covers: [app/payments/retries.py]
+about: [app/payments, app/notify]
+---
+## Rules
+- A declined card is tried again only once, four hours later, and never more than once a day.
+- A retry sends no SMS of its own. The customer sees the result in the app only.
+## Decisions
+- Four hours and not one hour, since the hold of the bank clears in about four hours for most cards.
+- Dropped: retries at night. The banks counted each one as a fraud attempt and froze the card for longer.
+## Pitfalls
+- A retry for a charge refunded in the meantime would charge the card and refund it again. The retry looks at `refunded_at` first.
+- The retry uses the same reference as the first try. If the first try was in fact taken late, the card company sees a duplicate, which reconcile.md finds.
+## Facts
+- About 60% of retries succeed (payment report, April 2026).
+=== wiki/return-pickup.md
+---
+summary: How returns leave a site: the bag, the tag and the van
+covers: [app/returns/pickup.py]
+about: [app/returns, app/couriers]
+---
+## Rules
+- A return leaves the site only on the afternoon van from the depot, which leaves at 13:00.
+- A return is scanned out of its locker into the shop's bag. The bag is sealed with a numbered tag, and the tag number is written in the log.
+- A bag opened at the depot without its tag number is counted as lost, and the shop is told.
+## Decisions
+- Returns ride in the same van as the deliveries. Dropped: a separate return van, which ran with about 3 parcels on average.
+## Pitfalls
+- The tags are bought in rolls of 500, and the depots run out before the office notices. A bag sealed with no tag then goes out with a handwritten number.
+## Facts
+- About 2,400 parcels went back to shops in 2025 (operations team, January 2026).
+=== wiki/returns.md
+---
+summary: Returns: when a parcel goes back to the shop, and who decides
+covers: [app/returns/returns.py]
+about: [app/returns, app/pickup, app/notify]
+---
+## Rules
+- A return is never opened by the program. A person at the site opens it, and only after the customer has refused a second try.
+- A parcel goes back to the shop 14 days after its three free days have ended.
+- The shop is told by e-mail, not by SMS, since a shop does not give its phone number to the courier.
+## Decisions
+- A return goes back to the shop and not to a depot. Dropped: a return fee for the customer, because the customers who had to pay did not come back for the parcel at all.
+## Pitfalls
+- The return address is the shop's name, and six shops had moved in 2025. Those return letters came back unopened.
+## Facts
+- About 3% of overdue parcels are sent back to the shop (operations team, May 2026).
+=== wiki/scan-log.md
+---
+summary: The log of every scan, and how long it is kept
+covers: [app/couriers/scanlog.py]
+about: [app/couriers, app/parcels]
+---
+## Rules
+- Every scan is kept as it came in, including the scans that failed. A correction is a new line and never an edit.
+- A log line older than two years moves to cold storage. It is not deleted, since the insurance asks for it.
+## Decisions
+- One line per scan and not one per parcel, so that the double scan can be seen. Dropped: keeping only the last scan, which hid where a parcel was lost.
+## Pitfalls
+- The log is written before the answer goes back to the phone. A scan that the phone shows as failed may still be in the log, so support checks the log first.
+## Facts
+- The log holds about 310,000 lines a month (operations team, May 2026).
+=== wiki/scanning.md
+---
+summary: How couriers scan a parcel at the depot, in the van and at the locker
+covers: [app/couriers/scan.py]
+about: [app/couriers, app/parcels]
+---
+## Rules
+- A parcel is scanned three times: at the depot, at the van, and at the locker.
+- The time of a scan is the server's time, not the phone's, when the phone is on the net.
+- A scan with a parcel id that is not in the system is kept and sent to the operations team within the hour. It is never dropped.
+## Decisions
+- The phone camera is used and not a hand scanner. Hand scanners cost 1,800 baht each, and one in six was lost within a year.
+## Pitfalls
+- Sun glare on the plastic bag makes the camera fail. The courier then types the id, and a typed id is wrong in about one case in 40.
+## Facts
+- One in 40 typed parcel ids was wrong in the first quarter of 2026 (operations team).
+=== wiki/shifts.md
+---
+summary: Courier shifts: when they start, how long they may run, and who works nights
+covers: [app/couriers/shifts.py]
+about: [app/couriers, app/depots]
+---
+## Rules
+- A shift starts and ends at a depot or at a site, never at home. The start is recorded when the courier first logs in at the depot.
+- A shift runs at most 10 hours from its first scan to its last.
+- A shift that ends after 04:00 counts in the next working day's hours, and the payroll file is split at 04:00.
+## Decisions
+- Two shift types: day shifts from 06:00 to 16:00, and night shifts from 21:00 to 04:00.
+- Dropped: split shifts, such as two hours in the morning and two in the evening. Couriers left within the first week.
+## Pitfalls
+- A courier who logs in on a shared phone is put on the shift of the first person who logged in that day. Hmm, the shift is then wrong for the second person until the depot corrects it by hand.
+## Facts
+- 74 couriers work day shifts and 19 work nights (roster of March 2026).
+=== wiki/shops.md
+---
+summary: Shop accounts: the logins of the staff of a business customer
+covers: [app/accounts/shops.py]
+about: [app/accounts, app/customers]
+---
+## Rules
+- A shop account is opened for the owner's e-mail address in the contract. No one else can add a user to it.
+- A shop user sees the shop's own parcels and invoices, never another shop's, and sees phone numbers only in the form of the privacy rule.
+## Decisions
+- Up to five users for each shop. A limit of ten was asked for, and the list was cut to five after two logins were shared.
+- A login is an e-mail and a password of at least 12 characters. Dropped: a code by SMS, because the staff change phones often.
+## Pitfalls
+- A shop uses one login for a second branch, so the second branch's parcels show in the first account. A second branch gets its own account and is merged by hand.
+- A user who leaves the shop stays in the list for 90 days. Nobody notices sooner, so the owner is asked to remove them.
+## Facts
+- 58 of the 61 business customers have at least one shop login (accounts, May 2026).
+=== wiki/sites.md
+---
+summary: A site: its code, its address and its lockers, and what a site is not
+covers: [app/sites/site.py]
+about: [app/sites, app/lockers]
+---
+## Rules
+- A site's code is three letters, set once and never changed, since the routes and the gateways use it.
+- A site is never deleted; a closed site is marked closed, and its parcels stay in the list.
+## Decisions
+- Lockers are always on, and no opening hours are stored. Dropped: opening hours, because the shops closed at odd times while the lockers kept getting parcels.
+## Pitfalls
+- Two sites can share a name in two provinces; only the code is unique, so a search by name shows both.
+- The code `lab` belongs to the test site and counts in the reports (see reports), so no real site may take it.
+## Facts
+- There are 41 sites with 4 to 12 lockers each (site list, May 2026).
+=== wiki/sms-providers.md
+---
+summary: The two SMS routes behind the gateway, and what happens when one fails
+covers: [app/notify/sms_route.py]
+about: [app/notify]
+---
+## Rules
+- The code sends every SMS through the first route. A failure goes once to the second route after 60 seconds, and never more.
+- A text that failed on both routes is written to the log with its ticket id, and no job retries it.
+## Decisions
+- Two routes at two carriers, so the arrival texts still go out when one carrier fails. Dropped: a third route, which cost 0.20 baht more per message and was needed only once in 2024.
+- The gateway chooses the route, and our code does not know which route sent a text.
+## Pitfalls
+- The second route charges for texts it did not deliver. The credit has to be asked from the gateway within 30 days, or it is lost.
+- The second route splits a long text at 153 characters per part and not 160, so one text can cost one part more there.
+## Facts
+- The first route failed 5 times in 2025, each time for under 20 minutes (operations team, February 2026).
+=== wiki/sms-sender-names.md
+---
+summary: The names that appear as sender of an SMS, and how they are registered
+covers: [app/notify/sender.py]
+about: [app/notify]
+---
+## Rules
+- The sender name is one of the names registered with the telecom office for us. No other name is ever sent.
+- A sender name has at most 11 characters and holds only Latin letters and digits.
+## Decisions
+- One name for all parcel texts. A second name confused customers in 2025, and the carriers asked for a single one.
+- Registration takes 3 to 5 working days, so a new shop name is asked for a month before the site opens.
+## Pitfalls
+- The second SMS route rejects a sender name with a space in it, so the name is kept as one word.
+- Customers who got SMS under the old name see two senders after a change and take it for fraud. The old name therefore stays registered for 60 days.
+## Facts
+- The registration costs 5,000 baht a year (telecom contract, 2026).
+=== wiki/spares.md
+---
+summary: Spare parts: what each site keeps, what the depot keeps, and what is never fitted without a test
+covers: [app/maintenance/spares.py]
+about: [app/maintenance, app/lockers]
+---
+## Rules
+- Each site keeps one door motor and one keypad in its storage, and the technician signs for them at each visit.
+- A part from another maker is never fitted without a test at the depot, since its door signal differs.
+## Decisions
+- The depot is the central store near the Bangkok office, and nothing is kept in the vans. Dropped: a spare locker in the technician's car, which left no room for the tools.
+- A complete spare locker is kept only at the depot, because a locker assembled from parts at a site was never tested as a whole.
+## Pitfalls
+- A door motor from another maker fits the mounting holes but closes the door too fast and catches customers' fingers.
+- The spares count is kept by hand, and the system does not know what the depot holds, so ask the depot before a visit.
+## Facts
+- A door motor costs 2,600 baht and a keypad 1,400 baht (maker's price list, 2026). The depot holds 12 motors and 8 keypads (count of March 2026).
+=== wiki/statements.md
+---
+summary: Monthly statements for shops, and how they differ from the invoice
+covers: [app/billing/statements.py]
+about: [app/billing, app/accounts]
+---
+## Rules
+- A statement is sent to each shop on the 6th of the month, after the accountant has the invoice. It shows the lines and never a sum alone.
+- A statement shows the last three digits of a parcel customer's phone number, the same as every other output.
+## Decisions
+- A statement is made per shop and not per user, so all five users of a shop see the same lines.
+- Dropped: the statement in the body of an e-mail, since the shops replied to the mail with questions about the same numbers.
+## Pitfalls
+- A refund shows on the statement with the date of the refund, not the date of the charge. So the lines of a month do not add up to the invoice of that month.
+- The statement uses the Bangkok date for each charge, the same as the invoice, so the two papers agree on the month.
+## Facts
+- Support answered 22 questions about statements in April 2026, most of them about a refund line (support, May 2026).
+=== wiki/tax.md
+---
+summary: Tax papers: the tax invoice, the withholding certificate, and the yearly list
+covers: [app/billing/tax.py]
+about: [app/billing, app/payments]
+---
+## Rules
+- A tax invoice carries the seller's tax id and the buyer's tax id. It is made out only when the buyer asks for it.
+- A withholding certificate is written for a shop by the end of February for the year before. It is never written before the year is over.
+## Decisions
+- A tax invoice is made from the lines of the monthly invoice, so both show the same sums. Dropped: a separate register of tax invoices, which the accountant did not want.
+- Dropped: a tax invoice for each parcel, because the shops paid one flat price and asked for one paper.
+## Pitfalls
+- A shop that withholds 3% on its transfers pays 97% of the amount. The transfer then does not match, see transfers.md, and the withheld sum is shown on the certificate.
+- A tax invoice sent with a wrong tax id is cancelled by a cancel note with the same number. A new number would break the rule that each number is used once.
+## Facts
+- The 7% tax is 6.54% of a price that holds it, since 7 is taken out of 107 (tax office rule, page 2).
+=== wiki/technicians.md
+---
+summary: Technicians: the visit tickets they close, and what a ticket must hold
+covers: [app/technicians/tickets.py]
+about: [app/technicians, app/lockers]
+---
+## Rules
+- A ticket is closed by the technician who did the work, never by support or the managers.
+- A ticket not closed within 48 hours of the visit goes onto the operations team's list, and nothing else happens to it.
+## Decisions
+- One ticket for each visit, not for each fault: two faults found on one visit are two lines on the same ticket. Dropped: a ticket per fault, which made the shops pay for two trips.
+- The ticket holds photos and sensor readings and never a customer's name, which a technician does not type.
+## Pitfalls
+- Technicians close tickets from the van at night, so a close time can be 12 hours after the visit; the visit time is the one used for billing.
+## Facts
+- Seven technicians closed about 90 visits a month across 41 sites (operations, April 2026).
+=== wiki/tls.md
+---
+summary: Certificates for the API, the partners' webhooks and the gateways
+covers: [app/shared/tls.py, app/ops/cert_check.py]
+about: [app/shared, app/ops]
+---
+## Rules
+- The public certificate of the API is renewed 30 days before it ends. The renewal job runs each day at 06:00 Bangkok and writes a line to the log when it renews.
+- A certificate that ends in less than 14 days produces a `warn` line, even while the renewal is working.
+## Decisions
+- The gateways trust our own certificate authority, which is kept on a machine that is not connected to any network. Dropped: a public certificate for each gateway, which needed a domain name for each locker.
+- We check the certificates of partners' webhook addresses but do not renew them; that is the partner's job. Dropped: keeping copies of their keys, which we were never given.
+## Pitfalls
+- The app checks only our API certificate, not the partners'. An old phone with an out-of-date certificate store fails on the new one, and that shows on the first morning after a renewal.
+- The authority's own certificate lasts 10 years, and its end date is in no job. It is written on the wall of the operations room.
+## Facts
+- One of our certificates ended in 2025, and the API was down for 6 hours (operations team).
+=== wiki/transfers.md
+---
+summary: Bank transfers from shops, matched to invoices by their reference
+covers: [app/payments/transfers.py]
+about: [app/payments, app/billing]
+---
+## Rules
+- A transfer is matched by its reference and never by the amount alone. Two shops once paid 3,500 baht each on the same day, and the amounts could not tell them apart.
+- A transfer that matches nothing goes to a manager's list. Nothing is booked until a person has said where it belongs.
+## Decisions
+- Each invoice gets a reference of 8 characters that starts with letters. The bank app shows the first 12 characters, so the shop's name was dropped from the reference.
+- A short transfer is booked with the difference left open, not refused. Some banks take their fee from the amount that arrives.
+## Pitfalls
+- The bank's file comes at 06:10, and a second file with some of the same transfers can come at 14:00. The import skips every id it has seen before.
+- The bank writes the sender's name in capitals with a Thai abbreviation, so matching by name failed for one transfer in four in 2025.
+## Facts
+- 55 of the 61 business customers pay by transfer, the rest by card (accounts, May 2026).
+=== wiki/van-load.md
+---
+summary: How a van is loaded, and where heavy and large parcels go inside it
+covers: [app/couriers/load.py]
+about: [app/couriers, app/depots]
+---
+## Rules
+- The parcels for the last stop go in first, so the first stop is reached without moving the rest.
+- A parcel over 20 kg is carried by two people at the depot, and it goes on the floor of the van and not on a shelf.
+- A parcel of size L goes to the back of the van, S parcels to the front.
+## Decisions
+- The load order follows the stops and not the size. Dropped: loading by size, because the L parcels blocked the door at every stop.
+## Pitfalls
+- The van's side door opens onto the kerb at two sites, and a parcel on the top shelf is then hit by the door when it swings.
+## Facts
+- A van is loaded in 35 minutes on average (depot south, April 2026).
+=== wiki/vandalism.md
+---
+summary: Damage to lockers and sites, how it is recorded, and when the police are called
+covers: [app/security/tamper.py]
+about: [app/security, app/lockers]
+---
+## Rules
+- A damaged locker is photographed before anything is touched or cleared, and the photo goes into the site's report.
+- Damage over 3,000 baht goes to the police, and the report number goes to the insurer on the same day.
+## Decisions
+- The tamper switch on the cabinet lid alerts the on-call person at once, not the shop. Dropped: a message to the shop, since shop staff had reset the switch by hand at two sites and nobody knew.
+- Dropped: a police report for every broken pane, since one report takes a technician a day.
+## Pitfalls
+- A customer who pushes a door hard jams it, and the jam looks like forced damage in the report; check the timing log before writing "vandalised" (see doors).
+- Camera footage older than 14 days is gone (see cameras), so a claim has to be opened within two weeks of the event.
+## Facts
+- Vandalism cost 180,000 baht in 2025 over 14 incidents (insurance claims, 2025).
+=== wiki/vans.md
+---
+summary: The vans: registration, service checks, and what blocks a van from a route
+covers: [app/couriers/vans.py]
+about: [app/couriers, app/depots]
+---
+## Rules
+- A van overdue for its service check gets no route. The depot sees the block and the courier is given another van.
+- A van is tied to one depot and does not change depot in the middle of a week.
+## Decisions
+- A van is registered by its plate and not by its driver, because drivers rotate each week.
+- Dropped: a van record per courier, which left vans with no owner in the system.
+## Pitfalls
+- A van that is registered again after a change of plate keeps its old van id. Two records can then show the same van for a month.
+## Facts
+- Service checks are due every 10,000 km. Nine vans were blocked for an overdue check in 2026 (fleet office, May 2026).
+- The fleet has 31 vans, 26 of them leased (fleet list, March 2026).
+=== wiki/vouchers.md
+---
+summary: Vouchers: codes that take a fixed sum off a charge, and how each is used once
+covers: [app/payments/vouchers.py]
+about: [app/payments, app/billing]
+---
+## Rules
+- A voucher is used once by one customer. The use is saved before the charge is lowered.
+- A voucher never pays out in cash or to a bank account. It only takes a sum off a charge.
+## Decisions
+- A voucher is a fixed sum, never a percentage. A percentage voucher was once used on a charge of 100%, and the code's check did not show it.
+- Codes are 8 characters without O, 0, 1 and I, because customers read them out loud at the counter.
+## Pitfalls
+- A refund of a charge partly paid with a voucher gives the voucher back as a new one with the same sum. The card gets only what it paid.
+- Two requests with one code in the same second: the database lock lets one through, and the other says "used". Customers read that as the voucher being wrong.
+## Facts
+- Vouchers were 1.2% of the sales value in 2025, most of them given after a door that did not open (sales, 2026).
+=== wiki/writeoff.md
+---
+summary: Writing off a debt that will not be paid
+covers: [app/billing/writeoff.py]
+about: [app/billing, app/payments]
+---
+## Rules
+- Only the owner writes off a debt, and only after it has been open for 180 days and two letters have gone out.
+- A written-off debt stays in the table with all its charges. It is closed with a reason and never deleted.
+## Decisions
+- 180 days, because the accountant's rule for the deduction is 180 days. Dropped: 90 days, since two customers paid after 120 days.
+## Pitfalls
+- A written-off debt that is paid later is booked as credit for the new charge, not as payment of the old one. The accountant then finds a credit in the month of the payment.
+- A write-off is not in the monthly invoice. The accountant files it on its own paper.
+## Facts
+- Write-offs in 2025 came to 1,840 baht from 6 debts (accountant, January 2026).
+=== wiki/wrong-address.md
+---
+summary: Parcels that reach the wrong site, and who moves them
+covers: [app/couriers/misroute.py]
+about: [app/couriers, app/depots]
+---
+## Rules
+- A courier never moves a parcel to another site on his own. The depot moves it and writes the move down.
+- The customer is told by SMS only after the parcel is at the right site, and the SMS never names the wrong site.
+## Decisions
+- "Wrong address" means the wrong site, since we keep no street. Dropped: checking the postcode against the site list, because one nickname in eight is not on the list.
+## Pitfalls
+- The site name "Central" matches three sites. The parcel is then sent to the one nearest the shop, which is wrong about half the time.
+## Facts
+- About 1 in 90 orders names a site that the customer does not use (operations team, March 2026).
