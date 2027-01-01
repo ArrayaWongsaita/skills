@@ -1,6 +1,6 @@
 import hashlib
-import json
 import os
+import re
 import subprocess
 from datetime import date, timedelta
 from pathlib import Path
@@ -363,7 +363,13 @@ def test_for_refuses_a_path_outside_the_project(project):
 # checked
 
 
-def test_checked_records_one_path_a_line_in_a_fixed_order(project):
+def records(project) -> dict[str, str]:
+    """What the wiki knows about earlier comparisons: the files in checked/, by name."""
+    return {path.name: path.read_text(encoding="utf-8") for path in sorted((project.root / "wiki/checked").glob("*"))}
+
+
+def test_checked_records_what_each_covered_path_is_now(project):
+    """A file for each page, and in it a line for each path."""
     project.write("src/คืนเงิน.ts", "x\r\n")
     project.page("refund", covers="[src/คืนเงิน.ts, src/pay.ts]")
     project.page("payment")
@@ -371,11 +377,35 @@ def test_checked_records_one_path_a_line_in_a_fixed_order(project):
     project.run("checked", "refund", "payment", "hosting")
     pay = hashlib.sha256(b"export const fee = 1\n").hexdigest()[:16]
     refund = hashlib.sha256(b"x\n").hexdigest()[:16]
-    assert (project.root / "wiki/checked.json").read_bytes().decode() == (
-        "{\n"
-        f'  "payment": {{\n    "src/pay.ts": "{pay}"\n  }},\n'
-        f'  "refund": {{\n    "src/pay.ts": "{pay}",\n    "src/คืนเงิน.ts": "{refund}"\n  }}\n'
-        "}\n")
+    found = records(project)
+    assert [re.sub(r"\.[0-9a-f]{8}$", "", name) for name in found] == ["payment", "refund"]
+    assert [re.sub(r"(?m)^[0-9a-f]{16} ", "", text) for text in found.values()] == [f"{pay}\n", f"{pay}\n{refund}\n"]
+
+
+def test_the_same_comparison_gives_the_same_record(project):
+    """So two branches that did the same have the same file."""
+    project.page("payment")
+    found = []
+    for text in ("1\n", "2\n", "1\n"):
+        project.write("src/pay.ts", text)
+        project.run("checked", "payment")
+        found.append(records(project))
+    assert found[0] == found[2] != found[1] and [len(each) for each in found] == [1, 1, 1]
+
+
+def test_no_line_of_a_record_is_in_another(project):
+    """Git would take the new file for the old one with another name, and then two branches that both compared the page are in conflict.
+    It looks for equal lines, or for equal pieces of 64 bytes in longer ones."""
+    paths = [f"src/{'a-long-name-' * 9}{number}.ts" for number in range(4)]
+    for path in paths:
+        project.write(path, "1\n")
+    project.page("payment", covers=f"[{', '.join(paths)}]")
+    seen: list[str] = []
+    for text in ("1\n", "2\n"):
+        project.write(paths[0], text)
+        project.run("checked", "payment")
+        seen += "".join(records(project).values()).splitlines()
+    assert len(set(seen)) == len(seen) == 8 and max(map(len, seen)) < 64
 
 
 @pytest.mark.parametrize("page, problem", [
@@ -446,13 +476,17 @@ def test_an_unknown_page_is_wrong_use(project, args, message):
     assert snapshot(project) == before
 
 
-def test_checked_drops_the_records_of_pages_that_are_gone(project):
+@pytest.mark.parametrize("command", [("checked", "payment"), ("check",)])
+def test_the_record_of_a_page_that_is_gone_goes_too(project, command):
     project.page("payment")
     old = project.page("old-name")
     project.run("checked", "payment", "old-name")
     old.unlink()
-    project.run("checked", "payment")
-    assert list(json.loads((project.root / "wiki/checked.json").read_text(encoding="utf-8"))) == ["payment"]
+    for name in ("notes.txt", ".gitkeep", "old-name.txt"):  # not written by the script
+        project.write(f"wiki/checked/{name}", "mine\n")
+    project.run(*command)
+    assert [name.split(".")[0] for name in records(project) if records(project)[name] != "mine\n"] == ["payment"]
+    assert list(records(project).values()).count("mine\n") == 3
 
 
 # check
@@ -468,18 +502,52 @@ def test_check_can_look_at_some_pages_only(project):
     assert (result.stdout, result.returncode) == ("ok: 1 page\n", 0)
 
 
-@pytest.mark.parametrize("text", ['{\n<<<<<<< HEAD\n "payment": {}\n=======\n>>>>>>> other\n}\n', "[]", '{"payment": "x"}', ""])
-def test_records_that_cannot_be_read_are_named_and_written_anew(project, text):
+@pytest.mark.parametrize("text", ["", "x", "{}", "a b c\n", "<<<<<<< HEAD\n", "\udcff"])
+def test_a_record_that_makes_no_sense_is_none(project, text):
     project.page("payment")
     project.page("refund")
     project.run("checked", "payment", "refund")
-    project.write("wiki/checked.json", text)
+    for path in (project.root / "wiki/checked").iterdir():
+        path.write_bytes(text.encode("utf-8", "surrogateescape"))
     result = project.run("check")
-    assert result.stdout.splitlines() == ["format  wiki/checked.json  cannot be read",
-                                          "recheck  wiki/payment.md  never checked", "recheck  wiki/refund.md  never checked"]
-    assert (result.returncode, result.stderr) == (1, "")
+    assert (lines(result), result.returncode, result.stderr) == (["recheck  wiki/payment.md  never checked", "recheck  wiki/refund.md  never checked"], 1, "")
     assert project.run("checked", "payment").returncode == 0
-    assert project.run("check").stdout == "recheck  wiki/refund.md  never checked\n"
+    assert lines(project.run("check")) == ["recheck  wiki/refund.md  never checked"]
+
+
+def test_a_page_with_the_records_of_two_branches_is_right_when_one_of_them_knows_each_path(project):
+    """And after the next comparison there is one record again."""
+    project.write("src/stock.ts", "1\n")
+    project.page("payment", covers="[src/pay.ts, src/stock.ts]")
+    project.run("checked", "payment")
+    kept = {}
+    for path in ("src/pay.ts", "src/stock.ts"):
+        text = (project.root / path).read_text()
+        project.write(path, "2\n")
+        project.run("checked", "payment")
+        kept |= records(project)
+        project.write(path, text)
+    for name, text in kept.items():
+        project.write(f"wiki/checked/{name}", text)
+    project.write("src/pay.ts", "2\n")
+    project.write("src/stock.ts", "2\n")
+    assert len(records(project)) == 2 and project.run("check").stdout == "ok: 1 page\n"
+    project.write("src/pay.ts", "3\n")
+    assert lines(project.run("check")) == ["recheck  wiki/payment.md  src/pay.ts changed"]
+    project.run("checked", "payment")
+    assert len(records(project)) == 1 and project.run("check").stdout == "ok: 1 page\n"
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root may write everything")
+def test_checked_says_when_it_cannot_write(project):
+    project.page("payment")
+    project.run("checked", "payment")
+    project.write("src/pay.ts", "2\n")
+    folder = project.root / "wiki/checked"
+    folder.chmod(0o555)
+    result = project.run("checked", "payment")
+    folder.chmod(0o755)
+    assert (result.stdout, result.returncode) == ("", 1) and "wiki/checked/payment." in result.stderr
 
 
 # Running it
@@ -507,33 +575,3 @@ def test_the_python_that_came_with_the_system_runs_every_command(project):
     results = [project.run(*args, python="/usr/bin/python3") for args in (["index"], ["checked", "payment"], ["check"], ["for", "src/pay.ts"])]
     assert [(result.returncode, result.stderr) for result in results] == [(0, "")] * 4
     assert results[-1].stdout == "wiki/payment.md  Payments\n"
-
-
-@pytest.mark.parametrize("side", ["ours", "theirs"])
-def test_either_side_of_a_conflict_in_the_records_is_safe(project, side):
-    """Two branches each changed a file and checked its page; after the merge both files are new."""
-    project.write("src/stock.ts", "1\n")
-    project.page("payment")
-    project.page("stock", covers="[src/stock.ts]")
-    project.run("checked", "payment", "stock")
-    records, sides = project.root / "wiki/checked.json", {}
-    for name, path, page in (("ours", "src/pay.ts", "payment"), ("theirs", "src/stock.ts", "stock")):
-        before = (project.root / path).read_text(), records.read_text()
-        project.write(path, "2\n")
-        project.run("checked", page)
-        sides[name] = records.read_text()
-        project.write(path, before[0])
-        records.write_text(before[1])
-    project.write("src/pay.ts", "2\n")
-    project.write("src/stock.ts", "2\n")
-    records.write_text(sides[side])
-    other = {"ours": "wiki/stock.md  src/stock.ts changed", "theirs": "wiki/payment.md  src/pay.ts changed"}[side]
-    assert project.run("check").stdout == f"recheck  {other}\n"
-
-
-@pytest.mark.skipif(os.geteuid() == 0, reason="root may read everything")
-def test_records_that_may_not_be_read_are_named(project):
-    project.page("payment")
-    project.run("checked", "payment")
-    (project.root / "wiki/checked.json").chmod(0)
-    assert "format  wiki/checked.json  cannot be read" in project.run("check").stdout.splitlines()

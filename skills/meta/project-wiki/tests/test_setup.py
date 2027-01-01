@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import re
@@ -12,8 +13,9 @@ import pytest
 from conftest import SKILL_DIR
 
 ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
-REPORT = {"created": [], "updated": [], "unchanged": [], "local": False, "excluded": [], "block_left_out": False, "hidden_from_claude": None}
+REPORT = {"created": [], "updated": [], "unchanged": [], "removed": [], "local": False, "excluded": [], "block_left_out": False, "hidden_from_claude": None}
 LOCAL = {**REPORT, "local": True}
+NEW = ["AGENTS.md", "wiki/.gitattributes", "wiki/wiki.py"]
 OLD_BLOCK = "<!-- BEGIN:project-wiki (other words) -->\nold text\n<!-- END:project-wiki -->"
 
 
@@ -58,10 +60,10 @@ def block(name: str = "wiki") -> str:
 
 
 def test_an_empty_project_gets_the_block_and_the_script_and_a_second_run_changes_nothing(app):
-    assert set_up(app) == {**REPORT, "created": ["AGENTS.md", "wiki/wiki.py"]}
+    assert set_up(app) == {**REPORT, "created": NEW}
     assert (app / "wiki/wiki.py").read_bytes() == (SKILL_DIR / "template" / "wiki.py").read_bytes()
     first = snapshot(app)
-    assert set_up(app) == {**REPORT, "unchanged": ["AGENTS.md", "wiki/wiki.py"]}
+    assert set_up(app) == {**REPORT, "unchanged": NEW}
     assert snapshot(app) == first
 
 
@@ -105,7 +107,7 @@ def test_the_script_asks_linters_formatters_and_type_checkers_to_pass_it_by():
 def test_only_the_block_changes(app, newline):
     text = f"\ufeff# App  \n\nRules.\n{OLD_BLOCK}\nAfter it, without a last newline".replace("\n", newline)
     (app / "AGENTS.md").write_bytes(text.encode())
-    assert set_up(app) == {**REPORT, "created": ["wiki/wiki.py"], "updated": ["AGENTS.md"]}
+    assert set_up(app) == {**REPORT, "created": NEW[1:], "updated": ["AGENTS.md"]}
     assert (app / "AGENTS.md").read_bytes().decode() == text.replace(OLD_BLOCK.replace("\n", newline), block().replace("\n", newline))
 
 
@@ -141,10 +143,11 @@ def test_an_agents_md_that_is_not_utf_8_is_refused(app):
 
 
 def test_another_name_is_used_all_through_the_block_and_kept(app):
-    assert set_up(app, "--name", "agent-wiki")["created"] == ["AGENTS.md", "agent-wiki/wiki.py"]
+    files = ["AGENTS.md", "agent-wiki/.gitattributes", "agent-wiki/wiki.py"]
+    assert set_up(app, "--name", "agent-wiki")["created"] == files
     text = (app / "AGENTS.md").read_text(encoding="utf-8")
     assert "python3 agent-wiki/wiki.py check" in text and not re.search(r"(?<!agent-)wiki/", text)
-    assert set_up(app)["unchanged"] == ["AGENTS.md", "agent-wiki/wiki.py"]
+    assert set_up(app)["unchanged"] == files
 
 
 def test_a_second_name_is_refused(app):
@@ -160,7 +163,7 @@ def test_of_two_wikis_one_has_to_be_named(app):
     (app / "wiki-copy").mkdir()
     (app / "wiki-copy/wiki.py").write_bytes((app / "wiki/wiki.py").read_bytes())
     assert run(app).returncode == 1
-    assert set_up(app, "--name", "wiki")["unchanged"] == ["AGENTS.md", "wiki/wiki.py"]
+    assert set_up(app, "--name", "wiki")["unchanged"] == NEW
 
 
 @pytest.mark.parametrize("name", ["docs/wiki", "my wiki", "", "..", "-x"])
@@ -186,7 +189,21 @@ def test_something_else_with_that_name_is_refused(app, path):
 
 def test_an_empty_folder_is_used(app):
     (app / "wiki").mkdir()
-    assert set_up(app)["created"] == ["AGENTS.md", "wiki/wiki.py"]
+    assert set_up(app)["created"] == NEW
+
+
+def test_a_folder_that_holds_only_files_for_git_is_used(app):
+    for name in (".gitignore", ".gitattributes"):
+        (app / "wiki" / name).parent.mkdir(exist_ok=True)
+        (app / "wiki" / name).write_text("# ours\n", encoding="utf-8")
+    assert "wiki/wiki.py" in set_up(app)["created"]
+
+
+def test_a_run_that_was_stopped_can_be_run_again(app):
+    set_up(app)
+    (app / "wiki/wiki.py").unlink()  # it is written after .gitattributes
+    (app / "AGENTS.md").unlink()
+    assert set_up(app) == {**REPORT, "created": ["AGENTS.md", "wiki/wiki.py"], "unchanged": ["wiki/.gitattributes"]}
 
 
 def test_an_older_script_of_ours_is_replaced_and_the_pages_stay(app):
@@ -194,18 +211,93 @@ def test_an_older_script_of_ours_is_replaced_and_the_pages_stay(app):
     current = (app / "wiki/wiki.py").read_bytes()
     (app / "wiki/wiki.py").write_text('"""Written by the project-wiki skill. An older one."""\n')
     (app / "wiki/payment.md").write_text("mine")
-    assert set_up(app) == {**REPORT, "updated": ["wiki/wiki.py"], "unchanged": ["AGENTS.md"]}
+    assert set_up(app) == {**REPORT, "updated": ["wiki/wiki.py"], "unchanged": NEW[:2]}
     assert ((app / "wiki/wiki.py").read_bytes(), (app / "wiki/payment.md").read_text()) == (current, "mine")
+
+
+def older(app: Path, records: str) -> None:
+    """A wiki of 2026: what was compared stood in one file, and two branches that compared the same page were in conflict there."""
+    set_up(app)
+    (app / "pay.ts").write_text("x\n")
+    (app / "stock.ts").write_text("changed since then\n")
+    for name, path in (("payment", "pay.ts"), ("stock", "stock.ts")):
+        (app / f"wiki/{name}.md").write_text(f"---\nsummary: About {name}\ncovers: [{path}]\n---\n## Rules\n- x\n")
+    (app / "wiki/checked.json").write_text(records)
+
+
+def test_an_older_wiki_keeps_what_it_knows(app):
+    now = hashlib.sha256(b"x\n").hexdigest()[:16]
+    (app / "notes.md").write_text("x\n")
+    older(app, json.dumps({"payment": {"pay.ts": now}, "stock": {"stock.ts": "0123456789abcdef"}, "gone": {"gone.ts": now}, "../notes": {"pay.ts": now}}))
+    assert set_up(app) == {**REPORT, "unchanged": NEW, "removed": ["wiki/checked.json"]}
+    assert not (app / "wiki/checked.json").exists()
+    assert sorted(path.name.split(".")[0] for path in (app / "wiki/checked").iterdir()) == ["payment", "stock"]
+    assert sorted(path.name for path in (app / "wiki").iterdir() if path.is_file()) == [".gitattributes", "payment.md", "stock.md", "wiki.py"]
+    result = subprocess.run([sys.executable, "wiki/wiki.py", "check"], cwd=app, capture_output=True, text=True)
+    assert [line for line in result.stdout.splitlines() if line.startswith("recheck")] == ["recheck  wiki/stock.md  stock.ts changed"]
+    assert set_up(app) == {**REPORT, "unchanged": NEW}
+
+
+def test_a_branch_from_before_the_update_does_not_undo_newer_comparisons(app):
+    """It still brings its `checked.json` when it is merged, and knows the files as they were when it began."""
+    older(app, json.dumps({"payment": {"pay.ts": "0123456789abcdef"}}))
+    wiki = [sys.executable, "wiki/wiki.py"]
+    subprocess.run([*wiki, "checked", "payment", "stock"], cwd=app, check=True, capture_output=True)
+    assert set_up(app)["removed"] == ["wiki/checked.json"]
+    assert subprocess.run([*wiki, "check"], cwd=app, capture_output=True, text=True).stdout == "ok: 2 pages\n"
+    subprocess.run([*wiki, "checked", "payment"], cwd=app, check=True, capture_output=True)
+    assert sorted(path.name.split(".")[0] for path in (app / "wiki/checked").iterdir()) == ["payment", "stock"]
+
+
+@pytest.mark.parametrize("records", ["", "<<<<<<< HEAD\n{}\n=======\n", "[]", '{"payment": "x"}'])
+def test_older_records_that_cannot_be_read_stop_it_before_it_writes(app, records):
+    older(app, records)
+    (app / "wiki/wiki.py").write_text('"""Written by the project-wiki skill. An older one."""\n')
+    before = snapshot(app)
+    result = run(app)
+    assert (result.returncode, "wiki/checked.json" in result.stderr, result.stdout) == (1, True, "")
+    assert snapshot(app) == before
 
 
 def test_a_wiki_that_lost_its_script_gets_it_back(app):
     set_up(app)
     (app / "wiki/payment.md").write_text("---\nsummary: Payments\n---\n## Rules\n- x\n")
-    subprocess.run([sys.executable, "wiki/wiki.py", "index"], cwd=app, check=True)
+    subprocess.run([sys.executable, "wiki/wiki.py", "checked", "payment"], cwd=app, check=True, capture_output=True)
     (app / "wiki/wiki.py").unlink()
     refused = run(app, "--name", "agent-wiki")
     assert (refused.returncode, "wiki/" in refused.stderr) == (1, True)
-    assert set_up(app) == {**REPORT, "created": ["wiki/wiki.py"], "unchanged": ["AGENTS.md"]}
+    assert set_up(app) == {**REPORT, "created": ["wiki/wiki.py"], "unchanged": NEW[:2]}
+
+
+FOR_GIT = "index.md merge=union\nchecked/* linguist-generated\n"
+
+
+@pytest.mark.parametrize("before, after", [
+    (None, FOR_GIT),
+    ("*.md text", "*.md text\n" + FOR_GIT),
+    ("index.md merge=union\n*.md text\n", "index.md merge=union\n*.md text\nchecked/* linguist-generated\n"),
+    ("checked/* linguist-generated\r\nindex.md merge=union\r\n", "checked/* linguist-generated\r\nindex.md merge=union\r\n"),
+])
+def test_git_is_told_about_the_files_that_the_script_writes(app, before, after):
+    """It keeps the lines of both sides in the index, and `index` puts that right. The project's own lines in that file stay."""
+    set_up(app)
+    path = app / "wiki/.gitattributes"
+    path.unlink()
+    if before is not None:
+        path.write_bytes(before.encode())
+    kind = "created" if before is None else "unchanged" if before == after else "updated"
+    assert "wiki/.gitattributes" in set_up(app)[kind]
+    assert path.read_bytes().decode() == after
+    assert "wiki/.gitattributes" in set_up(app)["unchanged"]
+
+
+def test_a_record_counts_as_a_file_that_nobody_reads(app):
+    """GitHub folds such a file in a pull request: what people read there is the page."""
+    subprocess.run(["git", "init", "-q", str(app)], check=True)
+    set_up(app)
+    asked = subprocess.run(["git", "-C", str(app), "check-attr", "linguist-generated", "--", "wiki/checked/payment.0123abcd", "wiki/payment.md"],
+                           capture_output=True, text=True, check=True)
+    assert [line.rsplit(": ", 1)[1] for line in asked.stdout.splitlines()] == ["set", "unspecified"]
 
 
 def test_an_agents_md_that_leads_out_of_the_project_is_refused(app):
@@ -219,7 +311,7 @@ def test_an_agents_md_that_leads_out_of_the_project_is_refused(app):
 def test_a_link_inside_the_project_is_followed(app):
     (app / "CLAUDE.md").write_text("# App\n")
     os.symlink("CLAUDE.md", app / "AGENTS.md")
-    assert set_up(app) == {**REPORT, "created": ["wiki/wiki.py"], "updated": ["AGENTS.md"]}
+    assert set_up(app) == {**REPORT, "created": NEW[1:], "updated": ["AGENTS.md"]}
     assert (app / "CLAUDE.md").read_text(encoding="utf-8") == f"# App\n\n{block()}\n"
 
 
@@ -292,7 +384,7 @@ def test_a_tracked_agents_md_gets_the_block_and_nothing_is_kept_out_of_git(app):
     git(app, "init", "-q")
     (app / "AGENTS.md").write_text("# App\n")
     git(app, "add", "AGENTS.md")
-    assert set_up(app) == {**REPORT, "created": ["wiki/wiki.py"], "updated": ["AGENTS.md"]}
+    assert set_up(app) == {**REPORT, "created": NEW[1:], "updated": ["AGENTS.md"]}
     assert git(app, "status", "--short") == "AM AGENTS.md\n?? wiki/\n"
 
 
@@ -366,8 +458,8 @@ def test_a_local_wiki_that_gets_another_name_stays_local(app):
 def test_a_local_wiki_can_be_shared_later(app):
     (private(app) / "wiki/.gitignore").unlink()
     (app / ".git/info/exclude").unlink()
-    assert set_up(app) == {**REPORT, "unchanged": ["AGENTS.md", "wiki/wiki.py"]}
-    assert visible(app).split("\n") == ["?? AGENTS.md", "?? wiki/people.md", "?? wiki/wiki.py", ""]
+    assert set_up(app) == {**REPORT, "created": ["wiki/.gitattributes"], "unchanged": ["AGENTS.md", "wiki/wiki.py"]}
+    assert visible(app).split("\n") == ["?? AGENTS.md", "?? wiki/.gitattributes", "?? wiki/people.md", "?? wiki/wiki.py", ""]
 
 
 def test_a_local_run_that_was_stopped_can_be_run_again(app):
@@ -379,7 +471,7 @@ def test_a_local_run_that_was_stopped_can_be_run_again(app):
 def test_a_gitignore_of_the_projects_own_does_not_make_the_wiki_local(app):
     set_up(app)
     (app / "wiki/.gitignore").write_text("*.tmp\n")
-    assert set_up(app) == {**REPORT, "unchanged": ["AGENTS.md", "wiki/wiki.py"]}
+    assert set_up(app) == {**REPORT, "unchanged": NEW}
 
 
 def test_a_wiki_that_was_local_before_there_was_a_repository_stays_out_of_it(app):
@@ -467,7 +559,7 @@ def test_local_is_refused_when_there_is_a_repository_and_git_does_not_answer(app
     result = run(app, "--local", env=env)
     assert (result.stdout, result.returncode, reason in result.stderr, "Traceback" in result.stderr) == ("", 1, True, False)
     assert snapshot(app) == {}
-    assert json.loads(run(app, env=env).stdout) == {**REPORT, "created": ["AGENTS.md", "wiki/wiki.py"]}
+    assert json.loads(run(app, env=env).stdout) == {**REPORT, "created": NEW}
 
 
 def test_a_computer_without_git_can_use_it(app, tmp_path):

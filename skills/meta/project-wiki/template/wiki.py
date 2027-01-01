@@ -11,6 +11,7 @@ a file, and which pages may be wrong because a file changed after somebody last 
     python3 wiki/wiki.py checked <page>...   after you compared the page with the code: records that it is true now
     python3 wiki/wiki.py index               writes index.md again
 
+The files in checked/ hold fingerprints for this script only.
 The header of a page:
     summary  what the page is about, in one line
     covers   files and folders whose change can make the page wrong: `for` names the page, and `check` after a change
@@ -31,7 +32,6 @@ from __future__ import annotations
 import fnmatch
 import hashlib
 import itertools
-import json
 import os
 import posixpath
 import re
@@ -47,7 +47,7 @@ MAX_WORDS = 600
 MAX_SUMMARY = 120
 MAX_AGE_DAYS = 90  # for a page without `covers`
 INDEX = "index.md"
-RECORDS = "checked.json"  # {page: {covered path: fingerprint}}
+RECORDS = "checked"  # a folder: each comparison of a page is a new file in it, so that branches have nothing to join
 LEFT_OUT = ("node_modules", "__pycache__", "venv")  # of a covered folder, also when no .gitignore names them
 
 # The token shapes of the report-skill-issue skill: a match is a secret, whatever is around it.
@@ -71,9 +71,11 @@ CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)")
 LINK = re.compile(r"\]\(\s*(?:<([^<>\n]+)>|((?:[^()\s]|\([^()\s]*\))+))")  # one level of () inside, as in app/(auth)/page.tsx
 FILE = re.compile(r"(?:[\w@.()\[\]-]+/)+[\w@.()\[\]-]*\.\w+")  # src/pay.ts, and not api/users, src/*.ts or src/<name>.ts
 THAI = re.compile(r"[\u0E00-\u0E7F]")
+RECORD = re.compile(r"([a-z0-9-]+)\.[0-9a-f]{8}")  # the page and an id
 
 
 Rule = tuple[bool, bool, list[str]]  # a line of a .gitignore: leaves out or takes back in, only folders, the pattern in parts
+Records = dict[str, dict[str, dict[str, str]]]  # {page: {covered path: {its fingerprint when it was compared: the name of the record}}}
 
 
 class WrongUse(Exception):
@@ -356,8 +358,8 @@ def fingerprint(project: Path, covered: str) -> str | None:
     return _hash(os.fsencode("\n".join(sorted(f"{file.relative_to(path).as_posix()} {_file_fingerprint(file)}" for file in files))))
 
 
-def changes(project: Path, page: Page, recorded: dict) -> list[tuple[str, str]]:
-    """Why the page may no longer be true, as kinds of problem and details. `recorded` is what RECORDS holds."""
+def changes(project: Path, page: Page, recorded: Records) -> list[tuple[str, str]]:
+    """Why the page may no longer be true, as kinds of problem and details."""
     if not page.covers:
         checked = _date(page.checked)
         if not checked:
@@ -372,21 +374,59 @@ def changes(project: Path, page: Page, recorded: dict) -> list[tuple[str, str]]:
             found.append(("gone", f"{covered} is not there{' (patterns work only in `about`)' if '*' in covered else ''}"))
         elif known and covered not in known:
             found.append(("recheck", f"{covered} was never checked"))
-        elif known and known[covered] != now:
+        elif known and now not in known[covered]:
             found.append(("recheck", f"{covered} changed"))
     return found
 
 
-def read_records(wiki: Path) -> dict | None:
-    """What RECORDS holds, or None when it cannot be read, as after a merge conflict."""
-    path = wiki / RECORDS
-    if not path.is_file():
-        return {}
-    try:
-        records = json.loads(path.read_text(encoding="utf-8"))
-    except (ValueError, OSError):
-        return None
-    return records if isinstance(records, dict) and all(isinstance(value, dict) for value in records.values()) else None
+def record_files(wiki: Path) -> dict[str, list[Path]]:
+    """The files in RECORDS by the name of their page: one, or more after a merge of branches that both compared it."""
+    found: dict[str, list[Path]] = {}
+    for path in sorted((wiki / RECORDS).glob("*")):
+        name = RECORD.fullmatch(path.name)
+        if name:
+            found.setdefault(name.group(1), []).append(path)
+    return found
+
+
+def _key(record: str, path: str) -> str:
+    """What stands for a covered path in a record. In each record it is another one, so that no line is in two of them: git takes a
+    new file with lines of a deleted one for that file with a new name, and then branches that both compared a page are in conflict."""
+    return _hash(os.fsencode(f"{record} {path}"))
+
+
+def read_records(wiki: Path, found: list[Page]) -> Records:
+    recorded: Records = {}
+    files = record_files(wiki)
+    for page in found:
+        for path in files.get(page.name, []):
+            prints = dict(re.findall(r"^(\w+) (\w+)$", path.read_text(encoding="utf-8", errors="replace"), re.M))
+            for covered in page.covers:
+                print_ = prints.get(_key(path.name, covered))
+                if print_:
+                    recorded.setdefault(page.name, {}).setdefault(covered, {})[print_] = path.name
+    return recorded
+
+
+def write_record(wiki: Path, page: str, prints: dict[str, str], beside: bool = False) -> None:
+    """A new file for this comparison, in place of the others of the page or `beside` them. The same comparison gives the same file."""
+    rows = sorted(prints.items())
+    path = wiki / RECORDS / f"{page}.{_hash(os.fsencode(' '.join(itertools.chain(*rows))))[:8]}"
+    text = "".join(f"{_key(path.name, covered)} {print_}\n" for covered, print_ in rows)
+    for old in record_files(wiki).get(page, []):
+        if old != path and not beside:
+            old.unlink()
+    if text and not (path.is_file() and path.read_text(encoding="utf-8", errors="replace") == text):
+        path.parent.mkdir(exist_ok=True)
+        write_text(path, text)
+
+
+def drop_lost_records(wiki: Path, found: list[Page]) -> None:
+    """Those of pages that are not there any more."""
+    files = record_files(wiki)
+    for name in set(files) - {page.name for page in found}:
+        for path in files[name]:
+            path.unlink()
 
 
 def _in_pattern(names: list[str], pattern: list[str], is_folder: bool) -> bool:
@@ -451,7 +491,7 @@ def _named(wiki: Path, found: list[Page], names: list[str]) -> list[Page]:
     return chosen
 
 
-def _problems(wiki: Path, page: Page, recorded: dict, kinds: tuple[str, ...] = ()) -> list[str]:
+def _problems(wiki: Path, page: Page, recorded: Records, kinds: tuple[str, ...] = ()) -> list[str]:
     """The page's problems, one line each: all of them, or only those of some kinds."""
     found = [("format", detail) for detail in page.problems]
     found += [("secret", kind) for kind in page.secrets]
@@ -468,7 +508,8 @@ def _ok(count: int) -> str:
 
 def name_pages(wiki: Path, paths: list[str]) -> int:
     """`covers` names only some files of a part, so for a path that no page covers this names the pages about its neighbours."""
-    project, found, recorded = wiki.parent, pages(wiki), read_records(wiki) or {}
+    project, found = wiki.parent, pages(wiki)
+    recorded = read_records(wiki, found)
     wanted = list(dict.fromkeys(_in_project(project, path) for path in paths))
 
     def line(page: Page, note: str = "") -> str:
@@ -491,10 +532,12 @@ def name_pages(wiki: Path, paths: list[str]) -> int:
 def check(wiki: Path, names: list[str]) -> int:
     found = pages(wiki)
     chosen = _named(wiki, found, names) if names else found
-    recorded = read_records(wiki)
-    problems = [f"format  {wiki.name}/{RECORDS}  cannot be read"] if recorded is None else []
-    for page in chosen:
-        problems += _problems(wiki, page, recorded or {})
+    try:
+        drop_lost_records(wiki, found)
+    except OSError:
+        pass  # whoever may only read the project can check it all the same
+    recorded = read_records(wiki, found)
+    problems = [problem for page in chosen for problem in _problems(wiki, page, recorded)]
     index = wiki / INDEX
     written = index.read_text(encoding="utf-8", errors="replace") if index.is_file() else ""
     if not names and (found or written) and "".join(written.split()) != "".join(index_text(found).split()):  # a formatter may break lines
@@ -524,13 +567,10 @@ def record(wiki: Path, names: list[str]) -> int:
     if refused:
         print("\n".join([*refused, "nothing was written"]))
         return 1
-    recorded = read_records(wiki) or {}
     for page in chosen:
-        _write_date(page.path, not page.covers)  # with `covers`, RECORDS says more, and dates only cause merge conflicts
-        recorded[page.name] = {covered: fingerprint(wiki.parent, covered) for covered in page.covers}
-    known = {page.name for page in found if page.covers}
-    recorded = {name: prints for name, prints in recorded.items() if name in known}
-    write_text(wiki / RECORDS, json.dumps(recorded, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+        _write_date(page.path, not page.covers)  # with `covers`, the record says more, and dates only cause merge conflicts
+        write_record(wiki, page.name, {covered: str(fingerprint(wiki.parent, covered)) for covered in page.covers})
+    drop_lost_records(wiki, found)
     write_text(wiki / INDEX, index_text(found))
     print(_ok(len(chosen)))
     return 0

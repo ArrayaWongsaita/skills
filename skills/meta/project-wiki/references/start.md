@@ -51,6 +51,7 @@ Questions
    | In the report | What to do |
    |---|---|
    | `created`, `updated`, `unchanged` | Nothing. `AGENTS.md` got the block; its other text is as it was |
+   | `removed` | Nothing. It names a file of an older version, whose content moved to `wiki/checked/` |
    | `local` | True when git does not see the wiki, because its `.gitignore` holds `*`. To share it later, delete that file and the line in `excluded`, and run `setup.py` again |
    | `excluded` | The line in `.git/info/exclude` that keeps a new `AGENTS.md` out of git |
    | `block_left_out` | Git would show a change of `AGENTS.md`, so the block of a local wiki is not in it and no agent will look for the wiki. Ask the user: share the wiki after all, or tell each agent about it themselves. The rules for every task would show there too, so write them only when the user says yes to that |

@@ -19,7 +19,8 @@ wiki/
   index.md           one line per page, written by the script
   payment.md         one page per part: a feature, a module, an outside service
   wiki.py            the script
-  checked.json       fingerprints of the files each page covers
+  checked/           with what each page was compared: the script's own notes
+  .gitattributes     lets git merge index.md by itself, and GitHub fold checked/
 ```
 
 ## What goes where
@@ -73,7 +74,7 @@ Run `python3 wiki/wiki.py check`. Each line is one problem:
 | `index` | Run `python3 wiki/wiki.py index` |
 | `secret` | Take it out. Tell the user which kind it is: when it was committed, only replacing it helps |
 
-After a merge conflict in `checked.json` or `index.md`, take either side and run `python3 wiki/wiki.py index`, then `check`. That is safe: a page whose record does not fit the merged code is named `recheck`.
+After a merge conflict in `index.md`, take either side and run `python3 wiki/wiki.py index`. In `checked/` there is nothing to solve. A branch from before an update can still bring a `checked.json`: leave that file there, and run `setup.py` before `check`.
 
 `checked` says that you compared the page with the code, so run it only for pages you have read next to their files. A page that was marked and not read is worse than an old one, because nobody looks at it again.
 
