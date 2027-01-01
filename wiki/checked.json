@@ -14,6 +14,11 @@
     "skills/meta/vibe-delegate/scripts/vibe_turn.py": "b8599687fad090f5"
   },
   "readable-code": {
-    "skills/coding/readable-code/SKILL.md": "7985c912ea86f836"
+    "skills/coding/readable-code/SKILL.md": "c33deb47a2cb21f4"
+  },
+  "readable-code-block": {
+    "skills/coding/readable-code/scripts/page.mjs": "41ae19e22aa7a49f",
+    "skills/coding/readable-code/scripts/side-by-side.mjs": "612e5153db6ff46a",
+    "skills/coding/readable-code/scripts/watch.mjs": "664592c9fdc91efa"
   }
 }
