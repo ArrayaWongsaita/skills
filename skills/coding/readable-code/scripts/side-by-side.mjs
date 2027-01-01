@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Puts the request and the code side by side: each sentence, the code that does it, and what came out when it was called.
-// It runs the calls and looks the code up, so nothing in it is told from memory. Then it asks about what is open.
+// It runs the calls and looks the code up, so nothing in it is told from memory. Below this block it asks the writer
+// about what is open.
 //
 //   node side-by-side.mjs <file with the sentences> <file with code ...>
 //
@@ -15,15 +16,17 @@ import { pathToFileURL } from "node:url";
 import { inspect } from "node:util";
 import { changedLines } from "./changes.mjs";
 import "./import-hooks.mjs";
-import { allNodesIn, childrenOf, holds, lastLineOf, lineOf } from "./nodes.mjs";
-import { asShortAsItCanBe, inLines, inOneLine, shortened, textOf } from "./texts.mjs";
+import { allNodesIn, childrenOf, holds, isInFunction, lastLineOf, lineOf, nameOf as nameOfFunction } from "./nodes.mjs";
+import { asManyAsFit, asShortAsItCanBe, inFull, inLines, inOneLine, shortened, textOf, widthOfLines } from "./texts.mjs";
 import { parse, stop, ts } from "./typescript.mjs";
+import { beginCall, isWatched, seenIn, watch, watchedPlaces } from "./watch.mjs";
 
 const [sentencesFile, ...files] = process.argv.slice(2);
 if (files.length === 0) stop("node side-by-side.mjs <file with the sentences> <file with code ...>");
 const sources = files.map(sourceOf);
 const functions = functionsIn(sources);
 const changes = changedLines();
+watch(sources);
 
 const longTexts = new Set();
 Date.prototype[inspect.custom] = function () { return asShortAsItCanBe(this); };
@@ -31,30 +34,43 @@ Date.prototype[inspect.custom] = function () { return asShortAsItCanBe(this); };
 const rows = [];
 for (const { sentence, pieces, calls } of await rowsIn(sentencesFile)) {
   const tried = [];
-  for (const { steps, run } of calls) tried.push({ steps, call: inLines(steps), ...(await outcomeOf(steps, run)) });
+  for (const { steps, run } of calls) {
+    const one = { steps, call: inLines(steps) };
+    beginCall(one);
+    tried.push(Object.assign(one, await outcomeOf(steps, run)));
+  }
   rows.push({ sentence, code: pieces.map((piece) => ({ piece, places: placesOf(piece, tried) })), tried });
 }
+const allTried = rows.flatMap(({ tried }) => tried);
 
-const paragraphs = rows.map(({ sentence, code, tried }) => [
-  sentence,
-  ...linesOfCode(code),
-  ...tried.flatMap((one, index) => linesOfCall(one, tried[index - 1]?.steps)),
-].join("\n"));
+const sentences = withWhatStandsBelow(rows);
 const used = usedByCalls();
-if (used.length > 0) paragraphs.unshift(["The calls use:", ...used].join("\n  "));
-const open = decisionsWithoutSentence();
-if (open.length > 0) paragraphs.push(`No sentence names what these lines decide: ${open.join(", ")}`);
-console.log(["```text", paragraphs.join("\n\n").replace(/ +$/gm, ""), "```"].join("\n"));
+const [withoutCall, withoutSentence] = [placesThatNoCallShows(), decisionsWithoutSentence()];
+const lastLines = [];
+if (withoutCall.length > 0) lastLines.push(`No call shows what these lines do: ${namesOfLines(withoutCall)}`);
+if (withoutSentence.length > 0) lastLines.push(`No sentence names what these lines decide: ${namesOfLines(withoutSentence)}`);
+console.log(withoutSpacesAtEnds(asBlock()));
 
 const callable = namesToCall();
 const silent = functionsThatGiveNothing();
 const withoutLine = rows.filter(({ code }) => code.length === 0);
-const openLimits = limitsTriedOnOneSide();
 const questions = rows.flatMap(questionsAbout);
+questions.push(...withoutCall.filter(({ sentence }) => sentence === undefined).map(({ node, line, text }) => `No call gets to ${asCode(inShort(text))} (${nameOf(node.getSourceFile(), line)}).`));
 if (withoutLine.length > 0) questions.push(`${withoutLine.length === 1 ? "1 sentence has" : `${withoutLine.length} sentences have`} no line yet, such as "${withoutLine[0].sentence}": put a piece of its line behind each.`);
 if (silent.length > 0) questions.push(`${silent.map(asCode).join(" and ")} ${silent.length === 1 ? "gives nothing back. Does the request say that it gives something?" : "give nothing back. Does the request say that they give something?"}`);
 if (questions.length > 0) console.log(["", "To look at:", ...questions.map((question) => `- ${question}`)].join("\n"));
 process.exit(0);
+
+/** A sentence whose line says it all stands directly above the next one. */
+function asBlock() {
+  const top = used.length > 0 ? [["The calls use:", ...used].join("\n").replaceAll("\n", "\n  ")] : [];
+  const lines = sentences.flatMap(({ sentence, below, hasCalls }) => [...asManyAsFit(sentence.split(" "), " ", widthOfLines), ...below, ...(hasCalls ? [""] : [])]);
+  return ["```text", [...top, lines.join("\n").trimEnd(), ...lastLines].join("\n\n"), "```"].join("\n");
+}
+
+function withoutSpacesAtEnds(text) {
+  return text.replace(/ +$/gm, "");
+}
 
 function sourceOf(file) {
   return parse(file, readFileSync(file, "utf8"));
@@ -64,7 +80,7 @@ async function rowsIn(file) {
   const rows = await import(pathToFileURL(resolve(file)).href).then((module) => module.default).catch((error) => {
     stop(`${file} cannot run: ${error.message}\nWhen the code needs more than Node, such as a browser, write the block by hand.`);
   });
-  if (!rows) stop(`${file} has no sentences: export default [["The sentence.", "a piece of its line", () => cancel(1)]];`);
+  if (!Array.isArray(rows) || !rows.every(Array.isArray)) stop(`${file} has no rows, one for each sentence: export default [["The sentence.", "a piece of its line", () => cancel(1)]];`);
 
   const inFile = childrenOf(sourceOf(file)).find(ts.isExportAssignment)?.expression.elements ?? [];
   return rows.map(([sentence, ...rest], index) => {
@@ -97,10 +113,43 @@ function stepsIn(body) {
   return steps.map((step) => textOf((ts.isReturnStatement(step) && step.expression) || step));
 }
 
-/** A call that ends with a list of things, `[order, mails.length]`, has a line for each of them. */
-function linesOfCall({ steps, things, gave, isThrown }, before) {
+function linesOfCalls(tried) {
+  const groups = withTheSameOutcome(tried);
+  const texts = groups.flatMap((group, index) => textsOfCall(group, groups[index - 1]?.steps));
+  return asManyAsFit(texts, " · ", widthOfLines - 10).map((line) => `      ${line}`);
+}
+
+/** `cancel(0), cancel(99) → throws booking-is-unknown`: calls of one step that follow each other and gave the same. */
+function withTheSameOutcome(tried) {
+  const groups = [];
+  for (const one of tried) {
+    const last = groups.at(-1);
+    if (last && gaveTheSame(last[0], one)) last.push(one);
+    else groups.push([one]);
+  }
+  return groups.map((group) => {
+    const ends = asManyAsFit(group.map(({ things }) => things[0]), ", ", widthOfLines - 8).join(",\n      ");
+    return group.length === 1 ? group[0] : { ...group[0], things: [ends] };
+  });
+}
+
+function gaveTheSame(one, other) {
+  const haveOneStep = [one, other].every(({ steps, things }) => steps.length === 1 && things.length === 1);
+  return haveOneStep && one.gave[0] === other.gave[0] && one.isThrown === other.isThrown;
+}
+
+/** A call that ends with a list of things, `[order, mails.length]`, shows each of them with its own value. */
+function textsOfCall({ steps, things, gave, isThrown }, before) {
   const texts = [inLines(withoutSameStart([...steps.slice(0, -1), things[0]], before)), ...things.slice(1)];
-  return texts.map((text, index) => `      ${text}  →  ${isThrown ? "throws " : ""}${gave[index] ?? "nothing"}`);
+  const outcomes = gave.map((text) => (text === undefined ? "nothing" : asItLooks(text)));
+  return texts.map((text, index) => withOutcome(text, `${isThrown ? "throws " : ""}${outcomes[index]}`));
+}
+
+/** What does not fit beside its call goes below it, so that nobody has to scroll to what came out. */
+function withOutcome(call, outcome) {
+  const lastLine = call.split("\n").at(-1).trim();
+  const fits = outcome.startsWith("\n") || `      ${lastLine} → ${outcome}`.length <= widthOfLines;
+  return `${call}${fits ? " " : "\n        "}→ ${outcome}`;
 }
 
 /** `…` stands for the steps that the call above it began with too. */
@@ -120,7 +169,7 @@ function usedByCalls() {
     }
   };
 
-  for (const { call } of rows.flatMap(({ tried }) => tried)) lookUp(call);
+  for (const { call } of allTried) lookUp(call);
   return declared.filter((one) => used.has(one)).map(inShortForm);
 }
 
@@ -133,11 +182,13 @@ function namesOf(declared) {
   return names.map((name) => name.getText());
 }
 
-/** Values in full, because the reader checks an outcome with them. Of a long function only its head. */
+/** Values in full, because the reader checks an outcome with them. Of a long function only its head. What is wider than the page keeps its own lines. */
 function inShortForm(declared) {
-  const text = textOf(declared);
+  const [text, lines] = [textOf(declared), declared.getText().replace(/;$/, "").split("\n")];
   const isValue = !allNodesIn(declared).some(ts.isBlock);
-  if (text.length <= (isValue ? 480 : 160)) return text;
+  const isList = lines.length > 4 && lines.length <= 14;
+  if (text.length <= widthOfLines) return text;
+  if (isValue ? text.length <= 480 || isList : text.length <= 160) return lines.join("\n");
 
   const ownBlock = declared.body ?? declared.declarationList.declarations[0].initializer?.body;
   return ownBlock ? `${inOneLine(declared.getText().slice(0, ownBlock.getStart() - declared.getStart()))}{ … }` : shortened(text);
@@ -152,7 +203,7 @@ async function outcomeOf(steps, run) {
     for (const one of things.length > 1 ? await Promise.all(value) : [value]) gave.push(await shown(one));
     return { things, gave };
   } catch (error) {
-    return { things: [last], gave: [asItLooks(error?.message ?? String(error))], isThrown: true, breaks: error instanceof TypeError || error instanceof ReferenceError ? String(error) : undefined };
+    return { things: [last], gave: [error?.message ?? String(error)], isThrown: true, breaks: error instanceof TypeError || error instanceof ReferenceError ? String(error) : undefined };
   }
 }
 
@@ -163,10 +214,25 @@ function thingsIn(last) {
   return isList && !expression.elements.some(ts.isSpreadElement) ? expression.elements.map(textOf) : [last];
 }
 
+/** How it looks right after the call, because the next one can change it. A text gets its form where it is printed. */
 async function shown(value) {
-  if (value === undefined) return undefined;
-  if (value instanceof Response) return shortened([value.status, ...headersOf(value), await value.text()].join(" ").trim());
-  return typeof value === "string" ? asItLooks(value) : asDeepAsFits(value);
+  if (value instanceof Response) return shownResponse(value);
+  return value === undefined || typeof value === "string" ? value : inFull(value);
+}
+
+async function shownResponse(response) {
+  const [head, body] = [[response.status, ...headersOf(response)].join(" "), await response.text()];
+  const isShort = head.length + body.length < widthOfLines - 10;
+  const things = isShort ? body : thingsOfJson(body);
+  return [head, things].join(things.includes("\n") ? "\n" : " ").trim();
+}
+
+function thingsOfJson(body) {
+  try {
+    return inFull(JSON.parse(body));
+  } catch {
+    return body;
+  }
 }
 
 /** Those that the code has set itself, with capitals as a request writes them: `Retry-After: 60`. */
@@ -174,19 +240,13 @@ function headersOf({ headers }) {
   return [...headers].filter(([name]) => name !== "content-type").map(([name, value]) => `${name.replace(/\b[a-z]/g, (letter) => letter.toUpperCase())}: ${value}`);
 }
 
-/** What stands last in a long outcome is often what the sentence is about, so its first part gives way. */
-function asDeepAsFits(value) {
-  const texts = [5, 3, 2, 1].map((depth) => inspect(value, { breakLength: Infinity, compact: true, depth }).replaceAll("[Object]", "{ … }").replaceAll("[Array]", "[ … ]"));
-  return texts.find((text) => text.length <= 160) ?? shortened(texts.at(-1));
-}
-
 /** Up to five lines stand in one, with a sign for each new line. A longer text stands below its call, the same one only once. */
 function asItLooks(text) {
   const lines = text.split("\n");
   if (text === "") return inspect(text);
   if (lines.length === 1) return shortened(text);
-  if (lines.length <= 5 && text.length <= 160) return lines.join(" ↵ ");
-  if (longTexts.has(text)) return "the same text as above";
+  if (lines.length <= 5 && text.length <= widthOfLines - 10) return lines.join(" ↵ ");
+  if (longTexts.has(text)) return "the same as above";
   longTexts.add(text);
 
   const rest = lines.length > 20 ? [`… ${lines.length - 20} more lines`] : [];
@@ -208,6 +268,15 @@ function placesOf(piece, tried) {
   return reached.find((places) => places.length > 0) ?? onePerLine;
 }
 
+/** Sentences that the same lines do stand above these together. */
+function withWhatStandsBelow(rows) {
+  const lines = rows.map(({ code }) => linesOfCode(code));
+  return rows.map(({ sentence, tried }, index) => {
+    const isSaidBelow = tried.length === 0 && String(lines[index]) === String(lines[index + 1]);
+    return { sentence, below: [...(isSaidBelow ? [] : lines[index]), ...linesOfCalls(tried)], hasCalls: tried.length > 0 };
+  });
+}
+
 /** Up to three places are all shown. What reads the same stands there once. */
 function linesOfCode(code) {
   const shown = code.flatMap(({ piece, places }) => (places.length === 0 ? [{ name: "?", text: piece }] : seenOf(places)));
@@ -221,7 +290,7 @@ function seenOf(places) {
 function placeOf(source, match) {
   const [first, last] = [match.index, match.index + match[0].length].map((position) => source.getLineAndCharacterOfPosition(position).line);
   const lines = source.text.split("\n").slice(first, last + 1).map((line) => line.trim());
-  return { source, line: first + 1, name: nameOf(source, first + 1), text: lines.join(" ") };
+  return { source, line: first + 1, lastLine: last + 1, name: nameOf(source, first + 1), text: lines.join(" ") };
 }
 
 function nameOf(source, line) {
@@ -239,14 +308,16 @@ function linesFrom({ source, line }) {
 function questionsAbout({ sentence, code, tried }) {
   const words = sentence.split(" ");
   const start = `"${words.length > 8 ? `${words.slice(0, 8).join(" ")} …` : sentence}":`;
+  const isSilent = silent.some((name) => sentence.includes(`\`${name}`));
 
   return [
     ...code.filter(({ places }) => places.length === 0).map(({ piece }) => `${start} ${asCode(piece)} stands nowhere.`),
     ...code.filter(({ places }) => places.length > 3).map(({ piece, places }) => `${start} ${asCode(piece)} stands in ${places.length} places (${firstOf(places)}). Give a longer piece of the line.`),
     ...tried.filter(({ breaks }) => breaks).map(({ call, breaks }) => `${start} ${asCode(inShort(call))} breaks: ${breaks}`),
     ...tried.filter(({ call }) => !showsWhatWasCalled(call)).map(({ call }) => `${start} ${asCode(inShort(call))} does not say what was called. Can the call itself stand there?`),
-    ...(tried.length > 0 && tried.every(showsNothing) && !silent.some((name) => sentence.includes(`\`${name}`)) ? [`${start} its calls gave nothing. Can they end with something that shows what happened?`] : []),
-    ...openLimits.filter((limit) => limit.sentence === sentence).map(({ text, tries }) => `${start} ${asCode(text)} has two sides, and ${tries === 1 ? "one" : "no"} call tries it.`),
+    ...tried.filter(({ steps }) => onlyCompares(steps.at(-1))).map(({ call, gave }) => `${start} ${asCode(inShort(call))} gives only ${asCode(gave[0])}. End it with what came out.`),
+    ...(tried.length > 0 && tried.every(showsNothing) && !isSilent ? [`${start} its calls gave nothing. Can they end with something that shows what happened?`] : []),
+    ...withoutCall.filter((place) => place.sentence === sentence).map((place) => `${start} ${whatIsMissing(place)}`),
   ];
 }
 
@@ -255,24 +326,67 @@ function inShort(call) {
   return text.length > 80 ? `${text.slice(0, 80)}…` : text;
 }
 
+/** `names(orders) === "Ann, Cy"` keeps from the reader what came out. */
+function onlyCompares(last) {
+  const { expression } = parse(sentencesFile, `(${last})`).statements[0]?.expression ?? {};
+  return expression && ts.isBinaryExpression(expression) && ["===", "!==", "==", "!="].includes(expression.operatorToken.getText());
+}
+
 /** A function that gives nothing back. A field that is not there is an outcome. */
 function showsNothing({ call, gave }) {
   return gave.every((one) => one === undefined) && call.endsWith(")");
 }
 
-/** The limits that fewer than two outcomes try, counted over all sentences that show their line. */
-function limitsTriedOnOneSide() {
-  const limits = sources.flatMap(allNodesIn).filter(isLimit).flatMap((limit) => {
-    const shownBy = rows.filter(({ code }) => code.flatMap(({ places }) => seenOf(places)).some(({ source, line }) => source === limit.getSourceFile() && line === lineOf(limit)));
-    const tries = shownBy.flatMap(({ tried }) => tried).reduce((sum, { call }) => sum + outcomesOf(call), 0);
-    return shownBy.length > 0 && tries < 2 ? [{ sentence: shownBy[0].sentence, text: limit.getText(), tries }] : [];
-  });
-  return [...new Map(limits.map((limit) => [limit.text, limit])).values()];
+/** What no call gets to, and places in the lines of the sentences where the calls have not shown all that has to be seen. Each thing is asked about once. */
+function placesThatNoCallShows() {
+  const open = placesThatNoCallProves();
+  const unreached = placesThatNoCallReaches().filter((place) => !open.some(({ node }) => node !== place.node && holds(node, place.node)));
+  const reached = open.filter(({ node }) => !unreached.some(({ runs }) => holds(runs, node)));
+  const innermost = reached.filter(({ node }) => !reached.some((other) => other.node !== node && holds(node, other.node)));
+  const proved = innermost.filter(({ text }, index) => innermost.findIndex((other) => other.text === text) === index);
+  return [...unreached, ...proved].toSorted((one, other) => one.place - other.place);
 }
 
-/** A call that ends with a list, or with several fields, shows two sides at once. */
-function outcomesOf(call) {
-  return /^[[{].*,/.test(call.split(/;\s+/).at(-1)) ? 2 : 1;
+/** A limit that no call stands at, an order, a filter or a rounding that changes nothing. */
+function placesThatNoCallProves() {
+  return watchedPlaces.flatMap((place, index) => {
+    const named = rows.filter((row) => names(row, place));
+    if (named.length === 0 || (allTried.length > 0 && !isWatched(place.node.getSourceFile()))) return [];
+
+    const own = named.flatMap(({ tried }) => tried);
+    const isOwn = place.needs.includes("matters") && own.length > 0;
+    const seen = seenIn(place, isOwn ? own : allTried);
+    const missing = place.needs.find((need) => !seen.has(need));
+    return missing ? [{ ...place, place: index, sentence: named[0].sentence, missing, isOwn }] : [];
+  });
+}
+
+/** What stands outside of the functions runs when the program starts, so no call can get there. */
+function placesThatNoCallReaches() {
+  if (allTried.length === 0) return [];
+  const places = watchedPlaces.filter((place) => place.runs && isInFunction(place.node) && isNew(place.node) && isWatched(place.node.getSourceFile()) && seenIn(place, allTried).size === 0);
+  const first = places.filter((place, index) => !places.slice(0, index).some(({ runs }) => holds(runs, place.node)));
+  const own = first.filter((place) => !first.some((other) => other !== place && calls(other.runs, place.text)));
+  return own.map((place) => ({ ...place, place: watchedPlaces.indexOf(place), sentence: rows.find((row) => names(row, place))?.sentence, missing: "ran" }));
+}
+
+/** `refuse` in `refuse("no-room")` or `list.map(refuse)`, but not in `desk.refuse`. */
+function calls(node, name) {
+  return allNodesIn(node).some((one) => ts.isIdentifier(one) && one.getText() === name && !(ts.isPropertyAccessExpression(one.parent) && one.parent.name === one));
+}
+
+/** Does a sentence name this line, or one that runs after it? */
+function names({ code }, { node, line, runs = node }) {
+  const last = runs === node ? line : lastLineOf(runs);
+  return code.flatMap(({ places }) => seenOf(places)).some((place) => place.source === node.getSourceFile() && place.line <= last && line <= place.lastLine);
+}
+
+/** A sentence has to be shown by its own calls, if it has any. One call at a limit is enough for all sentences. */
+function whatIsMissing({ text, missing, isOwn }) {
+  if (missing === "ran") return `no call gets to ${asCode(inShort(text))}.`;
+  if (missing === "at its limit") return `no call stands exactly at the limit of ${asCode(text)}.`;
+  if (missing !== "matters") return `every call stands on the same side of ${asCode(text)}.`;
+  return isOwn ? `its calls would look the same without ${asCode(text)}. Give them something where it matters.` : `no call shows what ${asCode(text)} does.`;
 }
 
 function firstOf(places) {
@@ -297,7 +411,7 @@ function namesToCall() {
 }
 
 function functionsIn(sources) {
-  return sources.flatMap(allNodesIn).filter(ts.isFunctionLike).map((node) => ({ node, name: (node.name ?? node.parent.name)?.getText() })).filter(({ name }) => name);
+  return sources.flatMap(allNodesIn).filter(ts.isFunctionLike).map((node) => ({ node, name: nameOfFunction(node) })).filter(({ name }) => name);
 }
 
 /** Those that a sentence names in code signs, though no `return` of theirs has a value. */
@@ -315,8 +429,16 @@ function givesSomething(node) {
 function decisionsWithoutSentence() {
   const named = rows.flatMap(({ code }) => code.flatMap(({ places }) => seenOf(places))).map(linesFrom);
   const isNamed = (node) => named.some(({ source, from, to }) => source === node.getSourceFile() && from <= lineOf(node) && lineOf(node) <= to);
-  const open = sources.flatMap(allNodesIn).filter((node) => isDecision(node) && isNew(node) && !isNamed(node));
-  return [...new Set(open.map((node) => nameOf(node.getSourceFile(), lineOf(node))))];
+  return sources.flatMap(allNodesIn).filter((node) => isDecision(node) && isNew(node) && !isNamed(node)).map((node) => ({ node, line: lineOf(node) }));
+}
+
+/** `office.ts:4, :6, prices.ts:2` */
+function namesOfLines(places) {
+  const perFile = [...Map.groupBy(places, ({ node }) => node.getSourceFile())].map(([source, inFile]) => {
+    const [first, ...others] = new Set(inFile.map(({ line }) => line));
+    return [nameOf(source, first), ...others.map((line) => `:${line}`)];
+  });
+  return perFile.flat().join(", ");
 }
 
 /** In a file that has changes, only its new lines count. */

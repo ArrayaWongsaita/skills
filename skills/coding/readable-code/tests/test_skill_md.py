@@ -58,14 +58,14 @@ def test_the_script_prints_the_block_that_the_text_shows(project):
     done = subprocess.run(["node", str(SKILL / "scripts/side-by-side.mjs"), "sentences.ts", "src/office.ts"], cwd=project, capture_output=True, text=True, stdin=subprocess.DEVNULL)
 
     shown = textwrap.dedent(re.search(r"^ *```text\n(.*?)^ *```", TEXT, re.DOTALL | re.MULTILINE).group(1))
-    assert shown.count("→") == 5
+    assert shown.count("→") == 11
     assert done.stdout == f"```text\n{shown}```\n"
 
 
 def test_the_sentences_stand_in_the_request():
     request = " ".join(line.removeprefix(">").removeprefix(" -").strip() for line in TEXT.splitlines() if line.startswith(">"))
     sentences = re.findall(r'^  \["(.+?)", ', SENTENCES, re.MULTILINE)
-    assert len(sentences) == 4
+    assert len(sentences) == 9
     assert all(sentence in request for sentence in sentences)
 
 

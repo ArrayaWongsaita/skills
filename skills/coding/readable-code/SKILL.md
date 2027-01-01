@@ -65,6 +65,7 @@ The usual version is twice as long and says no more: `MAX_PLACES` and `HANDLING_
 - **Start with the heads** of the functions that the request names: "`cancel` gives the money that goes back" is `cancel(number: number): number`. TypeScript works out the other types.
 - **The story stands on top,** in an exported function, in paragraphs. Below it stands only what two places need, one item of a list, one endpoint, one value with several cases (`gradeOf(score)`), and machinery that no sentence mentions.
 - **Everything is said once.** A word of the request is also the value in the code (`"course-is-full"`). What several functions need, such as `bookings` and `now`, stands around them.
+- **Keep what happened, and work out the rest from it.** What a sentence says about each course is asked course by course: `bookingsOf(course).length * course.price`.
 - **Names are the words of the request.** What a rule asks about is a value with its unit (`daysToStart`, `pricePerNight`), a yes or no reads as a statement (`isMember`), and a function is called after what it gives back (`initialsOf`). A number stands in its line, and gets a name when two places need it.
 - **Shapes.** What a sentence names together stands in one line, such as a status and its reason: `failure(404, "seat-is-unknown")`. Two cases are a `? :`, more of them a function that returns early. Things of one kind are a table, a line for each: a command and its function, a field and what is right for it (`seats: (value) => isWholeNumber(value, 1, 8)`). A list goes through one chain, or through a `for` loop when each step needs the one before it or two lists come out. A `catch` stands around the one step whose failure the request speaks about.
 - **A refusal leaves at once:** returned where the function gives an outcome or a `Response`, thrown where it gives a plain value, and then answered in one place, where the program meets its user.
@@ -79,58 +80,85 @@ Two scripts help here. Run them without opening them: they print all that they w
 
 1. Run `node <folder of this skill>/scripts/readable.mjs` in the project. It looks at the lines that changed since the last commit, or at the files that you name, and asks about places that are often longer or harder than their request. Change each one, or leave it when the code is clearer as it is.
 
-2. Put the request beside the code. Write `sentences.ts` beside `package.json`, with a row for each sentence about what the code has to do: the sentence as it stands in the request, and a piece of the line that does it, or a list of pieces when several lines do. Often the code says it all. Where code is easily wrong, calls follow, as a user of the code makes them: one on each side of a limit, one for a sum or a text that is put together, and after a step one that looks from outside at what the step changed. A call may be `async`. It ends with what the sentence is about (`park(car).place`), for a refusal its reason. Steps that several calls share are a helper, such as `cancelOn`.
+2. Put the request beside the code, which is also how you try it. Write `sentences.ts` beside `package.json`: it is no test, and goes again in step 4. It has a row for each sentence about what the code has to do: the sentence as it stands in the request, a piece of the line that does it, or a list of pieces when several lines do, and calls that show it, made as a user of the code makes them. Every line has to be reached by some call, and a limit needs a call on each side. An order, a sum or a text that is put together needs one with things where each part of it matters. A step that changes something needs one that looks at it from outside. A sentence that the calls of another one show already needs none of its own.
+
+   A call reads like its sentence. What the sentence counts is what a helper is given (`cancelDaysBefore(7)`), and it ends with what the sentence is about (`park(car).place`). It may be `async`. An error that is thrown is shown as it is.
 
    ```ts
    import { openOffice } from "./src/office.ts";
 
-   let today = new Date("2027-03-01");
-   const { book, cancel, doorList } = openOffice(() => today);
-   const thai = { title: "Thai", price: 1000, startsOn: new Date("2027-03-20") };
-   const cancelOn = (day: string) => { const number = book("Cy", thai); today = new Date(day); return cancel(number); };
+   const startsOn = new Date("2027-03-20");
+   const [thai, yoga] = [{ title: "Thai", price: 1000, startsOn }, { title: "Yoga", price: 1000, startsOn }];
+   const { book, cancel, doorList } = openOffice(() => new Date("2027-03-01"));
+   const bookTimes = (times: number) => Array.from({ length: times }, () => book("Ben", thai)).at(-1);
+   const cancelDaysBefore = (days: number, price = 1000) => {
+     const { book, cancel } = openOffice(() => new Date(`2027-03-${20 - days}`));
+     return cancel(book("Ben", { title: "Thai", price, startsOn }));
+   };
 
    export default [
-     ["`book` takes a place for a student and gives the number of the booking.", "return bookings.length",
-       () => book("Ben", thai), () => book("Ann", thai)],
-     ["and a cancelled booking takes none.", "!booking.isCancelled", () => { cancelOn("2027-03-01"); return doorList(thai); }],
-     ["A booking that is cancelled already,", "isCancelled) refuse"],
+     ["`book` takes a place for a student and gives the number of the booking.", "return bookings.length"],
+     ["A course has 12 places,", ">= 12", () => bookTimes(12), () => book("Cy", thai)],
+     ["and a cancelled booking takes none.", "!booking.isCancelled", () => { cancel(1); return book("Cy", thai); }],
+     ["`cancel` gives the money that goes back.", "return moneyBack - fee"],
+     ["A booking that is cancelled already,", "isCancelled) refuse", () => cancel(1), () => cancel(99)],
+     ["or whose course has started, is refused.", "daysToStart <= 0", () => cancelDaysBefore(1), () => cancelDaysBefore(0)],
      ["More than 7 days before the start, all the money goes back, later half of it.", "const moneyBack",
-       () => cancelOn("2027-03-12"), () => cancelOn("2027-03-13")],
+       () => cancelDaysBefore(8), () => cancelDaysBefore(7)],
+     ["The school keeps a fee of 50 baht, but never more than the money that goes back.", "const fee", () => cancelDaysBefore(7, 60)],
+     ["`doorList` names the students of a course in the order of the alphabet, one on each line.", ".toSorted()",
+       () => { book("Ben", yoga); book("Ann", yoga); return doorList(yoga); }],
    ];
    ```
 
-3. Run `node <folder of this skill>/scripts/side-by-side.mjs sentences.ts src/office.ts`, with every file that has code of the request. It finds the lines, makes the calls, and prints a block:
+3. Run `node <folder of this skill>/scripts/side-by-side.mjs sentences.ts src/office.ts`, with every file that has code of the request. It finds the lines, makes the calls, watches the code while it runs, and prints a block:
 
    ```text
    The calls use:
-     let today = new Date("2027-03-01")
-     const { book, cancel, doorList } = openOffice(() => today)
-     const thai = { title: "Thai", price: 1000, startsOn: new Date("2027-03-20") }
-     const cancelOn = (day: string) => { const number = book("Cy", thai); today = new Date(day); return cancel(number); }
+     const startsOn = new Date("2027-03-20")
+     const [thai, yoga] = [{ title: "Thai", price: 1000, startsOn }, { title: "Yoga", price: 1000, startsOn }]
+     const { book, cancel, doorList } = openOffice(() => new Date("2027-03-01"))
+     const bookTimes = (times: number) => Array.from({ length: times }, () => book("Ben", thai)).at(-1)
+     const cancelDaysBefore = (days: number, price = 1000) => { … }
 
    `book` takes a place for a student and gives the number of the booking.
      :11  return bookings.length;
-         book("Ben", thai)  →  1
-         book("Ann", thai)  →  2
+   A course has 12 places,
+     :8  if (bookingsOf(course).length >= 12) refuse("course-is-full");
+         bookTimes(12) → 12 · book("Cy", thai) → throws course-is-full
 
    and a cancelled booking takes none.
      :32  return bookings.filter((booking) => booking.course === course && !booking.isCancelled);
-         cancelOn("2027-03-01"); doorList(thai)  →  Ann ↵ Ben
+         cancel(1); book("Cy", thai) → 13
 
+   `cancel` gives the money that goes back.
+     :24  return moneyBack - fee;
    A booking that is cancelled already,
      :18  if (booking.isCancelled) refuse("already-cancelled");
+         cancel(1) → throws already-cancelled · cancel(99) → throws booking-is-unknown
+
+   or whose course has started, is refused.
+     :19  if (daysToStart <= 0) refuse("course-has-started");
+         cancelDaysBefore(1) → 450 · cancelDaysBefore(0) → throws course-has-started
 
    More than 7 days before the start, all the money goes back, later half of it.
      :21  const moneyBack = daysToStart > 7 ? booking.course.price : booking.course.price / 2;
-         cancelOn("2027-03-12")  →  950
-         cancelOn("2027-03-13")  →  450
+         cancelDaysBefore(8) → 950 · cancelDaysBefore(7) → 450
 
-   No sentence names what these lines decide: :8, :15, :19, :22
+   The school keeps a fee of 50 baht, but never more than the money that goes back.
+     :22  const fee = Math.min(50, moneyBack);
+         cancelDaysBefore(7, 60) → 0
+
+   `doorList` names the students of a course in the order of the alphabet, one on each line.
+     :28  return bookingsOf(course).map((booking) => booking.student).toSorted().join("\n");
+         book("Ben", yoga); book("Ann", yoga); doorList(yoga) → Ann ↵ Ben
+
+   No sentence names what these lines decide: :15
    ```
 
-   The last line is for the reader: it stays in the block, and needs no answer. Below the block the script asks about what is open, such as a limit that no call tries. Mend the code or `sentences.ts` and run it again, until each call gives what its sentence says.
+   The last line is for the reader: it stays in the block, and needs no answer. Below the block stand questions about what is open, for you alone, such as a line that no call gets to, a limit that no call stands at, or an order that the calls do not show. Mend the code or `sentences.ts` and run it again, until each call gives what its sentence says.
 
-4. Delete `sentences.ts`. End your reply, or the description of the pull request, with the whole block, copied as it was printed: the reviewer ticks it off. Above it, say what a helper does that the block shows only as `{ … }`. Below it stands this list:
+4. End your reply with the whole block, copied as it was printed: the reviewer ticks it off. Then delete `sentences.ts`. Above the block, say what a helper does that it shows only as `{ … }`. Below it stands this list:
 
    Not in the request:
    - A student can book the same course twice, and has two places then.

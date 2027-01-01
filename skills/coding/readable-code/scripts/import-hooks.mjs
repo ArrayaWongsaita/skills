@@ -1,10 +1,11 @@
 // Lets Node import the code of the project as the project's own tools do: without file endings, through the aliases
 // of tsconfig.json, and with what Node cannot read itself, such as JSX, enums and decorators.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import module from "node:module";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { configIn, finderOfModules, stop, toJavaScript } from "./typescript.mjs";
+import { watchedText } from "./watch.mjs";
 
 if (!module.registerHooks) stop("this needs Node 22.15 or later");
 
@@ -24,9 +25,10 @@ module.registerHooks({
     return { url: pathToFileURL(found.resolvedFileName).href, shortCircuit: true };
   },
   load(url, context, next) {
-    if (!isOurs(url)) return next(url, context);
-    const file = fileURLToPath(url);
-    return { format: "module", source: toJavaScript(readFileSync(file, "utf8"), file, options), shortCircuit: true };
+    const file = url.startsWith("file:") ? fileURLToPath(url) : undefined;
+    const watched = file && watchedText(realpathSync(file));
+    if (isOurs(url)) return { format: "module", source: toJavaScript(watched ?? readFileSync(file, "utf8"), file, options), shortCircuit: true };
+    return watched ? { ...next(url, context), source: watched } : next(url, context);
   },
 });
 

@@ -1,8 +1,12 @@
 /** How code and values read in the block that the script prints. */
+import { inspect } from "node:util";
 import { childrenOf } from "./nodes.mjs";
 import { ts } from "./typescript.mjs";
 
-/** The text of a node in one line, without `await`. */
+/** About as much as the description of a pull request shows without scrolling. */
+export const widthOfLines = 120;
+
+/** The text of a node in one line, without `await`. A new line of a text that it holds stays to be seen. */
 export function textOf(node) {
   return inOneLine(withoutAwait(node)).replace(/;$/, "");
 }
@@ -13,6 +17,8 @@ export function inOneLine(text) {
 }
 
 function withoutAwait(node) {
+  if (ts.isTemplateLiteralToken(node)) return node.getText().replaceAll("\n", " ↵ ");
+
   const inside = ts.isParenthesizedExpression(node) ? node.expression : node;
   if (ts.isAwaitExpression(inside)) return withoutAwait(inside.expression);
 
@@ -23,15 +29,26 @@ function withoutAwait(node) {
   }, node.getText());
 }
 
-/** As many steps in each line as fit into it. */
 export function inLines(steps) {
+  return asManyAsFit(steps, "; ", widthOfLines).join(";\n      ");
+}
+
+/** As many texts in each line as fit into it. One that has several lines itself stands alone. */
+export function asManyAsFit(texts, between, width) {
   const lines = [];
-  for (const step of steps) {
-    const together = [...lines.slice(-1), step].join("; ");
-    if (together.length <= 120) lines.splice(-1, 1, together);
-    else lines.push(step);
+  for (const text of texts) {
+    const together = [...lines.slice(-1), text].join(between);
+    if (together.length <= width && !together.includes("\n")) lines.splice(-1, 1, together);
+    else lines.push(text);
   }
-  return lines.join(";\n      ");
+  return lines;
+}
+
+/** In one line when it fits, and else a line for each thing: a list that was cut short did not show its order. */
+export function inFull(value) {
+  const inOneLine = inspect(value, { depth: 8, breakLength: Infinity, compact: true });
+  if (inOneLine.length <= widthOfLines - 10) return inOneLine;
+  return inspect(value, { depth: 8, breakLength: widthOfLines - 10, compact: true, maxStringLength: 60, maxArrayLength: 12 });
 }
 
 export function shortened(text) {
