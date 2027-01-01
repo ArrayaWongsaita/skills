@@ -40,6 +40,7 @@ For each path, ask what a change there does. It can make the page wrong: `covers
 
 - Change the sentence that is no longer true. Do not add a line below it, a date or "updated": git has the history.
 - When a decision was turned round, the old one stays in the line behind "Dropped:", with the reason that it had. That reason may still hold, and the next agent would propose the same again.
+- When a line nearly says the new thing, widen that line. Two lines about one thing are both read, and one day only one of them is corrected.
 - No work status: what is left to do, what waits for review, who does what. It is wrong within days, and nobody comes back for it.
 - Link a document instead of repeating it, under the heading its content belongs to: `Why a webhook: [ADR 4](../docs/adr/0004.md)`.
 - Up to 600 words. Whoever adds a line to a full page also makes room for it: move one subject, with all its reasons, to a page of its own that has the same `about`. Do not shorten sentences until the page fits: what goes first is a reason or a dropped alternative, and nobody can find those again.

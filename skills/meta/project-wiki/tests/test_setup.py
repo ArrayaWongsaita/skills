@@ -68,16 +68,21 @@ def test_an_empty_project_gets_the_block_and_the_script_and_a_second_run_changes
 
 
 def test_the_commands_in_the_block_run_as_they_are_written(app):
+    def execute(command: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, *shlex.split(command)], cwd=app, capture_output=True, text=True, encoding="utf-8")
+
     set_up(app, "--name", "agent-wiki")
     (app / "pay.ts").write_text("x\n")
     (app / "agent-wiki/payment.md").write_text("---\nsummary: Payments\ncovers: [pay.ts]\n---\n## Rules\n- Never a float.\n")
-    commands = re.findall(r"`python3 ([^`]+)`", (app / "AGENTS.md").read_text(encoding="utf-8"))
-    outputs = []
-    for command in commands:
-        words = shlex.split(command.replace("<files you will touch>", "pay.ts").replace("<page>", "payment"))
-        outputs.append(subprocess.run([sys.executable, *words], cwd=app, capture_output=True, text=True, encoding="utf-8"))
-    assert [(result.returncode, result.stderr) for result in outputs] == [(0, ""), (1, ""), (0, "")]
-    assert outputs[0].stdout == "agent-wiki/payment.md  recheck: never checked\n  Rules\n  - Never a float.\n"
+    ask, check = re.findall(r"`python3 ([^`]+)`", (app / "AGENTS.md").read_text(encoding="utf-8"))
+    ask = ask.replace("<what you will do, and other words for the things it touches>", "round the amount up, float")
+    said = execute(ask.replace("<files you will touch, if you know them>", "pay.ts"))
+    assert (said.stdout, said.returncode, said.stderr) == ("agent-wiki/payment.md  recheck: never checked\n  Rules\n  - Never a float.\n", 0, "")
+    assert "<" not in ask.replace("<files you will touch, if you know them>", "") + check
+    problems = execute(check)
+    assert (problems.returncode, problems.stderr) == (1, "")
+    checked = execute(re.search(r"Then run `python3 ([^`]+)`", problems.stdout).group(1))
+    assert (checked.returncode, checked.stderr, execute(check).stdout) == (0, "", "ok: 1 page\n")
 
 
 def test_the_block_stays_under_250_words():
@@ -85,9 +90,21 @@ def test_the_block_stays_under_250_words():
 
 
 def test_the_block_tells_both_agents_who_writes_the_pages():
-    """An agent that hands out work has not loaded the skill, so the block is all that it and its worker have read."""
+    """An agent that hands out work has not loaded the skill, so the block is all that it and its worker have read. The second half
+    must not sound like something to pass on: most agents told their worker "write the pages yourself", as an earlier wording had it."""
     rule = next(line for line in block("agent-wiki").split("\n") if "`Wiki:` line" in line)
-    assert "When you work for another agent" in rule and "change nothing in `agent-wiki/`" in rule and "When one works for you" in rule
+    assert "When you work for another agent" in rule and "change nothing in `agent-wiki/`" in rule
+    assert "When you give work to another agent,** tell it to do just that" in rule
+    assert "write the pages yourself, from its reply and from what the user said" in rule  # which a worker does not always pass back
+
+
+def test_the_block_asks_for_a_line_or_a_wider_one():
+    """Each part was won on the bench: without "or widen one" a rule that a page nearly has was written a second time, in 6 of 9 runs;
+    without "even if no code changed" a trial that brought nothing was forgotten, in 3 of 6; without the last sentence most agents
+    told about their own code."""
+    rule = next(line for line in block().split("\n") if line.startswith("- **Add a line"))
+    assert rule.startswith("- **Add a line, or widen one,** when the user gave a rule or a reason that the code cannot show, or something failed")
+    assert "even if no code changed" in rule and rule.endswith("Otherwise add nothing: explain your own choices in the code.")
 
 
 def test_the_block_is_written_the_way_a_formatter_leaves_it():
