@@ -312,9 +312,42 @@ function seenOf(places) {
 }
 
 function placeOf(source, match) {
-  const [first, last] = [match.index, match.index + match[0].length].map((position) => source.getLineAndCharacterOfPosition(position).line);
-  const lines = source.text.split("\n").slice(first, last + 1).map((line) => line.trim());
-  return { source, line: first + 1, lastLine: last + 1, name: nameOf(source, first + 1), text: lines.join(" ") };
+  const [from, to] = [match.index, match.index + match[0].length];
+  const [line, lastLine] = [from, to].map((position) => source.getLineAndCharacterOfPosition(position).line + 1);
+  const text = source.text.split("\n").slice(line - 1, lastLine).map((line) => line.trim()).join(" ");
+  const place = { line, lastLine, text, ...withItsTag(source, { from, to, line, text }) };
+  return { source, ...place, name: nameOf(source, place.line) };
+}
+
+/** A formatter gives an attribute, or a text between two tags, a line of its own. It reads with its tag: `<button … disabled={isSending} …>`. */
+function withItsTag(source, { from, to, line, text }) {
+  const part = allNodesIn(source).findLast((node) => {
+    if (ts.isJsxAttribute(node)) return node.getStart() <= from && to <= node.end;
+    return ts.isJsxElement(node) && node.openingElement.end <= from && to <= node.closingElement.getStart();
+  });
+  const tag = part?.openingElement ?? part?.parent.parent;
+  if (!tag || lineOf(tag) === line || (ts.isJsxElement(part) && /^[{<]/.test(text))) return undefined;
+
+  const ways = ts.isJsxElement(part) ? elementInOneLine(part) : [attributeInItsTag(part, tag)];
+  const shown = ways.find((way) => way.length <= widthOfLines - 10);
+  return shown && { line: lineOf(part), lastLine: lastLineOf(part), text: shown };
+}
+
+/** In full, and without its attributes. */
+function elementInOneLine({ openingElement, children, closingElement }) {
+  const [name, inside] = [openingElement.tagName.getText(), inOneLine(children.map((child) => child.getText()).join("").trim())];
+  const short = openingElement.attributes.properties.length > 0 ? `<${name} …>` : `<${name}>`;
+  return [tagInOneLine(openingElement), short].map((opening) => opening + inside + closingElement.getText());
+}
+
+function attributeInItsTag(attribute, { tagName, attributes: { properties } }) {
+  const [before, after] = [attribute === properties[0] ? "" : " …", attribute === properties.at(-1) ? "" : " …"];
+  return `<${tagName.getText()}${before} ${tagInOneLine(attribute)}${after}>`;
+}
+
+/** Without the spaces that a broken-up `disabled={ isSending } >` has left. */
+function tagInOneLine(node) {
+  return inOneLine(node.getText()).replace(/=\{ ([^{}]*) \}/g, "={$1}").replace(/ >$/, ">");
 }
 
 function nameOf(source, line) {

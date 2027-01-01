@@ -293,6 +293,55 @@ def test_a_component_without_the_name_that_gives_it_a_page(project):
         assert "gets a page when this file is called sentences.tsx" in done.stderr
 
 
+ASK = """
+export function Ask({ name, isSending, onNo }: { name: string; isSending: boolean; onNo: () => void }) {
+  return (
+    <section>
+      <h2
+        className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 sm:text-3xl lg:text-4xl"
+      >
+        Invite {name}?
+      </h2>
+      <button
+        type="submit"
+        disabled={
+          isSending
+        }
+        className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+      >
+        Yes
+      </button>
+      <button type="button" onClick={() => onNo()}>
+        Not now
+      </button>
+      <small>It costs nothing.</small>
+    </section>
+  );
+}
+"""
+
+
+def test_what_a_formatter_has_broken_up_stands_with_its_tag(with_page):
+    """`:20  Not now` says nothing about the button, and `disabled={isSending}` not what is disabled."""
+    rows = """
+import { render } from "@testing-library/react";
+import { Ask } from "./ask.tsx";
+const ask = (isSending: boolean) => render(<Ask name="Ann" isSending={isSending} onNo={() => {}} />).getAllByRole("button");
+export default [
+  ["It asks first.", "Invite {name}?"],
+  ["While it is sent, the button is disabled.", ["isSending\\n", "Yes"], () => ask(true)[0]],
+  ["`Not now` sends nothing.", "Not now", () => ask(false)[1]],
+  ["It costs nothing.", "It costs nothing."],
+];
+"""
+    shown = block_of(with_page, rows, ASK, "ask.tsx")
+    assert "\n  :5  <h2 …>Invite {name}?</h2>\n" in shown
+    assert "\n  :12  <button … disabled={isSending} …>\n  :10  <button …>Yes</button>\n" in shown
+    assert """\n  :19  <button type="button" onClick={() => onNo()}>Not now</button>\n""" in shown
+    assert "\n  :22  <small>It costs nothing.</small>\n" in shown
+    assert '"`Not now` sends nothing.": no call gets to `onNo()`.' in shown
+
+
 CARDS = """
 export function Cards() {
   return (
