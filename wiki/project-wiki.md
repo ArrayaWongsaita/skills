@@ -15,8 +15,7 @@ checked: 2027-01-01
 ## Pitfalls
 - An agent passes over what it shall do when that is the last sentence of a paragraph on something else. The offer of that rule came in 0 of 3 updates, and as a numbered step of its own in 4 of 4.
 - An agent that hands out work passes the block's words on as an order. "Say so in your message, and write the pages yourself" made 9 of 12 tell their worker to write the pages. A sentence for the one who hands out work has to name who does what.
-- A judge of model runs that looks for words lets wrong answers through: one passed messages that told the worker to write the pages. Try a new judge on wrong answers first, in `skills/meta/project-wiki/evals/bench/answers.py`, and read some of the runs that it passed.
+- A project has rules, hooks and workflows of its own that rely on what `wiki.py` prints, and nothing in this repo fails when they go wrong. When a command goes or prints something else, say so in step 2 of "Update" in [SKILL.md](../skills/meta/project-wiki/SKILL.md). Without it, a rule that counted on a name for each page led to fewer pages after an update, while the command still worked and `check` said `ok`.
 
 ## Facts
-- `claude -p` reads neither `AGENTS.md` nor `CLAUDE.md` in a folder that nobody has trusted, and does not say so (tried on 2027-01-01 with 2.1.358). `skills/meta/project-wiki/evals/fixtures/claude_run.py` puts the text into the first message instead.
 - Do not cite arXiv 2605.18490 for "a wiki gives better supported citations": its version 3 withdrew that claim after an error in its scorer was corrected (<https://arxiv.org/abs/2605.18490>).
