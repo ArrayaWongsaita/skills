@@ -3,7 +3,7 @@
 For contract 2.0, 24 whole programs were built from nothing with all of these skills. Their results stand in
 `docs/superpowers/specs/2026-12-26-architecture-contract-2-design.md`; the ones on this page are older.
 
-Make a project with `arch-core/scripts/scaffold.py` for each run, link `arch-core`, `readable-code`, `arch-domain` and `arch-application`
+Make a project with `arch-core/scripts/scaffold.py` for each run, link `arch-core`, `arch-domain` and `arch-application`
 into its `.claude/skills/`, and give a fresh agent one task, twice each. Do not tell the agent what is looked for. The messages have the
 same frame as those in `arch-domain/evals/acceptance.md`.
 

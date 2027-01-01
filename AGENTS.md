@@ -15,7 +15,7 @@ Each skill lives in `skills/<category>/<name>/`:
 - `evals/acceptance.md`: the acceptance checks.
 - `skills/architecture/`: the architecture skill family. `arch-core/template/contract.md` is the versioned contract, `contract-versions.json` records each version, a skill that relies on the contract or on another skill carries `reviewed-against.json`, and `scripts/` and `tests/` check them.
 
-Designs and implementation plans are in `docs/superpowers/specs/` and `docs/superpowers/plans/`. Each one records what was decided on its date, and later ones reverse parts of it without a note in the old file: where a document and a skill disagree, the skill is right. The teaching skills that some of them describe (`course-research`, `slide-design`, `react-slides`, `part-slides`, `course-builder`) are gone.
+Designs and implementation plans are in `docs/superpowers/specs/` and `docs/superpowers/plans/`. Each one records what was decided on its date, and later ones reverse parts of it without a note in the old file: where a document and a skill disagree, the skill is right. The teaching skills that some of them describe (`course-research`, `slide-design`, `react-slides`, `part-slides`, `course-builder`) are gone, and so is `readable-code`.
 
 Skills are installed from GitHub with `npx skills`, which copies each one into `~/.agents/skills/<name>` and links `~/.claude/skills/<name>` to that copy (`~/.agents/.skill-lock.json` records the source and the install date). A change in a checkout of this repo reaches an agent only after it is merged into `main` on GitHub and the installed copy is updated (`npx skills update`, or install the skill again). Test a change against a checkout, not against the installed copy, which can be older than `main`.
 
