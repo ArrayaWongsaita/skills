@@ -41,8 +41,9 @@ Follow `references/start.md`: read what is there, sort it, show the user one lis
 ## Update: the project has a wiki, and this skill is newer
 
 1. Run `python3 <skill>/scripts/setup.py <project>`: it brings the script and the block up to date, and never touches a page. Then run `python3 wiki/wiki.py check`.
-2. When no page has an `about` yet, look at the folders in `covers`: one that is there only so that `for` finds the page moves to `about`, as `references/pages.md` says.
-3. When nothing in the project says how code should read, end your reply with a question: may this line go into `AGENTS.md`, outside the block? `Write code that is short, easy to read, and says what it means.` Write it after a yes.
+2. Correct what stands outside the block and was written for the older script, such as a rule of the project, a hook or a workflow. Read the rest of `AGENTS.md`, and find the others with `git grep -n --untracked 'wiki\.py' -- ':(exclude)*/wiki.py'`. `for` prints the lines that fit best, and no longer names every page about a file: text that wants whole pages has to name them, or send the reader to `wiki/index.md`. The command `index` is gone, because `check` writes that file. Tell the user which sentences you changed, and ask when you cannot tell what one is for.
+3. When no page has an `about` yet, look at the folders in `covers`: one that is there only so that `for` finds the page moves to `about`, as `references/pages.md` says.
+4. When nothing in the project says how code should read, end your reply with a question: may this line go into `AGENTS.md`, outside the block? `Write code that is short, easy to read, and says what it means.` Write it after a yes.
 
 ## Record: something was learned
 
