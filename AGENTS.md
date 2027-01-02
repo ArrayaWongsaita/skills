@@ -52,6 +52,7 @@ Tests never call GitHub or a model provider.
 - **Code:** write code that is short, easy to read, and says what it means.
 - **Commits:** use Conventional Commits with the skill as the scope, such as `fix(foreman): …` or `feat(report-skill-issue): …`. Make one commit per change.
 - **JavaScript:** templates, scripts and docs use `pnpm`, not `npm`.
+- **Trials and worktrees:** everything that a trial of a skill makes, and every extra worktree, goes into the one folder `~/skill-trials/`, with a folder of its own for each trial. Put nothing beside this repo or anywhere else in `~/Documents`: it buries the owner's own files. When the work is merged or dropped, remove its worktree and keep only the report of the trial.
 - **Runs against a real model:** they use up the owner's plan. Say how many runs you want and ask before the first one.
 
 ## A new skill
