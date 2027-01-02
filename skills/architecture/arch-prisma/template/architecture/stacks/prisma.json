@@ -1,7 +1,0 @@
-{
-  "skill": "arch-prisma",
-  "layer": "infrastructure",
-  "packages": ["@prisma/[^/]+", "prisma", "pg"],
-  "kinds": ["adapter"],
-  "ownFolders": { "src/prisma": ["contract.d", "database", "migrations.spec", "module-tables.spec", "test-database"] }
-}

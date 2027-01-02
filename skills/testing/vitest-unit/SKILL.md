@@ -11,7 +11,7 @@ Talk with the user in their language. Code and test titles are in the language t
 
 All paths below are relative to this skill's base directory, written `<skill>/…`.
 
-- **A project with `docs/architecture/contract.md`** follows the `arch-*` skills: use their rules, `pnpm check` and `pnpm faults`, and leave this skill.
+- **A project with `docs/architecture/contract.md`** has its own rules: use them, `pnpm check` and `pnpm faults`, and leave this skill.
 - **No `unit:changed` in `package.json`?** When the user wants to set it up, follow `<skill>/references/start.md`. When they only asked for a test, do steps 1 and 2, run the tests with `vitest related --run --passWithNoTests=false <changed files>`, and offer it at the end.
 
 ## Step 1: Choose the cases

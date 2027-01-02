@@ -16,7 +16,7 @@ uv run --no-project --python 3.12 --with pytest pytest skills/testing/vitest-uni
 | 3 | Faults go into changed lines only, are valid code, and leave the files alone | `test_faults.py` |
 | 4 | Nothing counts as noticed that is not: tests that fail already, that are slow, or that cannot run side by side. Faults that did not run in a test are no result | `test_faults.py` |
 | 5 | An endless loop, a killed script and a global setup leave nothing running | `test_faults.py` |
-| 6 | `setup.py` keeps what the project has, changes nothing on a second run, and stops in a project of the `arch-*` skills | `test_setup.py` |
+| 6 | `setup.py` keeps what the project has, changes nothing on a second run, and stops in a project with `docs/architecture/contract.md` | `test_setup.py` |
 | 7 | Commands, flags and fields in the texts are those of the scripts, and the examples run | `test_skill_md.py` |
 | 8 | A configuration that asks for `VITEST`, `TEST` or `NODE_ENV` gives both scripts the tests that it gives Vitest | `test_changed.py`, `test_faults.py` |
 

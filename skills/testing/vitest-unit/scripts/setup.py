@@ -5,7 +5,7 @@
 
 It writes `unit-files.mjs`, `unit-changed.mjs` and `unit-faults.mjs` into the folder of the scripts, always as the skill's
 copies, the scripts `unit:changed` and `unit:faults` in package.json, and a block in AGENTS.md. Everything else in these files
-stays as it is. A project with the contract of the arch-* skills has its own rules and `pnpm faults`: there it stops.
+stays as it is. A project with `docs/architecture/contract.md` has its own rules and `pnpm faults`: there it stops.
 
 The report is JSON on stdout: the files `created`, `updated` and `unchanged`; `kept`, the scripts in package.json that have
 one of the two names and other content, and were left alone; `hidden_from_claude`, the file `by` which Claude Code does not

@@ -98,7 +98,7 @@ def test_another_folder_for_the_scripts(bare):
     assert json.loads((bare / "package.json").read_text())["scripts"]["unit:faults"] == "node tools/unit/unit-faults.mjs"
 
 
-def test_a_project_of_the_architecture_skills_is_left_alone(bare):
+def test_a_project_with_an_architecture_contract_is_left_alone(bare):
     (bare / "docs/architecture").mkdir(parents=True)
     (bare / "docs/architecture/contract.md").write_text("# Contract\n\nContract version: 2.1.0\n")
     before = files(bare)

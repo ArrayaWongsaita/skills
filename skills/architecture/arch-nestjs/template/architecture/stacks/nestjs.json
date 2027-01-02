@@ -1,6 +1,0 @@
-{
-  "skill": "arch-nestjs",
-  "layer": "presentation",
-  "packages": ["@nestjs/[^/]+", "reflect-metadata", "rxjs"],
-  "kinds": ["controller"]
-}
