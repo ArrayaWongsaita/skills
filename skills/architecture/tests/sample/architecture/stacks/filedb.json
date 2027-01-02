@@ -1,6 +1,0 @@
-{
-  "skill": "arch-filedb",
-  "layer": "infrastructure",
-  "packages": ["node:sqlite"],
-  "kinds": ["adapter"]
-}
